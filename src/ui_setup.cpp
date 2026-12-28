@@ -35,6 +35,74 @@ void showStatusScreen() {
 }
 
 //=======================================================================================
+// One reading of the current target: the average while the finger is down. False: cancelled or timed out.
+static bool readTarget(int &rawX, int &rawY) {
+  //=======================================================================================
+  const uint32_t TARGET_TIMEOUT_MS = 30000;
+  const int SAMPLES = 32;
+  for (uint32_t startMs = millis(); millis() - startMs < TARGET_TIMEOUT_MS;) {
+    publish();
+    if (g_encoderSteps != 0 or digitalRead(PIN_ENCODER_SWITCH) == LOW) return false;
+#ifdef UI_TEST
+    uint16_t x, y;
+    int ignoredX, ignoredY;
+    if (readTouch(&x, &y) and !g_touch.getRaw(ignoredX, ignoredY)) return false; // an injected touch cancels
+#endif
+    if (!g_touch.getRaw(rawX, rawY)) continue;
+    delay(50); // the first contact reads off
+    long sumX = 0, sumY = 0;
+    int count = 0;
+    while (count < SAMPLES and g_touch.getRaw(rawX, rawY)) {
+      sumX += rawX;
+      sumY += rawY;
+      count++;
+      delay(3);
+    }
+    if (count < SAMPLES / 4) continue; // too brief
+    rawX = sumX / count;
+    rawY = sumY / count;
+    beep(1, 0);
+    waitForTouchRelease();
+    return true;
+  }
+  return false;
+}
+
+//=======================================================================================
+void calibrateTouch() {
+  //=======================================================================================
+  const int AGREEMENT = 250; // raw units between the two targets on one side
+  int x[CALIBRATION_POINTS], y[CALIBRATION_POINTS];
+  waitForTouchRelease();
+  bool isDone = true;
+  for (g_calibrationStep = 0; g_calibrationStep < CALIBRATION_POINTS; g_calibrationStep++) {
+    publishShown();
+    if (!readTarget(x[g_calibrationStep], y[g_calibrationStep])) {
+      isDone = false;
+      break;
+    }
+  }
+  g_calibrationStep = -1;
+  if (isDone) {
+    // targets: top left, top right, bottom right, bottom left
+    int left = (x[0] + x[3]) / 2, right = (x[1] + x[2]) / 2, top = (y[0] + y[1]) / 2, bottom = (y[2] + y[3]) / 2;
+    TouchCalibration value = {TOUCH_CALIBRATION_MAGIC,
+                              int16_t(touchEdge(left, right, CALIBRATION_INSET, 320, false)),
+                              int16_t(touchEdge(left, right, CALIBRATION_INSET, 320, true)),
+                              int16_t(touchEdge(top, bottom, CALIBRATION_INSET, 240, false)),
+                              int16_t(touchEdge(top, bottom, CALIBRATION_INSET, 240, true))};
+    bool isGood = abs(x[0] - x[3]) < AGREEMENT and abs(x[1] - x[2]) < AGREEMENT and abs(y[0] - y[1]) < AGREEMENT and
+                  abs(y[2] - y[3]) < AGREEMENT and isPlausibleSpan(value.xMin, value.xMax) and
+                  isPlausibleSpan(value.yMin, value.yMax);
+    if (isGood) saveTouchCalibration(value);
+    else errorBeep(); // a missed target: the old calibration stays
+  }
+  g_encoderSteps = 0;
+  g_lastActivityMs = millis();
+  g_touchX = g_touchY = 0;
+}
+
+//=======================================================================================
 void resetSetupToDefaults() {
   //=======================================================================================
   if (askConfirmation(DIALOG_CLEAR) == 1) {
@@ -129,6 +197,9 @@ void toggleSetupItem(int row) {
       break;
     case 4:
       switch (row) {
+        case 0:
+          calibrateTouch();
+          break;
         case 1:
           g_pendingBatteryShown = !g_pendingBatteryShown;
           break;

@@ -35,6 +35,7 @@
 #define LAYOUT_STEP_FM  	9
 #define LAYOUT_MODES    	10
 #define LAYOUT_SCAN    	11
+#define LAYOUT_BFO     	12
 #define LAYOUT_MEMORY    	13
 #define LAYOUT_SETUP   	14
 #define LAYOUT_CONFIRM   15
@@ -70,6 +71,11 @@
 #define BUTTON_MAIN_ATTENUATOR      10
 #define BUTTON_MAIN_NEXT     11
 
+#define BUTTON_BFO_DOWN    0
+#define BUTTON_BFO_STEP    1
+#define BUTTON_BFO_UP      2
+#define BUTTON_BFO_CLOSE   3
+
 #define BUTTON_PAGE2_SEEK_UP    0
 #define BUTTON_PAGE2_SEEK_DOWN    1
 #define BUTTON_PAGE2_INFO      2
@@ -93,4 +99,5 @@
 #define SETTINGS_SAVE_INTERVAL_MS 5000
 #define RDS_PACE_MS 350 // between RDS reads that brought data, the pace they have always had
 
+#define EEPROM_TOUCH_OFFSET        200 // TouchCalibration, in the gap between the settings and the memory bank
 #define EEPROM_MEMORY_OFFSET       248

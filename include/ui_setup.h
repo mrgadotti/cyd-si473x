@@ -3,6 +3,7 @@
 #include "state.h"
 
 void showStatusScreen();
+void calibrateTouch();
 void resetSetupToDefaults();
 void toggleSetupItem(int pos);
 void saveSetup();

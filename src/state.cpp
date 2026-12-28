@@ -163,6 +163,7 @@ bool g_isSplashShown = true;
 uint8_t g_splash = SPLASH_STARTING;
 uint8_t g_chipAddress;
 bool g_isInfoShown;
+int8_t g_calibrationStep = -1;
 uint8_t g_dialog = DIALOG_NONE;
 uint8_t g_seek = SEEK_NONE;
 int8_t g_pressedKey = -1;

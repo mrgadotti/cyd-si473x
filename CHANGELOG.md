@@ -31,6 +31,9 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Fixed
 
+- FM and RDS keys are active on FM only.
+- BFO is a dialog over the page (encoder, -, +, step, CLOSE) instead of replacing the frequency.
+- Touch calibration in SETUP > HARDWARE; holding the encoder switch at power-up discards it.
 - A tap acts once: a finger kept down no longer toggles SETUP options or repeats keys several times a second.
 - "Freq. not supported" stays on the keypad for a second instead of flashing by.
 - The squelch keeps working while the screen saver is shown.

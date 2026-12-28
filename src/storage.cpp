@@ -173,6 +173,33 @@ void loadMemoryBank() {
 }
 
 //=======================================================================================
+static_assert(EEPROM_TOUCH_OFFSET >= EEPROM_SETTINGS_OFFSET + sizeof(StoredSettings) and
+              EEPROM_TOUCH_OFFSET + sizeof(TouchCalibration) <= EEPROM_MEMORY_OFFSET, "touch calibration overlaps");
+
+void loadTouchCalibration() {
+  //=======================================================================================
+  TouchCalibration value;
+  EEPROM.get(EEPROM_TOUCH_OFFSET, value);
+  if (value.magic == TOUCH_CALIBRATION_MAGIC and isPlausibleSpan(value.xMin, value.xMax) and isPlausibleSpan(value.yMin, value.yMax))
+    g_touch.setCalibration(value);
+}
+
+//=======================================================================================
+void saveTouchCalibration(const TouchCalibration &value) {
+  //=======================================================================================
+  EEPROM.put(EEPROM_TOUCH_OFFSET, value);
+  EEPROM.commit();
+  g_touch.setCalibration(value);
+}
+
+//=======================================================================================
+void eraseTouchCalibration() {
+  //=======================================================================================
+  EEPROM.put(EEPROM_TOUCH_OFFSET, TouchCalibration{});
+  EEPROM.commit();
+}
+
+//=======================================================================================
 void saveConfig() {
   //=======================================================================================
   delay(10);

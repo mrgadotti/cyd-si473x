@@ -29,6 +29,7 @@ static uint8_t currentLayout(const UiState &s) {
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
     case SCREEN_SETUP: return LAYOUT_SETUP;
     case SCREEN_SCOPE: return LAYOUT_SCAN;
+    case SCREEN_BFO: return LAYOUT_BFO;
     case SCREEN_LIST: break;
     default: return LAYOUT_MAIN_PAGE; // no keys
   }
@@ -45,11 +46,13 @@ static uint8_t currentScreen() {
   if (g_isSplashShown) return SCREEN_SPLASH;
   if (g_isScreenSaverActive) return SCREEN_SAVER;
   if (g_isInfoShown) return SCREEN_INFO;
+  if (g_calibrationStep >= 0) return SCREEN_CALIBRATE;
   if (g_isSetupShown or g_dialog) return SCREEN_SETUP;
   if (g_isMemoryScreenShown) return SCREEN_MEMORY;
   if (g_isKeypadShown) return SCREEN_KEYPAD;
   if (g_isHamBandListShown or g_isBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isStepListShown) return SCREEN_LIST;
   if (g_isScanShown) return SCREEN_SCOPE;
+  if (g_isBfoActive) return SCREEN_BFO;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
 
@@ -62,7 +65,6 @@ static void fillKeys(UiState &s) {
   auto set = [](uint32_t &keys, int id, bool isSet) { keys |= uint32_t(isSet) << id; };
   if (s.layout == LAYOUT_MAIN_PAGE) {
     set(s.onKeys, BUTTON_MAIN_MUTE, g_isMuted);
-    set(s.onKeys, BUTTON_MAIN_BFO, g_isBfoActive);
     set(s.encoderKeys, BUTTON_MAIN_VOLUME, g_isVolumeAdjustActive);
     set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
   }
@@ -226,6 +228,7 @@ static void fillSetupRows(UiState &s) {
       checkbox(3, "Scope accuracy", g_pendingScanAccurate, g_isScanAccurate != g_pendingScanAccurate);
       break;
     case 4:
+      strcpy(item(0, "Calibrate touch", false), ">");
       checkbox(1, "Battery show", g_pendingBatteryShown, g_isBatteryShown != g_pendingBatteryShown);
       checkbox(2, "Beeper On", g_pendingBeeper, g_isBeeperEnabled != g_pendingBeeper);
       checkbox(3, "Dimmer disabled", g_pendingBrightnessControlDisabled, g_isBrightnessControlDisabled != g_pendingBrightnessControlDisabled);
@@ -267,7 +270,8 @@ void publish() {
   s.screen = currentScreen();
   s.layout = currentLayout(s);
   s.dialog = g_dialog;
-  s.isVertical = g_isScreenVertical;
+  s.isVertical = g_isScreenVertical and s.screen != SCREEN_CALIBRATE;
+  s.calibrationStep = max<int>(g_calibrationStep, 0);
   s.repaintSeq = g_repaintSeq;
   fillKeys(s);
   fillRadio(s);

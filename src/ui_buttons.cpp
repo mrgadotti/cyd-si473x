@@ -14,10 +14,11 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
   switch (layout) {
     case LAYOUT_MAIN_PAGE:
       if (buttonId == BUTTON_MAIN_BFO) return !isSsbMode;
-      if (buttonId == BUTTON_MAIN_STEP) return isSsbMode and !g_isBfoActive;
+      if (buttonId == BUTTON_MAIN_STEP) return isSsbMode;
       return buttonId == BUTTON_MAIN_MODE and g_currentMode == MODE_FM;
     case LAYOUT_SECOND_PAGE:
       if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsbMode;
+      if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS) return g_currentMode != MODE_FM;
       return buttonId == BUTTON_PAGE2_LIGHT and g_isBrightnessControlDisabled;
     case LAYOUT_KEYPAD: // "." only fits an FM entry
       return buttonId == 9 and (g_hasDecimalPoint or g_keypadEntry < (g_bands[0].minimumFreq / 10) or g_keypadEntry > (g_bands[0].maximumFreq / 10));
@@ -171,7 +172,8 @@ void handleMainPageButtons() {
 
           if (n == BUTTON_MAIN_BFO) { //============================== BFO button
             if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW)  {
-              if (g_isBfoActive) g_isBfoActive = false; else g_isBfoActive = true;
+              publishShown(); // the dialog opens over the page: not with this key still lit
+              g_isBfoActive = true;
               refreshFrequency();
             } else errorBeep();
           }
@@ -202,9 +204,7 @@ void handleMainPageButtons() {
           }
 
           if (n == BUTTON_MAIN_STEP) { //========================== STEPS for tune and bfo
-            if (g_isBfoActive) {
-              applyStepChange();
-            } else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
+            if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
               errorBeep();
             } else {
               g_isStepListShown = true;
@@ -245,6 +245,21 @@ void handleMainPageButtons() {
             showSecondPage();
           }
         }
+}
+
+//=======================================================================================
+void handleBfoDialog() {
+  //=======================================================================================
+  int n = pressTouchedButton(LAYOUT_BFO);
+  if (n == BUTTON_BFO_DOWN or n == BUTTON_BFO_UP) {
+    int nextHz = g_manualBfoHz + (n == BUTTON_BFO_UP ? g_manualBfoStepHz : -g_manualBfoStepHz);
+    if (abs(nextHz) <= 999) g_manualBfoHz = nextHz;
+  }
+  if (n == BUTTON_BFO_STEP) applyStepChange();
+  if (n == BUTTON_BFO_CLOSE) {
+    g_isBfoActive = false;
+    refreshFrequency();
+  }
 }
 
 //=======================================================================================
@@ -479,6 +494,10 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
 //Check which button is pressed in Third Layer.
         int n = pressTouchedButton(LAYOUT_SECOND_PAGE);
         if (n >= 0) {
+          if (isButtonBlocked(LAYOUT_SECOND_PAGE, n)) {
+            errorBeep();
+            return;
+          }
 
           if ((g_isBrightnessAdjustActive) and (n != BUTTON_PAGE2_LIGHT)) {
             g_isBrightnessAdjustActive = false;
@@ -510,8 +529,7 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
           if (n == BUTTON_PAGE2_SCAN) openScanScreen();
           
           if (n == BUTTON_PAGE2_SEEK_UP or n == BUTTON_PAGE2_SEEK_DOWN) {
-            if (isButtonBlocked(LAYOUT_SECOND_PAGE, n)) errorBeep();
-            else seekStationAndTune(n == BUTTON_PAGE2_SEEK_UP ? SEEK_UP : SEEK_DOWN, g_isSeekAm1KHz);
+            seekStationAndTune(n == BUTTON_PAGE2_SEEK_UP ? SEEK_UP : SEEK_DOWN, g_isSeekAm1KHz);
           }
 
           if (n == BUTTON_PAGE2_INFO) {

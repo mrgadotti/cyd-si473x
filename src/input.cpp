@@ -355,6 +355,12 @@ void handleEncoderButton()  {
 
          if (g_isSetupShown) shouldToggleVolume = false;
 
+         if (g_isBfoActive and !g_isScanShown) { // closes the dialog
+            g_isBfoActive = false;
+            refreshFrequency();
+            shouldToggleVolume = false;
+         }
+
          if (g_isMemoryScreenShown) {
             if (g_isMemoryEditActive) {
               g_editCursorPosition++;

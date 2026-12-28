@@ -126,6 +126,9 @@ void setup() {
     Serial.println(F("Writing defaults...."));
     saveConfig();
   }
+  // a bad calibration must have a way out that needs no touch
+  if (digitalRead(PIN_ENCODER_SWITCH) == LOW) eraseTouchCalibration();
+  loadTouchCalibration();
   loadConfig();
   printConfig();
 
@@ -296,7 +299,7 @@ void loop() {
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
     updateSignalQuality();
     if (g_isBatteryShown) updateBatteryReadout();
-    if (g_isFmPresetModeActive or g_isRdsAlwaysOn) updateRds();
+    if (g_currentMode == MODE_FM and (g_isFmPresetModeActive or g_isRdsAlwaysOn)) updateRds();
     if (g_isRecallTapPending and millis() - g_recallTapMs > 500) {
       g_isRecallTapPending = false;
     }
@@ -312,6 +315,10 @@ void loop() {
   handleEncoderButton();  // Check if encoderbutton is pressed
 
   boolean PRESoff = false;
+  if (g_isScreenTouched and g_isBfoActive and !g_isScanShown) { // the dialog takes every touch
+    handleBfoDialog();
+    g_isScreenTouched = false;
+  }
   if (g_isScreenTouched) {
     g_isScreenTouched = false;
 

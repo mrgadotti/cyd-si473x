@@ -152,6 +152,11 @@ const ButtonDef buttons[] = {
   {4,   LAYOUT_SETUP,       "",        80,  240,  320,  240},
   {4,   LAYOUT_SETUP,       "",        80,  280,  320,  240},
 
+  {0,   LAYOUT_BFO,         "-",        0,  170,   40,  128},
+  {1,   LAYOUT_BFO,         "STEP",    80,  170,  120,  128},
+  {2,   LAYOUT_BFO,         "+",      160,  170,  200,  128},
+  {3,   LAYOUT_BFO,         "CLOSE",   80,  210,  120,  168},
+
   {1,   LAYOUT_CONFIRM,     "YES",     20,  100,   60,  100},
   {0,   LAYOUT_CONFIRM,     "NO",     140,  100,  180,  100}
 };
@@ -182,6 +187,17 @@ inline UiRect digitZone(int digit, bool vertical) {
 const int MEMORY_ROWS_Y = 80;
 const int SETUP_ROWS_Y = 40;
 const int SETUP_ROWS = 4;
+
+// BFO dialog, over the main pages
+inline UiRect bfoDialog(bool vertical) { return vertical ? UiRect{0, 70, 240, 184} : UiRect{40, 28, 240, 184}; }
+
+// Touch calibration targets, always in landscape
+const int CALIBRATION_POINTS = 4;
+const int CALIBRATION_INSET = 20;
+inline void calibrationTarget(int step, int &x, int &y) {
+  x = step == 1 || step == 2 ? 320 - CALIBRATION_INSET : CALIBRATION_INSET;
+  y = step >= 2 ? 240 - CALIBRATION_INSET : CALIBRATION_INSET;
+}
 
 // Scope graph
 const int SCAN_TOP_Y = 93;

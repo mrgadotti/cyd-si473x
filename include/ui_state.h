@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
-                SCREEN_INFO, SCREEN_SAVER };
+                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE };
 enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_SAVE, DIALOG_REBOOT, DIALOG_REBOOTING };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
@@ -43,6 +43,7 @@ struct UiState {
   float    frequency;        // chip units: 10 kHz on FM, else kHz
   uint8_t  bandType, mode;
   bool     isBfoActive, isRecallPending;
+  uint8_t  calibrationStep;  // target to touch
   int      tuneBfoHz;        // SSB dial offset, CW shift included
   int16_t  manualBfoHz;
   uint8_t  manualBfoStepHz, tuneDigit;

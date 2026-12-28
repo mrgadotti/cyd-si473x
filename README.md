@@ -102,7 +102,7 @@ PREV and NEXT change the page, a tap on an option toggles it, RESET loads the de
 | 2 | RDS only FM button, Memory in preset |
 | 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
 | 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
-| 5 | Battery show, Beeper On, Dimmer disabled |
+| 5 | Calibrate touch, Battery show, Beeper On, Dimmer disabled |
 | 6 | Default memories, Reset to factory |
 
 Source: `fillSetupRows()` in `src/control.cpp`.
@@ -156,8 +156,15 @@ simulated data: a signal peak every 400 kHz on FM (every 40 kHz on AM), and the 
 
 ## Touch calibration
 
-Resistive panels differ. If touches land off target, adjust the `TOUCH_RAW_*` values in `include/CydTouch.h`. They are
-the raw readings at the screen edges in landscape.
+Resistive panels differ. If touches land off target, use **SETUP > HARDWARE > Calibrate touch** and touch the four
+crosses. A missed cross keeps the old values; an encoder turn or press cancels. The result is stored in EEPROM and
+survives a factory reset. Holding the encoder switch at power-up discards it. The defaults are `TOUCH_DEFAULTS` in
+`include/CydTouch.h`.
+
+## BFO
+
+In SSB and CW the BFO key opens a dialog: the encoder or - and + move the offset, the step key cycles 1, 10 and 25 Hz,
+and CLOSE or a short encoder press closes it.
 
 ## UI test
 

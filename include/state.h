@@ -323,6 +323,7 @@ extern bool g_isSplashShown;
 extern uint8_t g_splash;          // UiSplash
 extern uint8_t g_chipAddress;
 extern bool g_isInfoShown;
+extern int8_t g_calibrationStep; // -1: not calibrating
 extern uint8_t g_dialog;          // UiDialog
 extern uint8_t g_seek;            // UiSeek
 extern int8_t g_pressedKey;       // button id under the finger, -1: none

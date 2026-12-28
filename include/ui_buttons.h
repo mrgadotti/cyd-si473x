@@ -11,6 +11,7 @@ void showMainPage();
 void showSecondPage();
 int pressTouchedButton(uint8_t lay);
 void handleMainPageButtons();
+void handleBfoDialog();
 void handleModeList();
 void handleBandWidthList();
 void handleStepList();

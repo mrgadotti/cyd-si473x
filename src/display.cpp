@@ -89,10 +89,8 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     }
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
     if (id == BUTTON_MAIN_BANDWIDTH) snprintf(value, sizeof(value), strcmp(s.bandwidthName, "AUTO") ? "%sk" : "%s", s.bandwidthName);
-    if (id == BUTTON_MAIN_STEP) {
-      if (s.isBfoActive) snprintf(value, sizeof(value), "%uHz", s.manualBfoStepHz);
-      else snprintf(value, sizeof(value), "%ukHz", isSsb(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
-    }
+    if (id == BUTTON_MAIN_STEP)
+      snprintf(value, sizeof(value), "%ukHz", isSsb(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
     if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
   }
@@ -117,9 +115,14 @@ void drawKeys(const UiState &s, uint8_t layout, int widget) {
       if (button.id == 0) label = "OK";
       if (button.id == 3) label = "CANCEL";
     }
+    char stepLabel[8];
+    if (layout == LAYOUT_BFO && button.id == BUTTON_BFO_STEP) {
+      snprintf(stepLabel, sizeof(stepLabel), "%uHz", s.manualBfoStepHz);
+      label = stepLabel;
+    }
     bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
-    if (isPopLayout(layout) || layout == LAYOUT_CONFIRM) {
-      bool isSelected = isPressed || (layout != LAYOUT_CONFIRM && s.selectedKey == button.id);
+    if (isPopLayout(layout) || layout == LAYOUT_CONFIRM || layout == LAYOUT_BFO) {
+      bool isSelected = isPressed || (isPopLayout(layout) && s.selectedKey == button.id);
       if (stale(slot, "%s|%d", label, isSelected)) uiDrawPopKey(tft, r.x, r.y, r.w, r.h, label, isSelected);
       continue;
     }
@@ -270,7 +273,6 @@ void drawLowerText(const UiState &s, const char *recall) {
                        : s.adjust == ADJUST_DIMMER   ? "DIM"
                        : s.seek == SEEK_SHOWN_UP     ? "SEEK>"
                        : s.seek == SEEK_SHOWN_DOWN   ? "<SEEK"
-                       : s.isBfoActive               ? "BFO"
                                                      : "TUNE";
     if (stale(W_KNOB, "%s", knob)) uiDrawKnobBox(tft, isVertical ? 56 : 188, isVertical ? 128 : 90, knob);
   }
@@ -291,13 +293,7 @@ void drawRadio(const UiState &s, bool full) {
     snprintf(recall, sizeof(recall), "RCL %s", text);
   }
   int mark = -1;
-  if (isSsb(s.mode) && !s.isBfoActive) mark = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
-  if (s.isBfoActive) {
-    snprintf(recall, sizeof(recall), "RX %s", frequency);
-    snprintf(frequency, sizeof(frequency), "%d", s.manualBfoHz);
-    color = UI_ORANGE;
-    unit = "Hz";
-  }
+  if (isSsb(s.mode)) mark = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
 
   // FM: the station name, preset name and STEREO badge take the left of the frequency
   int freqX = isVertical ? 0 : isFm ? 150 : 80;
@@ -333,6 +329,34 @@ void drawRadio(const UiState &s, bool full) {
   drawFilter(s, isVertical ? 160 : 240, isVertical ? 86 : 48);
   drawBattery(s, isVertical ? 176 : 254, isVertical ? 122 : 86);
   meterSegments = uiDrawSMeter(tft, 0, isVertical ? 41 : 40, s.meterRssi, isFm, meterSegments);
+}
+
+// ---------------------------------------------------------------------------------------- dialogs over the pages
+
+void drawBfo(const UiState &s, bool full) {
+  UiRect box = bfoDialog(s.isVertical);
+  if (full) uiDrawPopup(tft, box.x, box.y, box.w, box.h, "BFO");
+  char offset[8], frequency[16], received[24];
+  snprintf(offset, sizeof(offset), "%d", s.manualBfoHz);
+  if (stale(W_ENTRY, "%s", offset)) uiDrawEntryField(tft, box.x + 4, box.y + 30, box.w - 8, 48, offset, "Hz", false);
+  formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  snprintf(received, sizeof(received), "RX %s", frequency);
+  if (stale(W_LOW_1, "%s", received)) uiDrawInfo(tft, box.x + 4, box.y + 92, box.w - 8, received, UI_GREY);
+  drawKeys(s, LAYOUT_BFO, W_KEY);
+}
+
+void drawCalibration(const UiState &s) {
+  if (!stale(W_TITLE, "%u", s.calibrationStep)) return;
+  tft.fillScreen(UI_BG);
+  char text[32];
+  snprintf(text, sizeof(text), "Touch the cross  %u/%u", s.calibrationStep + 1, CALIBRATION_POINTS);
+  uiDrawText(tft, 160, 110, text, UI_FONT_KEY, UI_WHITE, UI_CENTER);
+  uiDrawText(tft, 160, 140, "Encoder: cancel", UI_FONT_SMALL, UI_GREY, UI_CENTER);
+  int x, y;
+  calibrationTarget(s.calibrationStep, x, y);
+  tft.drawFastHLine(x - 12, y, 25, UI_ORANGE);
+  tft.drawFastVLine(x, y - 12, 25, UI_ORANGE);
+  tft.drawCircle(x, y, 7, UI_ORANGE);
 }
 
 // ---------------------------------------------------------------------------------------- lists and keypad
@@ -775,14 +799,17 @@ void render(const UiState &s) {
   // FM and the preset mode move the widgets of the main pages
   bool isMainPage = s.screen == SCREEN_MAIN || s.screen == SCREEN_SECOND;
   uint32_t wanted = s.screen | s.layout << 4 | s.dialog << 12 | uint32_t(s.isBatteryShown) << 8 | uint32_t(s.isVertical) << 15 | uint32_t(s.repaintSeq) << 16;
-  if (isMainPage) wanted |= uint32_t(s.mode == MODE_FM) << 10 | uint32_t(s.isFmPresetMode) << 11 | uint32_t(s.isBfoActive) << 9;
+  if (isMainPage) wanted |= uint32_t(s.mode == MODE_FM) << 10 | uint32_t(s.isFmPresetMode) << 11;
   bool full = wanted != shown;
   if (full) {
+    // the BFO dialog opens over the page on the panel
+    bool isOverPage = s.screen == SCREEN_BFO && ((shown & 15) == SCREEN_MAIN || (shown & 15) == SCREEN_SECOND) &&
+                      bool(shown >> 15 & 1) == s.isVertical;
     shown = wanted;
     memset(drawn, 0, sizeof(drawn));
     memset(drawnColumn, 0xFF, sizeof(drawnColumn));
     tft.setRotation(s.isVertical ? 0 : 1);
-    tft.fillScreen(UI_BG);
+    if (!isOverPage) tft.fillScreen(UI_BG);
   }
 
   switch (s.screen) {
@@ -805,6 +832,8 @@ void render(const UiState &s) {
     case SCREEN_SCOPE: drawScope(s, full); break;
     case SCREEN_INFO: drawInfo(s, full); break;
     case SCREEN_SAVER: drawSaver(s, full); break;
+    case SCREEN_BFO: drawBfo(s, full); break;
+    case SCREEN_CALIBRATE: drawCalibration(s); break;
   }
 }
 
