@@ -1,85 +1,73 @@
-// Pure drawing widgets: everything shown comes in as a parameter. Only the task that owns TFT_eSPI may call them.
+// LVGL building blocks of the screens. Everything shown comes in as a parameter.
+// Only the display task may call them. Setters do nothing when the value is unchanged, so nothing is redrawn.
 #pragma once
 
-#include <TFT_eSPI.h>
+#include <lvgl.h>
+#include "ui_fonts.h"
 #include "ui_theme.h"
 
-// The frequency readout covers baseline - UI_FREQ_ASCENT .. baseline + 2
-const int UI_FREQ_ASCENT = 40;
-const int UI_FREQ_HEIGHT = 43;
-const int UI_NO_BFO = -32768;
-
-enum UiFont { UI_FONT_SMALL, UI_FONT_KEY };
 enum UiAlign { UI_LEFT, UI_CENTER, UI_RIGHT };
 enum UiKeyState { UI_KEY_NORMAL, UI_KEY_ON, UI_KEY_ENCODER, UI_KEY_PRESSED, UI_KEY_BLOCKED };
 enum UiSide { UI_SIDE_LOWER, UI_SIDE_UPPER, UI_SIDE_BOTH };
 enum UiRowState { UI_ROW_NORMAL, UI_ROW_CURRENT, UI_ROW_DELETE };
 
+const int UI_NO_BFO = -32768;
+
+struct UiKeyWidget {
+  lv_obj_t *button, *caption, *value;
+};
+struct UiMeter {
+  lv_obj_t *segments[16];
+  int lit;
+};
+struct UiFilter {  // passband shape; one per screen
+  float edgeKHz, axisKHz;  // edge from the carrier, <= 0: axis only (FM AUTO); half width of the axis
+  UiSide side;
+  int bfoHz;
+};
 struct UiScopeColumn {
   int16_t height;   // signal above the base line, px
   uint8_t snr;      // dB
   bool freqLine;    // a labelled frequency falls on this column
   bool cursor;      // tuned frequency
-};
-struct UiScopeTick {
-  int16_t x;
-  const char *label;
+  bool marked;      // a station was seen here
 };
 
-// Length of the next radio text line: breaks at the last space that fits
-constexpr int uiWrapLength(const char *text, int maxChars) {
-  int space = 0, i = 0;
-  for (; text[i] && i < maxChars; i++)
-    if (text[i] == ' ') space = i;
-  if (!text[i] || text[i] == ' ' || !space) return i;
-  return space;
-}
-static_assert(uiWrapLength("ab cd", 5) == 5 && uiWrapLength("ab cd", 4) == 2 && uiWrapLength("abcdef", 4) == 4 &&
-              uiWrapLength("ab cd", 2) == 2, "radio text wrap");
+lv_color_t uiColor(uint16_t rgb565);
+void uiWidgetsInit();  // the shared styles
+int uiTextWidth(const char *text, const lv_font_t &font);
 
-int uiTextWidth(const char *text, UiFont font);
-// Only the letters are drawn; background is the colour they are smoothed against
-void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align = UI_LEFT,
-                uint16_t background = UI_BG);
-// UI_FONT_SMALL line that clears its own w px box (baseline - 11 .. baseline + 3), flicker free
-void uiDrawInfo(TFT_eSPI &tft, int x, int baseline, int w, const char *text, uint16_t color);
-void uiDrawRadioText(TFT_eSPI &tft, int x, int y, int charsPerLine, int lines, const char *text);
+lv_obj_t *uiBox(lv_obj_t *parent, int x, int y, int w, int h);  // plain object, transparent
+lv_obj_t *uiRect(lv_obj_t *parent, int x, int y, int w, int h, uint16_t color);
+lv_obj_t *uiGradient(lv_obj_t *parent, int x, int y, int w, int h, uint16_t top, uint16_t bottom);
+// One line of text in a w px box; baseline is the pixel row the letters stand on
+lv_obj_t *uiLabel(lv_obj_t *parent, const lv_font_t &font, uint16_t color, int x, int baseline, int w,
+                  UiAlign align = UI_LEFT, const char *text = "");
+// Label on its own background, text centred
+lv_obj_t *uiBadge(lv_obj_t *parent, int x, int y, int w, int h, uint16_t background);
 
-// Cells end at rightX. markFromRight: index from the right of the underlined character, -1 for none.
-void uiDrawFrequency(TFT_eSPI &tft, int x, int w, int rightX, int baseline, const char *text, uint16_t color,
-                     int markFromRight = -1);
+void uiSetText(lv_obj_t *label, const char *text);
+void uiSetTextColor(lv_obj_t *obj, uint16_t color);
+void uiSetBg(lv_obj_t *obj, uint16_t color);
+void uiSetShown(lv_obj_t *obj, bool isShown);
 
-// Band, mode and STEREO/MONO badges
-void uiDrawBadge(TFT_eSPI &tft, int x, int y, int w, int h, const char *text, uint16_t background);
-void uiDrawKnobBox(TFT_eSPI &tft, int x, int y, const char *label);
-void uiDrawBattery(TFT_eSPI &tft, int x, int y, const char *text, uint16_t color);
+// Dark key of the pages. isTwoLine: orange caption over a value
+UiKeyWidget uiKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTwoLine);
+void uiSetKey(UiKeyWidget &key, const char *label, const char *value, UiKeyState state);
+// Light key of lists, keypad and dialogs
+UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h);
+void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected);
 
-void uiDrawSMeterScale(TFT_eSPI &tft, int x, int y);
-// Returns the segments now lit; pass it back next time, or -1 right after uiDrawSMeterScale()
-int uiDrawSMeter(TFT_eSPI &tft, int x, int y, int rssiDbuv, bool isVhf, int previousSegments);
+lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *title);  // returns the label
 
-// edgeKHz: filter edge from the carrier (<= 0: axis and label only, as for FM AUTO). axisKHz: half width of the axis.
-void uiDrawFilterShape(TFT_eSPI &tft, int x, int y, int w, int h, float edgeKHz, float axisKHz, UiSide side, int bfoHz,
-                       const char *label);
+// FT-710 style S-meter: two lv_scale and the bar segments
+void uiSMeter(lv_obj_t *parent, UiMeter &meter, int y);
+void uiSetSMeter(UiMeter &meter, int barPixels);
 
-// Dark key. value == nullptr: label only, centred. Otherwise label is the orange caption.
-void uiDrawKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, const char *value = nullptr,
-               UiKeyState state = UI_KEY_NORMAL);
-// Light key of lists and keypad
-void uiDrawPopKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, bool selected = false);
+lv_obj_t *uiFilter(lv_obj_t *parent, int x, int y, int w, int h);
+void uiSetFilter(lv_obj_t *filter, const UiFilter &value);
 
-void uiDrawTitleBar(TFT_eSPI &tft, int x, int y, int w, int h, const char *title);
-// Grey panel behind light keys; title == nullptr for the keypad
-void uiDrawPopup(TFT_eSPI &tft, int x, int y, int w, int h, const char *title);
-void uiDrawEntryField(TFT_eSPI &tft, int x, int y, int w, int h, const char *text, const char *unit, bool outOfRange);
-// 40 px row; an empty band means no badges
-void uiDrawMemoryRow(TFT_eSPI &tft, int y, int w, const char *number, const char *frequency, const char *name,
-                     const char *band, const char *mode, UiRowState state);
-
-// Display-only box of the SCOPE screen, w x 36 cell
-void uiDrawReadout(TFT_eSPI &tft, int x, int y, int w, const char *label, const char *value);
-// Everything around the graph: GRID and SPAN texts, marker triangle, labels under the base line
-void uiDrawScopeFrame(TFT_eSPI &tft, int w, int top, int base, int markerX, const char *gridText, const char *spanText,
-                      const UiScopeTick *ticks, int tickCount);
-// Repaints the whole graph column x from top to base
-void uiDrawScopeColumn(TFT_eSPI &tft, int x, int top, int base, const UiScopeColumn &column);
+// The SCOPE graph, `width` columns from row top to row base
+lv_obj_t *uiScope(lv_obj_t *parent, int width, int top, int base);
+void uiSetScopeColumn(int x, const UiScopeColumn &column);
+void uiFlushScope(lv_obj_t *scope);  // invalidates what uiSetScopeColumn() changed

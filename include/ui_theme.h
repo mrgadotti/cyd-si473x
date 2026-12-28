@@ -32,3 +32,9 @@
 #define UI_ROW_SEL       0x29CF
 #define UI_FILTER_TOP    0x5ACC
 #define UI_FILTER_BOT    0x18C3
+
+// NEW screen
+#define UI_DX_RED        0xE924
+#define UI_DX_BLUE       0x3C3F
+#define UI_DX_CYAN       0x07FF
+#define UI_DX_BOX        0x2945

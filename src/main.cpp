@@ -346,6 +346,8 @@ void loop() {
 
       if (g_isKeypadShown) handleFreqKeypad();
 
+      if (g_isNewShown) handleNewScreen();
+
       if (g_isVolumeAdjustActive) {
         g_isVolumeAdjustActive = false;
         refreshFrequency();
@@ -359,6 +361,13 @@ void loop() {
       handleSecondPageRecallTap();
       handleSecondPageButtons(PRESoff);
     } // end g_isSecondPageShown
+
+    if (g_isThirdPageShown) { // after the second page: the tap that leads here is used up
+      handleDigitTap();
+      handleBatteryTap();
+      handleMainPageRecallTap();
+      handleThirdPageButtons();
+    }
   }// end pressed
 
   if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) applyBfo(); // set BFO value in g_si4735

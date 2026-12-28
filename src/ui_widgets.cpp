@@ -1,112 +1,328 @@
+#include <Arduino.h>
 #include "ui_widgets.h"
-
-#include "UiFreq.h"
-#include "UiKey.h"
-#include "UiLarge.h"
-#include "UiSmall.h"
-#include "smeter.h"
 
 namespace {
 
-const int FREQ_DIGIT_CELL = 29;
-const int FREQ_DOT_CELL = 12;
 const int SCOPE_GRID_PX = 30;
 
-// Draws through a transient sprite so the update does not flicker; straight to the panel if RAM is short.
-// With a palette (16 colours) the sprite is 4 bit and draw() must use palette indexes as colours.
-// draw(gfx, originX, originY, isSprite)
-template <typename Draw>
-void buffered(TFT_eSPI &tft, int x, int y, int w, int h, uint16_t *palette, Draw draw) {
-  TFT_eSprite sprite(&tft);
-  if (palette) sprite.setColorDepth(4);
-  if (sprite.createSprite(w, h)) {
-    if (palette) sprite.createPalette(palette, 16);
-    draw(sprite, 0, 0, true);
-    sprite.pushSprite(x, y);
+lv_style_t keyStyle, keyPressedStyle, keyEncoderStyle, popStyle, popSelectedStyle;
+
+void setGradient(lv_style_t &style, uint16_t top, uint16_t bottom) {
+  lv_style_set_bg_opa(&style, LV_OPA_COVER);
+  lv_style_set_bg_color(&style, uiColor(top));
+  lv_style_set_bg_grad_color(&style, uiColor(bottom));
+  lv_style_set_bg_grad_dir(&style, LV_GRAD_DIR_VER);
+}
+
+lv_color_t blend(int t, uint16_t from, uint16_t to) {  // t: 0 = from, 255 = to
+  return lv_color_mix(uiColor(to), uiColor(from), constrain(t, 0, 255));
+}
+
+void fill(lv_layer_t *layer, int x1, int y1, int x2, int y2, lv_color_t color) {
+  if (x2 < x1 || y2 < y1) return;
+  lv_draw_rect_dsc_t dsc;
+  lv_draw_rect_dsc_init(&dsc);
+  dsc.bg_color = color;
+  lv_area_t area = {x1, y1, x2, y2};
+  lv_draw_rect(layer, &dsc, &area);
+}
+
+void line(lv_layer_t *layer, int x1, int y1, int x2, int y2, uint16_t color) {
+  lv_draw_line_dsc_t dsc;
+  lv_draw_line_dsc_init(&dsc);
+  dsc.color = uiColor(color);
+  dsc.width = 1;
+  dsc.p1.x = x1;
+  dsc.p1.y = y1;
+  dsc.p2.x = x2;
+  dsc.p2.y = y2;
+  lv_draw_line(layer, &dsc);
+}
+
+// ---------------------------------------------------------------- filter shape
+
+UiFilter filterValue;
+
+void drawFilterEvent(lv_event_t *e) {
+  lv_layer_t *layer = lv_event_get_layer(e);
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  const UiFilter &f = filterValue;
+  int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
+  int base = a.y1 + h - 10, top = a.y1 + 6, centre = a.x1 + w / 2;
+  float pxPerKHz = (w / 2 - 6) / f.axisKHz;
+  int edge = lroundf(min(f.edgeKHz, f.axisKHz) * pxPerKHz);
+  if (f.edgeKHz > 0) {
+    int low = f.side == UI_SIDE_UPPER ? centre + 2 : centre - edge - (f.side == UI_SIDE_LOWER);
+    int high = f.side == UI_SIDE_LOWER ? centre - 2 : centre + edge + (f.side == UI_SIDE_UPPER);
+    for (int row = top; row < base; row++) {
+      int inset = (10 * (base - row) + (base - top)) / (2 * (base - top));  // rounded 0..5
+      fill(layer, low - 5 + inset, row, high + 4 - inset, row, blend((row - top) * 255 / (base - top), UI_FILTER_TOP, UI_FILTER_BOT));
+    }
+    line(layer, a.x1 + 2, base, low - 5, base, UI_WHITE);
+    line(layer, low - 5, base, low, top, UI_WHITE);
+    line(layer, low, top, high, top, UI_WHITE);
+    line(layer, high, top, high + 5, base, UI_WHITE);
+    line(layer, high + 5, base, a.x2 - 2, base, UI_WHITE);
   } else {
-    draw(tft, x, y, false);
+    line(layer, a.x1 + 2, base, a.x2 - 2, base, UI_WHITE);
+  }
+  if (f.bfoHz != UI_NO_BFO) {
+    int mark = centre + lroundf(constrain(f.bfoHz / 1000.0f, -f.axisKHz, f.axisKHz) * pxPerKHz);
+    line(layer, mark - 2, top, mark, base, UI_ORANGE);
+    line(layer, mark + 2, top, mark, base, UI_ORANGE);
   }
 }
 
-int advanceOf(const GFXfont &font, const char *text) {
+// ---------------------------------------------------------------- scope graph
+
+uint16_t scopeColumn[320];  // packed: height 8 bits, snr 5, then freqLine, cursor, marked
+int scopeDirtyFrom, scopeDirtyTo;
+
+void drawScopeEvent(lv_event_t *e) {
+  lv_layer_t *layer = lv_event_get_layer(e);
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  int first = max<int>(a.x1, layer->_clip_area.x1), last = min<int>(a.x2, layer->_clip_area.x2);
+  int top = a.y1, bottom = a.y2, h = bottom - top + 1;
+  lv_draw_rect_dsc_t gradient;
+  lv_draw_rect_dsc_init(&gradient);
+  gradient.bg_grad.dir = LV_GRAD_DIR_VER;
+  gradient.bg_grad.stops_count = 2;
+  gradient.bg_grad.stops[0].opa = gradient.bg_grad.stops[1].opa = LV_OPA_COVER;
+  gradient.bg_grad.stops[0].frac = 0;
+  gradient.bg_grad.stops[1].frac = 255;
+  for (int x = first; x <= last; x++) {
+    uint16_t packed = scopeColumn[x - a.x1];
+    int height = packed & 255, snr = packed >> 8 & 31;
+    bool freqLine = packed >> 13 & 1, cursor = packed >> 14 & 1, marked = packed >> 15;
+    if (freqLine) fill(layer, x, top, x, bottom, uiColor(UI_SCOPE_LINE));
+    else if ((x - a.x1) % 3 == 0)
+      for (int row = bottom - SCOPE_GRID_PX; row >= top; row -= SCOPE_GRID_PX) fill(layer, x, row, x, row, uiColor(UI_DIVIDER));
+
+    lv_color_t peak = snr < 12 ? blend(snr * 255 / 12, UI_SPEC_LO, UI_SPEC_MID) : blend((snr - 12) * 255 / 10, UI_SPEC_MID, UI_SPEC_HI);
+    int signalTop = bottom - min(height, h - 1);
+    if (signalTop < bottom) {  // fades to 70 % of the base colour
+      gradient.bg_grad.stops[0].color = peak;
+      gradient.bg_grad.stops[1].color = lv_color_mix(uiColor(UI_SPEC_BASE), peak, 178);
+      lv_area_t column = {x, signalTop, x, bottom};
+      lv_draw_rect(layer, &gradient, &column);
+    }
+    fill(layer, x, signalTop, x, signalTop, snr < 1 ? uiColor(UI_WHITE) : lv_color_mix(uiColor(UI_WHITE), peak, 102));
+
+    if (snr >= 3 || (marked && !cursor)) {
+      fill(layer, x, top + 2, x, top + 2, uiColor(UI_ORANGE));
+      fill(layer, x, top + 4, x, top + 4, uiColor(UI_ORANGE));
+    }
+    if (cursor) fill(layer, x, top, x, bottom, uiColor(UI_RED));
+  }
+}
+
+// ---------------------------------------------------------------- keys
+
+lv_obj_t *keyLabel(lv_obj_t *button, const lv_font_t &font, int baseline, int w) {
+  return uiLabel(button, font, UI_WHITE, 0, baseline, w, UI_CENTER);
+}
+
+}  // namespace
+
+lv_color_t uiColor(uint16_t c) {
+  int r = c >> 11, g = c >> 5 & 63, b = c & 31;
+  return lv_color_make(r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2);
+}
+
+void uiWidgetsInit() {
+  lv_style_init(&keyStyle);
+  setGradient(keyStyle, UI_KEY_TOP, UI_KEY_BOT);
+  lv_style_set_border_color(&keyStyle, uiColor(UI_DIVIDER));
+  lv_style_set_border_width(&keyStyle, 1);
+  lv_style_set_border_side(&keyStyle, LV_BORDER_SIDE_RIGHT);
+  lv_style_init(&keyPressedStyle);
+  setGradient(keyPressedStyle, UI_PRESS_TOP, UI_PRESS_BOT);
+  lv_style_init(&keyEncoderStyle);
+  lv_style_set_outline_color(&keyEncoderStyle, uiColor(UI_ORANGE));
+  lv_style_set_outline_width(&keyEncoderStyle, 1);
+  lv_style_set_outline_pad(&keyEncoderStyle, -2);
+  lv_style_init(&popStyle);
+  setGradient(popStyle, UI_POP_KEY_TOP, UI_POP_KEY_BOT);
+  lv_style_set_border_color(&popStyle, uiColor(UI_POP_EDGE));
+  lv_style_set_border_width(&popStyle, 1);
+  lv_style_init(&popSelectedStyle);
+  setGradient(popSelectedStyle, UI_POP_SEL, UI_POP_SEL);
+  lv_style_set_border_color(&popSelectedStyle, uiColor(UI_POP_SEL_EDGE));
+  lv_style_set_border_width(&popSelectedStyle, 2);
+}
+
+int uiTextWidth(const char *text, const lv_font_t &font) {
   int width = 0;
-  for (; *text; text++)
-    if (*text >= font.first && *text <= font.last) width += font.glyph[*text - font.first].xAdvance;
+  for (; *text; text++) width += lv_font_get_glyph_width(&font, *text, 0);
   return width;
 }
 
-void glcd(TFT_eSPI &gfx, int x, int y, const char *text, uint16_t color, uint16_t background, uint8_t datum = TL_DATUM) {
-  gfx.setTextFont(1);
-  gfx.setTextSize(1);
-  gfx.setTextColor(color, background);
-  gfx.setTextDatum(datum);
-  gfx.drawString(text, x, y);
-  gfx.setTextDatum(TL_DATUM);
+lv_obj_t *uiBox(lv_obj_t *parent, int x, int y, int w, int h) {
+  lv_obj_t *obj = lv_obj_create(parent);
+  lv_obj_set_pos(obj, x, y);
+  lv_obj_set_size(obj, w, h);
+  lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+  return obj;
 }
 
-// t: 0 = from, 255 = to
-uint16_t blend(TFT_eSPI &tft, int t, uint16_t from, uint16_t to) {
-  return tft.alphaBlend(constrain(t, 0, 255), to, from);
+lv_obj_t *uiRect(lv_obj_t *parent, int x, int y, int w, int h, uint16_t color) {
+  lv_obj_t *obj = uiBox(parent, x, y, w, h);
+  lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(obj, uiColor(color), 0);
+  return obj;
 }
 
-// The fonts hold 4 bit coverage, 0 to INK. Palette sprites use it as the index (textPalette()), 15 is free.
-const int INK = 14;
-// Instead of a background colour:
-const int ON_SPRITE = -1;   // blend with the pixels of a 16 bit sprite; the panel cannot be read back reliably
-const int ON_PALETTE = -2;
-
-void textPalette(TFT_eSPI &tft, uint16_t *palette, uint16_t color, uint16_t background, uint16_t extra = 0) {
-  for (int i = 0; i < INK; i++) palette[i] = blend(tft, i * 255 / INK, background, color);
-  palette[INK] = color;
-  palette[15] = extra;
+lv_obj_t *uiGradient(lv_obj_t *parent, int x, int y, int w, int h, uint16_t top, uint16_t bottom) {
+  lv_obj_t *obj = uiRect(parent, x, y, w, h, top);
+  lv_obj_set_style_bg_grad_color(obj, uiColor(bottom), 0);
+  lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
+  return obj;
 }
 
-void glyph(TFT_eSPI &gfx, const GFXfont &font, int x, int baseline, char c, const uint16_t *shades, uint16_t color,
-           int background) {
-  if (c < font.first || c > font.last) return;
-  const GFXglyph &g = font.glyph[c - font.first];
-  const uint8_t *data = font.bitmap + g.bitmapOffset;
-  auto levelAt = [&](int i) { return i & 1 ? data[i / 2] & 15 : data[i / 2] >> 4; };
-  x += g.xOffset;
-  for (int row = 0, i = 0; row < g.height; row++) {
-    int py = baseline + g.yOffset + row;
-    for (int column = 0, run; column < g.width; column += run, i += run) {
-      int level = levelAt(i);
-      run = 1;
-      if (!level) continue;
-      if (background == ON_SPRITE && level < INK) {
-        gfx.drawPixel(x + column, py, blend(gfx, level * 255 / INK, gfx.readPixel(x + column, py), color));
-        continue;
-      }
-      while (column + run < g.width && levelAt(i + run) == level) run++;
-      gfx.drawFastHLine(x + column, py, run, background == ON_PALETTE ? level : level == INK ? color : shades[level]);
-    }
+lv_obj_t *uiLabel(lv_obj_t *parent, const lv_font_t &font, uint16_t color, int x, int baseline, int w, UiAlign align,
+                  const char *text) {
+  lv_obj_t *label = lv_label_create(parent);
+  lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_CLIP);
+  lv_obj_set_pos(label, x, baseline - (font.line_height - font.base_line));
+  lv_obj_set_size(label, w, font.line_height);
+  lv_obj_set_style_text_font(label, &font, 0);
+  lv_obj_set_style_text_color(label, uiColor(color), 0);
+  if (align != UI_LEFT) lv_obj_set_style_text_align(label, align == UI_CENTER ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
+  lv_label_set_text(label, text);
+  return label;
+}
+
+lv_obj_t *uiBadge(lv_obj_t *parent, int x, int y, int w, int h, uint16_t background) {
+  lv_obj_t *label = uiLabel(parent, uiFontSmall, UI_WHITE, x, 0, w, UI_CENTER);
+  int ascent = uiFontSmall.line_height - uiFontSmall.base_line;
+  lv_obj_set_pos(label, x, y);
+  lv_obj_set_size(label, w, h);
+  lv_obj_set_style_pad_top(label, h / 2 + 5 - ascent, 0);
+  lv_obj_set_style_bg_opa(label, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(label, uiColor(background), 0);
+  return label;
+}
+
+void uiSetText(lv_obj_t *label, const char *text) {
+  if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
+}
+
+void uiSetTextColor(lv_obj_t *obj, uint16_t color) {
+  if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), uiColor(color)))
+    lv_obj_set_style_text_color(obj, uiColor(color), 0);
+}
+
+void uiSetBg(lv_obj_t *obj, uint16_t color) {
+  if (!lv_color_eq(lv_obj_get_style_bg_color(obj, LV_PART_MAIN), uiColor(color)))
+    lv_obj_set_style_bg_color(obj, uiColor(color), 0);
+}
+
+void uiSetShown(lv_obj_t *obj, bool isShown) {
+  if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != isShown) return;
+  if (isShown) lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+
+UiKeyWidget uiKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTwoLine) {
+  lv_obj_t *button = lv_button_create(parent);
+  lv_obj_set_pos(button, x + 1, y + 1);
+  lv_obj_set_size(button, w - 1, h - 2);
+  lv_obj_add_style(button, &keyStyle, 0);
+  lv_obj_add_style(button, &keyPressedStyle, LV_STATE_PRESSED);
+  lv_obj_add_style(button, &keyEncoderStyle, LV_STATE_USER_1);
+  UiKeyWidget key = {button, nullptr, nullptr};
+  if (isTwoLine) {
+    key.caption = keyLabel(button, uiFontKey, 17, w - 2);
+    key.value = keyLabel(button, uiFontKey, 36, w - 2);
+  } else {
+    key.caption = keyLabel(button, uiFontKey, h / 2 + 6, w - 2);
+  }
+  return key;
+}
+
+void uiSetKey(UiKeyWidget &key, const char *label, const char *value, UiKeyState state) {
+  uint16_t text = state == UI_KEY_BLOCKED ? UI_DIM : state == UI_KEY_ENCODER ? UI_ORANGE : state == UI_KEY_ON ? UI_BLUE : UI_WHITE;
+  lv_obj_set_state(key.button, LV_STATE_PRESSED, state == UI_KEY_PRESSED);
+  lv_obj_set_state(key.button, LV_STATE_USER_1, state == UI_KEY_ENCODER);
+  char squeezed[8];  // "<< DOWN" does not fit with its space
+  const char *space = strchr(label, ' ');
+  if (space && uiTextWidth(label, uiFontKey) > 70) {
+    snprintf(squeezed, sizeof(squeezed), "%.*s%s", int(space - label), label, space + 1);
+    label = squeezed;
+  }
+  uiSetText(key.caption, label);
+  if (key.value) {
+    uiSetText(key.value, value);
+    uiSetTextColor(key.caption, state == UI_KEY_BLOCKED ? UI_DIM : UI_ORANGE);
+    uiSetTextColor(key.value, text);
+  } else {
+    uiSetTextColor(key.caption, text);
   }
 }
 
-// background: the colour under the text, ON_SPRITE or ON_PALETTE
-void glyphs(TFT_eSPI &gfx, const GFXfont &font, int x, int baseline, const char *text, uint16_t color, int background,
-            UiAlign align = UI_LEFT) {
-  if (align == UI_CENTER) x -= advanceOf(font, text) / 2;
-  if (align == UI_RIGHT) x -= advanceOf(font, text);
-  uint16_t shades[16];
-  if (background >= 0) textPalette(gfx, shades, color, background);
-  for (; *text; text++) {
-    glyph(gfx, font, x, baseline, *text, shades, color, background);
-    if (*text >= font.first && *text <= font.last) x += font.glyph[*text - font.first].xAdvance;
-  }
+UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h) {
+  lv_obj_t *button = lv_button_create(parent);
+  lv_obj_set_pos(button, x, y);
+  lv_obj_set_size(button, w, h);
+  lv_obj_add_style(button, &popStyle, 0);
+  lv_obj_add_style(button, &popSelectedStyle, LV_STATE_CHECKED);
+  lv_obj_t *label = lv_label_create(button);
+  lv_obj_center(label);
+  return {button, label, nullptr};
 }
 
-// Vertical gradient through up to three colours
-void gradient(TFT_eSPI &gfx, int x, int y, int w, int h, uint16_t top, uint16_t middle, uint16_t bottom) {
-  for (int row = 0; row < h; row++) {
-    int t = row * 510 / (h > 1 ? h - 1 : 1);
-    gfx.drawFastHLine(x, y + row, w, t <= 255 ? blend(gfx, t, top, middle) : blend(gfx, t - 255, middle, bottom));
-  }
+void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected) {
+  lv_obj_set_state(key.button, LV_STATE_CHECKED, selected);
+  const lv_font_t *font = uiTextWidth(label, uiFontLarge) > lv_obj_get_style_width(key.button, LV_PART_MAIN) - 8 ? &uiFontKey : &uiFontLarge;
+  if (lv_obj_get_style_text_font(key.caption, LV_PART_MAIN) != font) lv_obj_set_style_text_font(key.caption, font, 0);
+  uiSetText(key.caption, label);
+  uiSetTextColor(key.caption, selected ? UI_WHITE : UI_BG);
 }
 
-// Segments lit for a bar length, as in the original drawSMeter(): 9 up to S9, 6 above, then the end cap
-constexpr int sMeterSegments(int barPixels) {
+lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *title) {
+  lv_obj_t *bar = uiRect(parent, x, y, w, h, UI_POP_TITLE);
+  return uiLabel(bar, uiFontKey, UI_WHITE, 0, 16, w, UI_CENTER, title);
+}
+
+void uiSMeter(lv_obj_t *parent, UiMeter &meter, int y) {
+  // S0..S9 every 12 px, then +10..+60 dB every 16 px: two linear scales end to end
+  static const char *const S_TEXT[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", nullptr};
+  static const char *const DB_TEXT[] = {"", "", "+20", "", "+40", "", "+60", nullptr};
+  auto scale = [&](int x, int w, int ticks, const char *const *text, uint16_t color, int tickWidth) {
+    lv_obj_t *s = lv_scale_create(parent);
+    lv_obj_set_pos(s, x, y + 13);
+    lv_obj_set_size(s, w + 1, 21);
+    lv_scale_set_mode(s, LV_SCALE_MODE_HORIZONTAL_TOP);
+    lv_scale_set_total_tick_count(s, ticks);
+    lv_scale_set_major_tick_every(s, 1);
+    lv_scale_set_range(s, 0, ticks - 1);
+    lv_scale_set_label_show(s, true);
+    lv_scale_set_text_src(s, const_cast<const char **>(text));
+    lv_obj_set_style_text_font(s, &uiFontGlcd, LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(s, uiColor(color), LV_PART_INDICATOR);
+    lv_obj_set_style_pad_bottom(s, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_line_color(s, uiColor(color), LV_PART_MAIN);
+    lv_obj_set_style_line_width(s, 3, LV_PART_MAIN);
+    lv_obj_set_style_line_color(s, uiColor(color), LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(s, tickWidth, LV_PART_INDICATOR);
+    lv_obj_set_style_length(s, 9, LV_PART_INDICATOR);
+  };
+  scale(16, 108, 10, S_TEXT, UI_WHITE, 2);
+  scale(124, 96, 7, DB_TEXT, UI_SCALE_HI, 3);
+  for (int i = 0; i < 16; i++) {
+    int left = i == 0 ? 15 : i < 9 ? 20 + i * 12 : i < 15 ? 128 + (i - 9) * 16 : 224;
+    int width = i == 0 ? 15 : i < 9 ? 10 : i < 15 ? 14 : 3;
+    uint16_t color = i == 0 || i == 15 ? UI_RED : i < 9 ? UI_WHITE : UI_SCALE_HI;
+    meter.segments[i] = uiRect(parent, left, y + 38, width, 6, color);
+    lv_obj_add_flag(meter.segments[i], LV_OBJ_FLAG_HIDDEN);
+  }
+  meter.lit = 0;
+}
+
+// Segments lit for a bar length: 9 up to S9, 6 above, then the end cap
+static constexpr int sMeterSegments(int barPixels) {
   int segments = 0, remaining = barPixels + 2;
   while (remaining > 11 && segments < 9) { remaining -= 12; segments++; }
   while (remaining > 15 && segments < 15) { remaining -= 16; segments++; }
@@ -115,262 +331,52 @@ constexpr int sMeterSegments(int barPixels) {
 static_assert(sMeterSegments(0) == 0 && sMeterSegments(108) == 9 && sMeterSegments(124) == 10 &&
               sMeterSegments(208) == 16, "S-meter segments");
 
-}  // namespace
-
-int uiTextWidth(const char *text, UiFont font) { return advanceOf(font == UI_FONT_KEY ? UiKey : UiSmall, text); }
-
-void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align,
-                uint16_t background) {
-  glyphs(tft, font == UI_FONT_KEY ? UiKey : UiSmall, x, baseline, text, color, background, align);
+void uiSetSMeter(UiMeter &meter, int barPixels) {
+  int lit = sMeterSegments(barPixels);
+  for (int i = min(lit, meter.lit); i < max(lit, meter.lit); i++) uiSetShown(meter.segments[i], i < lit);
+  meter.lit = lit;
 }
 
-void uiDrawInfo(TFT_eSPI &tft, int x, int baseline, int w, const char *text, uint16_t color) {
-  uint16_t palette[16];
-  textPalette(tft, palette, color, UI_BG);
-  buffered(tft, x, baseline - 11, w, 15, palette, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
-    gfx.fillRect(ox, oy, w, 15, isSprite ? 0 : UI_BG);
-    glyphs(gfx, UiSmall, ox, oy + 11, text, color, isSprite ? ON_PALETTE : UI_BG);
-  });
+lv_obj_t *uiFilter(lv_obj_t *parent, int x, int y, int w, int h) {
+  lv_obj_t *obj = uiBox(parent, x, y, w, h);
+  lv_obj_add_event_cb(obj, drawFilterEvent, LV_EVENT_DRAW_MAIN, nullptr);
+  filterValue = {0, 6, UI_SIDE_BOTH, UI_NO_BFO};
+  return obj;
 }
 
-void uiDrawRadioText(TFT_eSPI &tft, int x, int y, int charsPerLine, int lines, const char *text) {
-  char line[48];
-  charsPerLine = min(charsPerLine, (int)sizeof(line) - 1);
-  for (int i = 0; i < lines; i++, y += 10) {
-    int length = uiWrapLength(text, charsPerLine);
-    snprintf(line, sizeof(line), "%-*.*s", charsPerLine, length, text);  // padding erases the old line
-    glcd(tft, x, y, line, UI_WHITE, UI_BG);
-    text += length;
-    while (*text == ' ') text++;
-  }
+void uiSetFilter(lv_obj_t *filter, const UiFilter &value) {
+  if (value.edgeKHz == filterValue.edgeKHz && value.axisKHz == filterValue.axisKHz && value.side == filterValue.side &&
+      value.bfoHz == filterValue.bfoHz)
+    return;
+  filterValue = value;
+  lv_obj_invalidate(filter);
 }
 
-void uiDrawFrequency(TFT_eSPI &tft, int x, int w, int rightX, int baseline, const char *text, uint16_t color,
-                     int markFromRight) {
-  uint16_t palette[16];
-  textPalette(tft, palette, color, UI_BG, UI_ORANGE);
-  int y = baseline - UI_FREQ_ASCENT;
-  buffered(tft, x, y, w, UI_FREQ_HEIGHT, palette, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
-    gfx.fillRect(ox, oy, w, UI_FREQ_HEIGHT, isSprite ? 0 : UI_BG);
-    int cellX = ox + rightX - x;
-    int length = strlen(text);
-    for (int i = 0; i < length; i++) {
-      char c = text[length - 1 - i];
-      cellX -= c == '.' ? FREQ_DOT_CELL : FREQ_DIGIT_CELL;
-      glyph(gfx, UiFreq, cellX - (c == '.'), oy + UI_FREQ_ASCENT, c, palette, color, isSprite ? ON_PALETTE : UI_BG);
-      if (i == markFromRight)
-        gfx.fillRect(cellX + 2, oy + UI_FREQ_ASCENT + 1, FREQ_DIGIT_CELL - 4, 2, isSprite ? 15 : UI_ORANGE);
-    }
-  });
+lv_obj_t *uiScope(lv_obj_t *parent, int width, int top, int base) {
+  lv_obj_t *obj = uiBox(parent, 0, top, width, base - top + 1);
+  lv_obj_add_event_cb(obj, drawScopeEvent, LV_EVENT_DRAW_MAIN, nullptr);
+  memset(scopeColumn, 0, sizeof(scopeColumn));
+  scopeDirtyFrom = 320;
+  scopeDirtyTo = -1;
+  return obj;
 }
 
-void uiDrawBadge(TFT_eSPI &tft, int x, int y, int w, int h, const char *text, uint16_t background) {
-  tft.fillRect(x, y, w, h, background);
-  glyphs(tft, UiSmall, x + w / 2, y + h / 2 + 5, text, UI_WHITE, background, UI_CENTER);
+void uiSetScopeColumn(int x, const UiScopeColumn &c) {
+  uint16_t packed = constrain(c.height, 0, 255) | (c.snr & 31) << 8 | c.freqLine << 13 | c.cursor << 14 | c.marked << 15;
+  if (scopeColumn[x] == packed) return;
+  scopeColumn[x] = packed;
+  scopeDirtyFrom = min(scopeDirtyFrom, x);
+  scopeDirtyTo = max(scopeDirtyTo, x);
 }
 
-void uiDrawKnobBox(TFT_eSPI &tft, int x, int y, const char *label) {
-  tft.fillRect(x, y, 46, 15, UI_BG);
-  tft.drawRect(x, y, 46, 15, UI_DIVIDER);
-  glyphs(tft, UiSmall, x + 23, y + 12, label, UI_ORANGE, UI_BG, UI_CENTER);
-}
-
-void uiDrawBattery(TFT_eSPI &tft, int x, int y, const char *text, uint16_t color) {
-  tft.fillRect(x, y, 49, 16, UI_BG);
-  tft.drawRect(x, y, 46, 16, color);
-  tft.fillRect(x + 46, y + 4, 3, 8, color);
-  glyphs(tft, UiSmall, x + 23, y + 13, text, color, UI_BG, UI_CENTER);
-}
-
-void uiDrawSMeterScale(TFT_eSPI &tft, int x, int y) {
-  char label[4];
-  tft.fillRect(x + 2, y + 6, 236, 46, UI_BG);
-  for (int i = 0; i < 10; i++) {
-    tft.fillRect(x + 15 + i * 12, y + 24, 2, 8, UI_WHITE);
-    snprintf(label, sizeof(label), "%d", i);
-    glcd(tft, x + 14 + i * 12, y + 13, label, UI_WHITE, UI_BG);
-  }
-  for (int i = 1; i < 7; i++) {
-    tft.fillRect(x + 123 + i * 16, y + 24, 3, 8, UI_SCALE_HI);
-    if (i % 2) continue;
-    snprintf(label, sizeof(label), "+%d", i * 10);
-    glcd(tft, x + 117 + i * 16, y + 13, label, UI_SCALE_HI, UI_BG);
-  }
-  tft.fillRect(x + 15, y + 32, 112, 3, UI_WHITE);
-  tft.fillRect(x + 127, y + 32, 100, 3, UI_SCALE_HI);
-}
-
-int uiDrawSMeter(TFT_eSPI &tft, int x, int y, int rssiDbuv, bool isVhf, int previousSegments) {
-  int lit = sMeterSegments(sMeterBarPixels(rssiDbuv, isVhf));
-  int first = previousSegments < 0 ? 0 : min(lit, previousSegments);
-  int end = previousSegments < 0 ? 16 : max(lit, previousSegments);
-  for (int i = first; i < end; i++) {
-    int left = i == 0 ? 15 : i < 9 ? 20 + i * 12 : i < 15 ? 128 + (i - 9) * 16 : 224;
-    int width = i == 0 ? 15 : i < 9 ? 10 : i < 15 ? 14 : 3;
-    uint16_t color = i == 0 || i == 15 ? UI_RED : i < 9 ? UI_WHITE : UI_SCALE_HI;
-    tft.fillRect(x + left, y + 38, width, 6, i < lit ? color : UI_BG);
-  }
-  return lit;
-}
-
-void uiDrawFilterShape(TFT_eSPI &tft, int x, int y, int w, int h, float edgeKHz, float axisKHz, UiSide side, int bfoHz,
-                       const char *label) {
-  buffered(tft, x, y, w, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
-    int base = oy + h - 10, top = oy + 6, centre = ox + w / 2;
-    float pxPerKHz = (w / 2 - 6) / axisKHz;
-    int edge = lroundf(min(edgeKHz, axisKHz) * pxPerKHz);
-    gfx.fillRect(ox, oy, w, h, UI_BG);
-    if (edgeKHz > 0) {
-      int low = side == UI_SIDE_UPPER ? centre + 2 : centre - edge - (side == UI_SIDE_LOWER);
-      int high = side == UI_SIDE_LOWER ? centre - 2 : centre + edge + (side == UI_SIDE_UPPER);
-      for (int row = top; row < base; row++) {
-        int inset = (10 * (base - row) + (base - top)) / (2 * (base - top));  // rounded 0..5
-        gfx.drawFastHLine(low - 5 + inset, row, high - low + 10 - 2 * inset,
-                          blend(gfx, (row - top) * 255 / (base - top), UI_FILTER_TOP, UI_FILTER_BOT));
-      }
-      gfx.drawLine(ox + 2, base, low - 5, base, UI_WHITE);
-      gfx.drawLine(low - 5, base, low, top, UI_WHITE);
-      gfx.drawLine(low, top, high, top, UI_WHITE);
-      gfx.drawLine(high, top, high + 5, base, UI_WHITE);
-      gfx.drawLine(high + 5, base, ox + w - 3, base, UI_WHITE);
-    } else {
-      gfx.drawFastHLine(ox + 2, base, w - 4, UI_WHITE);
-    }
-    if (bfoHz != UI_NO_BFO) {
-      int mark = centre + lroundf(constrain(bfoHz / 1000.0f, -axisKHz, axisKHz) * pxPerKHz);
-      gfx.drawLine(mark - 2, top, mark, base, UI_ORANGE);
-      gfx.drawLine(mark + 2, top, mark, base, UI_ORANGE);
-    }
-    glcd(gfx, ox + w / 2, base + 2, label, UI_BLUE, UI_BG, TC_DATUM);
-  });
-}
-
-void uiDrawKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, const char *value, UiKeyState state) {
-  buffered(tft, x, y, w, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
-    int under = isSprite ? ON_SPRITE : UI_KEY_MID;
-    gfx.drawRect(ox, oy, w, h, UI_BG);
-    if (state == UI_KEY_PRESSED)
-      gradient(gfx, ox + 1, oy + 1, w - 2, h - 2, UI_PRESS_TOP, blend(gfx, 128, UI_PRESS_TOP, UI_PRESS_BOT), UI_PRESS_BOT);
-    else
-      gradient(gfx, ox + 1, oy + 1, w - 2, h - 2, UI_KEY_TOP, UI_KEY_MID, UI_KEY_BOT);
-    gfx.drawFastVLine(ox + w - 1, oy + 3, h - 6, UI_DIVIDER);
-    if (state == UI_KEY_ENCODER) gfx.drawRect(ox + 2, oy + 2, w - 4, h - 4, UI_ORANGE);
-
-    uint16_t text = state == UI_KEY_BLOCKED ? UI_DIM
-                    : state == UI_KEY_ENCODER ? UI_ORANGE
-                    : state == UI_KEY_ON ? UI_BLUE
-                                         : UI_WHITE;
-    int centre = ox + w / 2;
-    if (value) {
-      glyphs(gfx, UiKey, centre, oy + 18, label, state == UI_KEY_BLOCKED ? UI_DIM : UI_ORANGE, under, UI_CENTER);
-      glyphs(gfx, UiKey, centre, oy + 37, value, text, under, UI_CENTER);
-      return;
-    }
-    int baseline = oy + h / 2 + 7;
-    const char *space = strchr(label, ' ');
-    if (space && advanceOf(UiKey, label) > w - 10) {  // "<< DOWN": shrink the word space to 1 px
-      char head[8];
-      snprintf(head, sizeof(head), "%.*s", (int)(space - label), label);
-      int left = centre - (advanceOf(UiKey, head) + 1 + advanceOf(UiKey, space + 1)) / 2;
-      glyphs(gfx, UiKey, left, baseline, head, text, under);
-      glyphs(gfx, UiKey, left + advanceOf(UiKey, head) + 1, baseline, space + 1, text, under);
-    } else {
-      glyphs(gfx, UiKey, centre, baseline, label, text, under, UI_CENTER);
-    }
-  });
-}
-
-void uiDrawPopKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, bool selected) {
-  auto draw = [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
-    if (selected) {
-      gfx.fillRect(ox, oy, w, h, UI_POP_SEL_EDGE);
-      gfx.fillRect(ox + 2, oy + 2, w - 4, h - 4, UI_POP_SEL);
-    } else {
-      gradient(gfx, ox + 1, oy + 1, w - 2, h - 2, UI_POP_KEY_TOP,
-               blend(gfx, 128, UI_POP_KEY_TOP, UI_POP_KEY_BOT), UI_POP_KEY_BOT);
-      gfx.drawRect(ox, oy, w, h, UI_POP_EDGE);
-    }
-    const GFXfont &font = advanceOf(UiLarge, label) > w - 8 ? UiKey : UiLarge;  // "100kHz"
-    glyphs(gfx, font, ox + w / 2, oy + h / 2 + 8, label, selected ? UI_WHITE : UI_BG,
-           isSprite ? ON_SPRITE : selected ? UI_POP_SEL : UI_POP_KEY_BOT, UI_CENTER);
-  };
-  if (h > 44) draw(tft, x, y, false);  // ENT: not worth a 12.8 kB sprite
-  else buffered(tft, x, y, w, h, nullptr, draw);
-}
-
-void uiDrawTitleBar(TFT_eSPI &tft, int x, int y, int w, int h, const char *title) {
-  tft.fillRect(x, y, w, h, UI_POP_TITLE);
-  glyphs(tft, UiKey, x + w / 2, y + 16, title, UI_WHITE, UI_POP_TITLE, UI_CENTER);
-}
-
-void uiDrawPopup(TFT_eSPI &tft, int x, int y, int w, int h, const char *title) {
-  tft.fillRect(x, y, w, h, UI_POP_BG);
-  if (title) uiDrawTitleBar(tft, x + 4, y + 4, w - 8, 22, title);
-}
-
-void uiDrawEntryField(TFT_eSPI &tft, int x, int y, int w, int h, const char *text, const char *unit, bool outOfRange) {
-  const int unitWidth = 50;
-  tft.drawRect(x, y, w, h, UI_DIVIDER);
-  uiDrawFrequency(tft, x + 2, w - unitWidth - 4, x + w - unitWidth - 6, y + h - 5, text, outOfRange ? UI_RED : UI_WHITE);
-  tft.fillRect(x + w - unitWidth - 2, y + 1, unitWidth + 1, h - 2, UI_BG);
-  glyphs(tft, UiKey, x + w - unitWidth + 4, y + h - 12, unit, UI_ORANGE, UI_BG);
-}
-
-void uiDrawMemoryRow(TFT_eSPI &tft, int y, int w, const char *number, const char *frequency, const char *name,
-                     const char *band, const char *mode, UiRowState state) {
-  int under = state == UI_ROW_CURRENT ? UI_ROW_SEL : state == UI_ROW_DELETE ? UI_RED : UI_BG;
-  tft.fillRect(0, y, w, 39, under);
-  tft.drawFastHLine(0, y + 39, w, UI_DIVIDER);
-  glyphs(tft, UiKey, 6, y + 27, number, state == UI_ROW_DELETE ? UI_WHITE : UI_ORANGE, under);
-  glyphs(tft, UiSmall, 40, y + 16, frequency, state == UI_ROW_NORMAL ? UI_BLUE : UI_WHITE, under);
-  glyphs(tft, UiSmall, 40, y + 33, name, UI_WHITE, under);
-  if (!*band) return;
-  uiDrawBadge(tft, w - 94, y + 3, 42, 16, band, UI_BADGE_GREY);
-  uiDrawBadge(tft, w - 48, y + 3, 42, 16, mode, UI_BADGE);
-}
-
-void uiDrawReadout(TFT_eSPI &tft, int x, int y, int w, const char *label, const char *value) {
-  buffered(tft, x + 1, y, w - 2, 36, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
-    int under = isSprite ? ON_SPRITE : UI_KEY_MID;
-    gradient(gfx, ox, oy, w - 2, 36, UI_KEY_TOP, blend(gfx, 128, UI_KEY_TOP, UI_KEY_BOT), UI_KEY_BOT);
-    glyphs(gfx, UiSmall, ox + w / 2 - 1, oy + 14, label, UI_ORANGE, under, UI_CENTER);
-    glyphs(gfx, UiKey, ox + w / 2 - 1, oy + 32, value, UI_WHITE, under, UI_CENTER);
-  });
-}
-
-void uiDrawScopeFrame(TFT_eSPI &tft, int w, int top, int base, int markerX, const char *gridText, const char *spanText,
-                      const UiScopeTick *ticks, int tickCount) {
-  tft.fillRect(0, top - 12, w, 12, UI_BG);
-  glyphs(tft, UiSmall, 3, top - 2, gridText, UI_GREY, UI_BG);
-  glyphs(tft, UiSmall, w - 4, top - 2, spanText, UI_BLUE, UI_BG, UI_RIGHT);
-  tft.fillTriangle(markerX - 5, top - 7, markerX + 5, top - 7, markerX, top - 2, UI_RED);
-  tft.fillRect(0, base + 1, w, 10, UI_BG);
-  for (int i = 0; i < tickCount; i++) {
-    tft.drawFastVLine(ticks[i].x, base + 1, 2, UI_WHITE);
-    glcd(tft, ticks[i].x, base + 3, ticks[i].label, UI_WHITE, UI_BG, TC_DATUM);
-  }
-}
-
-void uiDrawScopeColumn(TFT_eSPI &tft, int x, int top, int base, const UiScopeColumn &column) {
-  int h = base - top + 1;
-  buffered(tft, x, top, 1, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
-    int bottom = oy + h - 1;
-    gfx.drawFastVLine(ox, oy, h, column.freqLine ? UI_SCOPE_LINE : UI_BG);
-    if (!column.freqLine && x % 3 == 0)
-      for (int row = bottom - SCOPE_GRID_PX; row >= oy; row -= SCOPE_GRID_PX) gfx.drawPixel(ox, row, UI_DIVIDER);
-
-    int snr = column.snr;
-    uint16_t peak = snr < 12 ? blend(gfx, snr * 255 / 12, UI_SPEC_LO, UI_SPEC_MID)
-                             : blend(gfx, (snr - 12) * 255 / 10, UI_SPEC_MID, UI_SPEC_HI);
-    int signalTop = bottom - constrain((int)column.height, 0, h - 1);
-    for (int row = signalTop; row <= bottom; row++)  // fades to 70 % of the base colour
-      gfx.drawPixel(ox, row, blend(gfx, (row - signalTop) * 178 / max(1, bottom - signalTop), peak, UI_SPEC_BASE));
-    gfx.drawPixel(ox, signalTop, snr < 1 ? (uint16_t)UI_WHITE : blend(gfx, 102, peak, UI_WHITE));
-
-    if (snr >= 3) {
-      gfx.drawPixel(ox, oy + 2, UI_ORANGE);
-      gfx.drawPixel(ox, oy + 4, UI_ORANGE);
-    }
-    if (column.cursor) gfx.drawFastVLine(ox, oy, h, UI_RED);
-  });
+void uiFlushScope(lv_obj_t *scope) {
+  if (scopeDirtyTo < scopeDirtyFrom) return;
+  lv_area_t area;
+  lv_obj_update_layout(scope);
+  lv_obj_get_coords(scope, &area);
+  area.x2 = area.x1 + scopeDirtyTo;
+  area.x1 += scopeDirtyFrom;
+  lv_obj_invalidate_area(scope, &area);
+  scopeDirtyFrom = 320;
+  scopeDirtyTo = -1;
 }

@@ -125,6 +125,11 @@ extern bool g_isSsbPatchLoaded;
 extern bool g_isMainPageShown;
 extern bool g_isSubScreenShown;
 extern bool g_isSecondPageShown;
+extern bool g_isThirdPageShown;
+extern bool g_isNewShown;          // the NEW screen
+extern uint8_t g_newSpan;          // its options, not stored
+extern bool g_isNeedleSlow;
+extern bool g_isGraphHeld;
 extern bool g_isHamBandListShown;
 extern bool g_isModeListShown;
 extern bool g_isKeypadShown;

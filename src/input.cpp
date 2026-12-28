@@ -264,7 +264,7 @@ void handleEncoderRotation()  {
 void handleEncoderButton()  {
   //=======================================================================================
   //Encoder button
-  if (digitalRead(PIN_ENCODER_SWITCH) == LOW and (g_isSecondPageShown or g_isMainPageShown or g_isSubScreenShown)) {
+  if (digitalRead(PIN_ENCODER_SWITCH) == LOW and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isSubScreenShown)) {
       beep(1, 0);
       uint32_t startMs = millis();
       while (digitalRead(PIN_ENCODER_SWITCH) == LOW and millis() - startMs < 1000);
@@ -338,12 +338,12 @@ void handleEncoderButton()  {
           while (digitalRead(PIN_ENCODER_SWITCH) == HIGH and millis() - startMs < 400);
           if (digitalRead(PIN_ENCODER_SWITCH) == LOW) {
 // triple press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isNewShown))   {
               seekStationAndTune(SEEK_DOWN, true);
             }
           } else {
 // double press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isNewShown))   {
               seekStationAndTune(SEEK_UP, true);
             }
           }

@@ -1,6 +1,6 @@
 #pragma once
 
-// QEX Team logo, RGB565 words as sent to the panel
+// QEX Team logo, native RGB565 words, for lv_image
 const int LOGO_WIDTH = 72;
 const int LOGO_HEIGHT = 80;
 const unsigned short logo[LOGO_WIDTH * LOGO_HEIGHT] PROGMEM = {

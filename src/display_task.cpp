@@ -1,19 +1,19 @@
-// The display task, pinned to core 0: the only caller of the display module, so the only user of the TFT.
+// The display task, pinned to core 0: the only caller of the display module, so the only user of LVGL and the TFT.
 // The control side (loopTask, core 1) hands it the newest UiState through a one-slot mailbox.
 
 #include <Arduino.h>
 #include "display.h"
 
 const int DISPLAY_CORE = 0;
-const uint32_t DISPLAY_STACK_BYTES = 8192; // generous: trim after reading disp_stack_free on the board
-const uint32_t FRAME_WAIT_MS = 20;         // paces the name scroll and the cursor blink
-const uint32_t SAVER_WAIT_MS = 5;          // the saver sweep moves once per render
+const uint32_t DISPLAY_STACK_BYTES = 10240; // generous: trim after reading disp_stack_free on the board
+const uint32_t FRAME_WAIT_MS = 20;         // paces the animations
 const uint32_t INIT_WAIT_MS = 2000;
 
 std::atomic<uint32_t> g_shownSeq{0}, g_shownScreenSeq{0}, g_maxRenderUs{0};
 TaskHandle_t g_displayTask;
 #ifdef UI_TEST
 std::atomic<bool> g_isDumpRequested{false};
+std::atomic<uint32_t> g_lvglPeakBytes{0};
 #endif
 
 static QueueHandle_t mailbox;
@@ -25,8 +25,7 @@ static void displayTask(void *) {
   displayInit();
   isReady = true;
   for (;;) {
-    uint32_t waitMs = state.screen == SCREEN_SAVER ? SAVER_WAIT_MS : FRAME_WAIT_MS;
-    if (xQueueReceive(mailbox, &state, pdMS_TO_TICKS(waitMs))) hasState = true;
+    if (xQueueReceive(mailbox, &state, pdMS_TO_TICKS(FRAME_WAIT_MS))) hasState = true;
     if (!hasState) continue;
     uint32_t startUs = micros();
     render(state); // also without news: the animations move here

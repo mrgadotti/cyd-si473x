@@ -7,7 +7,8 @@ PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3
 
 ## Screens
 
-Captured from the board in demo mode (no Si473x connected, simulated signal).
+Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. The NEW screen is
+on the third key page.
 
 | Main | Second page | SCOPE |
 |---|---|---|
@@ -22,6 +23,8 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 | ![Seek step page](docs/screens/setup-seekstep.png) | | |
 | **BFO (SSB)** | | |
 | ![BFO offset beside TUNE](docs/screens/bfo.png) | | |
+| **NEW** | | |
+| ![NEW screen](docs/screens/new.png) | | |
 
 ## Features
 
@@ -32,6 +35,8 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 - Squelch, volume, attenuator, AGC and a dimmer.
 - Encoder acceleration, and an output for an external [antenna switch](#antenna-switch).
 - Band scope (SCOPE) with span and auto scale.
+- A third key page with NEW, a screen in the style of the Yaesu FT-DX10 (see [NEW screen](#new-screen)).
+- Interface drawn with LVGL 9.
 - Portrait or landscape screen, screen saver, battery readout, beeper.
 - Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
 
@@ -90,6 +95,27 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 - A blank memory bank gets the built-in default memories.
 - SETUP options, MONO and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
   Other changes (frequency, volume and so on) are saved at most every 5 s.
+
+## Key pages
+
+NEXT goes from the main page to the second page, and from there to the third, which holds NEW. BACK on the third page
+returns to the main page.
+
+## NEW screen
+
+A needle S-meter (S1 to S9, then +20, +40 and +60 dB) with RSSI and SNR as numbers under it, a large frequency with the
+mode and the recall frequency, boxes for ATT, AGC, filter width and step, the filter passband, and a graph of RSSI (cyan)
+and SNR (orange) over time. The graph holds only what the radio reported; it has a gap for the time spent in SCOPE, INFO,
+the screen saver or the calibration. The history is kept while you are on other screens and lost at power off.
+
+| Key | Action |
+|-----|--------|
+| SPAN | Time window of the graph: 30, 60, 120 or 300 s |
+| SPEED | Needle response: FAST or SLOW |
+| HOLD | Freezes the graph |
+| BACK | Returns to the third key page |
+
+The encoder tunes as on the main page. These options are not saved.
 
 ## Encoder gestures
 
@@ -159,9 +185,12 @@ antenna to FMI or to AMI.
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
-| `src/display.cpp` | draws every screen from `UiState`; with `ui_widgets.cpp`, the only code that uses the TFT |
+| `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
+| `src/display_new.cpp` | the NEW screen and the signal history of its graph |
+| `src/ui_fonts.cpp` | the bitmap fonts as LVGL fonts, scaled and slanted for the NEW screen |
+| `include/lv_conf.h` | LVGL options: memory pool, widgets, colour formats |
 | `src/display_task.cpp` | the display task and its mailbox (declared in `display.h`) |
-| `src/ui_widgets.cpp` | text, keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
+| `src/ui_widgets.cpp` | keys, S-meter, labels, filter shape and scope graph; colours in `include/ui_theme.h` |
 | `include/ui_layout.h` | key positions, shared by drawing and touch |
 | `src/chip_settings.cpp` | Si473x options: values, EEPROM block, applying them |
 | `src/radio.cpp` | Si473x control, squelch, AGC, RDS, seek, SSB patch (`include/patch_full.h`) |
@@ -185,13 +214,14 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 | Task | Core | Priority | Stack | Does |
 |------|------|----------|-------|------|
 | `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
-| `display` | 0 | 1 | 8192 B | the TFT: initialisation, rotation, drawing, screen dump (UI test) |
+| `display` | 0 | 1 | 10240 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
 
 - `publish()` hands the newest `UiState` to the display through a one-slot mailbox, only when it changed. The newest one
-  wins, and control never waits for a repaint. The display task redraws every 20 ms (5 ms in the screen saver).
+  wins, and control never waits for a repaint. The display task redraws every 20 ms.
 - The display reports what it drew. Where the next state would replace the screen at once, control waits up to 500 ms
   for that (`publishShown()`). A touch is taken only once the screen it acts on is shown, or after 1 s.
 - The scope columns are shared arrays. Hold `g_scanMux` to copy or move them, never to draw.
+- Memory: LVGL renders 24 lines at a time into a 15 kB buffer and takes its widgets from a 40 kB pool, both static.
 
 ## Demo mode
 
@@ -221,7 +251,7 @@ The script needs pyserial. Commands run in order:
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
 - `touch X Y` and `enc N` (negative N turns counter-clockwise): one touch or N detents.
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
-  both tasks, and the heap.
+  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
   STORE or ERASE on the memory screen, the RESET key of SETUP, or a YES. Other settings do change.

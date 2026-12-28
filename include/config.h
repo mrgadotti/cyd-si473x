@@ -39,6 +39,8 @@
 #define LAYOUT_MEMORY    	13
 #define LAYOUT_SETUP   	14
 #define LAYOUT_CONFIRM   15
+#define LAYOUT_THIRD_PAGE   16
+#define LAYOUT_NEW   17
 
 #define FM_BAND_TYPE 0
 #define MW_BAND_TYPE 1
@@ -87,7 +89,15 @@
 #define BUTTON_PAGE2_SQUELCH   8  // LWH - was B_CHIP
 #define BUTTON_PAGE2_SCAN      9
 #define BUTTON_PAGE2_MONO      10
-#define BUTTON_PAGE2_BACK     11
+#define BUTTON_PAGE2_NEXT     11
+
+#define BUTTON_PAGE3_NEW      0
+#define BUTTON_PAGE3_BACK     11
+
+#define BUTTON_NEW_SPAN    0
+#define BUTTON_NEW_SPEED   1
+#define BUTTON_NEW_HOLD    2
+#define BUTTON_NEW_BACK    3
 //======================================================= THE Band Definitions     ============================
 #define BAND_FM     0
 #define BAND_MW     2

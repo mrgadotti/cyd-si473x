@@ -26,6 +26,8 @@ static uint8_t currentLayout(const UiState &s) {
   switch (s.screen) {
     case SCREEN_MAIN: return LAYOUT_MAIN_PAGE;
     case SCREEN_SECOND: return LAYOUT_SECOND_PAGE;
+    case SCREEN_THIRD: return LAYOUT_THIRD_PAGE;
+    case SCREEN_NEW: return LAYOUT_NEW;
     case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
     case SCREEN_SETUP: return LAYOUT_SETUP;
@@ -54,6 +56,8 @@ static uint8_t currentScreen() {
   if (g_isHamBandListShown or g_isBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isStepListShown) return SCREEN_LIST;
   if (g_isScanShown) return SCREEN_SCOPE;
   if (g_isBfoActive) return SCREEN_BFO;
+  if (g_isNewShown) return SCREEN_NEW;
+  if (g_isThirdPageShown) return SCREEN_THIRD;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
 
@@ -80,6 +84,7 @@ static void fillKeys(UiState &s) {
     set(s.encoderKeys, 1, g_isMemoryEditActive);
     set(s.encoderKeys, 2, g_isMemoryDeletePending);
   }
+  if (s.layout == LAYOUT_NEW) set(s.onKeys, BUTTON_NEW_HOLD, g_isGraphHeld);
   s.pressedKey = g_pressedKey;
   s.selectedKey = -1;
   if (s.layout == LAYOUT_HAM_BANDS or s.layout == LAYOUT_BANDS) s.selectedKey = g_bandIndex;
@@ -297,6 +302,9 @@ void publish() {
   if (s.screen == SCREEN_MEMORY) fillMemoryRows(s);
   if (s.screen == SCREEN_SETUP) fillSetupRows(s);
   if (s.screen == SCREEN_SCOPE) fillScan(s);
+  s.newSpan = g_newSpan;
+  s.isNeedleSlow = g_isNeedleSlow;
+  s.isGraphHeld = g_isGraphHeld;
   if (s.screen == SCREEN_SAVER) {
     s.frequency = g_saverFrequency;
     s.isSaverBlank = !g_isScreenSaverEnabled;

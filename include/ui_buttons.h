@@ -18,4 +18,6 @@ void handleStepList();
 void handleBandList();
 void handleHamList();
 void handleFreqKeypad();
+void handleThirdPageButtons();
+void handleNewScreen();
 void handleSecondPageButtons(boolean PRESoff);

@@ -5,7 +5,7 @@
 #include "input.h"
 #include "storage.h"
 #include "ui_buttons.h"
-#include "patch_full.h"    // SSB patch for whole SSBRX full download
+#include "../include/patch_full.h"  // SSB patch; the SI4735 library has a header of the same name
 
 const uint16_t SSB_PATCH_SIZE = sizeof ssbPatchContent; // see ssbPatchContent in patch_full.h
 
@@ -169,7 +169,7 @@ void applyAgcMode()  {
 //=====================================================================
 void updateRds()  {
   //=======================================================================================
-  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown))) {
+  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isNewShown))) {
     if ( g_currentFrequency != g_previousFrequency ) {
       g_previousFrequency = g_currentFrequency;
       g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = 0;

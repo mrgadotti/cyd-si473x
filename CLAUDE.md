@@ -8,6 +8,7 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - `cyd-si4732`: same as `cyd`, but the radio RESET is GPIO16 (`BOARD_CYD_SI4732`, macsbug's wiring).
 - `cyd-uitest`: `cyd` plus `UI_TEST`, which adds the serial hook used by `tools/uitest.py`.
 - `python3 tools/uitest.py selftest` checks the script without a board.
+- `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
 - The only host test covers include/tuning.h: `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt`.
   The UI test (`tools/uitest.py shot|touch|enc|perf|stress`) is the automated check on the board. `enc` is never
   accelerated.
@@ -19,8 +20,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - `loopTask` (core 1, Arduino `loop()`): touch, encoder, SI473x over I2C, EEPROM, battery, beeper, backlight, serial.
   `publish()` (src/control.cpp) builds a `UiState` snapshot. When it differs from the last one, it goes to the display
   task through a one-slot mailbox (`displaySend`). In UI_TEST builds `publish()` asserts that it runs on core 1.
-- `display` task (core 0, src/display_task.cpp): the only user of TFT_eSPI. It calls `displayInit()`, `render()` and,
-  in UI_TEST builds, `dumpScreen()`. It redraws every 20 ms (5 ms in the screen saver).
+- `display` task (core 0, src/display_task.cpp): the only user of LVGL and TFT_eSPI. It calls `displayInit()`, `render()` and,
+  in UI_TEST builds, `dumpScreen()`. It redraws every 20 ms.
 - Feedback: the display records `g_shownSeq` and `g_shownScreenSeq`. `publishShown()` waits up to 500 ms for a state
   that the next one would replace at once. `readTouch()` (src/input.cpp) takes no touch until `isScreenShown()` says
   the screen it acts on is up, or 1 s has passed.
@@ -31,11 +32,19 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 
 ## Rules that break things
 
-- **TFT:** call the TFT only from src/display.cpp and src/ui_widgets.cpp. Those files read no hardware and no `g_`
-  state, except the scope arrays copied under `g_scanMux` in display.cpp. Everything they show comes from `UiState`.
-- **New visible value:** add the field to `UiState` (include/ui_state.h), fill it in `publish()`, and make its drawing
-  redraw when it changes: a `stale()` key in display.cpp, or the `wanted` key of `render()`. `publish()` compares the
-  whole struct with memcmp, so a new field also makes a new snapshot. `UiState` holds no pointers into mutable buffers.
+- **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
+  src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_` state, except the scope
+  arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.
+- **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
+  include/ui_layout.h; a pressed or checked look comes from `UiState`.
+- **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding
+  widgets read `lv_mem_max` in the `perf` line. A new widget type must be enabled in lv_conf.h.
+- **Redraw:** set widgets with the `uiSet*` helpers, or compare first. An unconditional LVGL setter in an update
+  function repaints every 20 ms.
+- **New visible value:** add the field to `UiState` (include/ui_state.h), fill it in `publish()`, and set a widget from
+  it in the screen's update function. A value that moves or replaces widgets goes into the `wanted` key of `render()`.
+  `publish()` compares the whole struct with memcmp, so a new field also makes a new snapshot. `UiState` holds no
+  pointers into mutable buffers.
 - **SI473x library calls:** a library method the sketch newly calls and that touches I2C must be shadowed in
   include/DemoSI4735.h first. Without a chip the library waits forever. Shadowed methods are not virtual, so call them
   through `g_si4735`, which is a `DemoSI4735`.

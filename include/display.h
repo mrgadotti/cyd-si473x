@@ -1,6 +1,6 @@
 #pragma once
 
-// The display module: the only code that touches the TFT. Its task runs on core 0.
+// The display module: the only code that uses LVGL and the TFT. Its task runs on core 0.
 
 #include <atomic>
 #include "ui_state.h"
@@ -21,4 +21,5 @@ extern std::atomic<uint32_t> g_maxRenderUs;                 // longest render() 
 extern TaskHandle_t g_displayTask;
 #ifdef UI_TEST
 extern std::atomic<bool> g_isDumpRequested;  // the task dumps the screen and clears it
+extern std::atomic<uint32_t> g_lvglPeakBytes;  // most of LV_MEM_SIZE ever used
 #endif

@@ -546,11 +546,9 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
 
           if (n == BUTTON_PAGE2_LIGHT) onLightButton();
 
-          if (n == BUTTON_PAGE2_BACK) {
-            g_isMainPageShown  = true;
-            g_isSubScreenShown = false;
-            g_isSecondPageShown  = false;
-            showMainPage();
+          if (n == BUTTON_PAGE2_NEXT) {
+            g_isSecondPageShown = false;
+            g_isThirdPageShown = true;
           }
 
           if (n == BUTTON_PAGE2_RDS) {
@@ -564,4 +562,33 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
           if (n == BUTTON_PAGE2_SQUELCH) onSquelchButton();
 // ========================================================================
         }
+}
+
+//=======================================================================================
+void handleThirdPageButtons() {
+  //=======================================================================================
+  int n = pressTouchedButton(LAYOUT_THIRD_PAGE);
+  if (n == BUTTON_PAGE3_NEW) {
+    g_isThirdPageShown = false;
+    g_isNewShown = true;
+    g_isSubScreenShown = true;
+  }
+  if (n == BUTTON_PAGE3_BACK) {
+    g_isThirdPageShown = false;
+    showMainPage();
+  }
+}
+
+//=======================================================================================
+void handleNewScreen() {
+  //=======================================================================================
+  int n = pressTouchedButton(LAYOUT_NEW);
+  if (n == BUTTON_NEW_SPAN) g_newSpan = (g_newSpan + 1) % NEW_SPAN_COUNT;
+  if (n == BUTTON_NEW_SPEED) g_isNeedleSlow = !g_isNeedleSlow;
+  if (n == BUTTON_NEW_HOLD) g_isGraphHeld = !g_isGraphHeld;
+  if (n == BUTTON_NEW_BACK) {
+    g_isNewShown = false;
+    g_isSubScreenShown = false;
+    g_isThirdPageShown = true;
+  }
 }

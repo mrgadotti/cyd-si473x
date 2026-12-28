@@ -47,7 +47,15 @@ const ButtonDef buttons[] = {
   {8,   LAYOUT_SECOND_PAGE, "SQL",    160,  188,  160,  108},
   {9,   LAYOUT_SECOND_PAGE, "SCOPE",   80,  144,   80,  152},
   {10,  LAYOUT_SECOND_PAGE, "MONO",      80,  232,   80,  196},
-  {11,  LAYOUT_SECOND_PAGE, "BACK",   160,  276,  240,  196},
+  {11,  LAYOUT_SECOND_PAGE, "NEXT",   160,  276,  240,  196},
+
+  {0,   LAYOUT_THIRD_PAGE,  "NEW",      0,  144,    0,  152},
+  {11,  LAYOUT_THIRD_PAGE,  "BACK",   160,  276,  240,  196},
+
+  {0,   LAYOUT_NEW,         "SPAN",     0,  288,    0,  208},
+  {1,   LAYOUT_NEW,         "SPEED",   60,  288,   80,  208},
+  {2,   LAYOUT_NEW,         "HOLD",   120,  288,  160,  208},
+  {3,   LAYOUT_NEW,         "BACK",   180,  288,  240,  208},
 
   {3,   LAYOUT_HAM_BANDS,   "NDB",      0,   80,   40,   80},
   {4,   LAYOUT_HAM_BANDS,   "630M",     0,  120,   40,  120},
@@ -164,7 +172,8 @@ const int LAST_BUTTON_INDEX = (sizeof buttons / sizeof(ButtonDef)) - 1;
 
 inline UiRect buttonRect(const ButtonDef &button, bool vertical) {
   UiRect r = {vertical ? button.xPortrait : button.xLandscape, vertical ? button.yPortrait : button.yLandscape, 80, 40};
-  if (button.layout == LAYOUT_MAIN_PAGE || button.layout == LAYOUT_SECOND_PAGE) r.h = 44;
+  if (button.layout == LAYOUT_MAIN_PAGE || button.layout == LAYOUT_SECOND_PAGE || button.layout == LAYOUT_THIRD_PAGE) r.h = 44;
+  if (button.layout == LAYOUT_NEW) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys, a buttonmatrix
   if (button.layout == LAYOUT_KEYPAD && !vertical && !strcmp(button.caption, "ENT")) r.h = 80;
   return r;
 }

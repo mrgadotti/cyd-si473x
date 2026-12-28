@@ -7,9 +7,10 @@
 static uint32_t lastPollUs, maxPassUs;
 
 static void printUiStats() {
-  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u\n",
+  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u lv_mem_max=%u\n",
                 maxPassUs, g_maxRenderUs.exchange(0), uxTaskGetStackHighWaterMark(NULL),
-                ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), uxTaskGetStackHighWaterMark(g_displayTask));
+                ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), uxTaskGetStackHighWaterMark(g_displayTask),
+                unsigned(g_lvglPeakBytes));
   maxPassUs = 0;
 }
 
