@@ -56,7 +56,7 @@ void handleMemoScreen() {
         if (g_touchY > MEMORY_ROWS_Y and g_touchY < (g_isScreenVertical ? 240 : 200)) {
           if ((int(g_touchY / 40) - 3 + g_memoryIndex) >= 0 and (int(g_touchY / 40) - 3 + g_memoryIndex) <= (g_isPresetBankShown ? g_lastPresetIndex : LAST_MEMORY_SLOT)) {
             g_memoryTappedRow = int(g_touchY / 40) - 2;
-            publish();
+            publishShown();
             if (g_isPresetBankShown) {
               int tmpBand = findBandIndex(g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency);
               if (tmpBand == 29 and (g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency < 153 or g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency > 30000)) {

@@ -94,7 +94,7 @@ void setup() {
 
   int16_t si4735Addr = g_si4735.getDeviceI2CAddress(PIN_SI4735_RESET);
   beep(1, 200);
-  displayInit();
+  displayStart(); // before the first publish()
   g_touch.begin();
 
   if (!EEPROM.begin(EEPROM_SIZE))
@@ -102,7 +102,7 @@ void setup() {
     g_splash = SPLASH_EEPROM_FAILED;
     publish();
     Serial.println(F("failed to initialise EEPROM"));
-    while (1);
+    while (1) delay(1000);
   }
 
   delay(500);

@@ -202,7 +202,7 @@ void saveSetup() {
       if (g_shouldLoadDefaultMemories or g_shouldFactoryReset) {
         if (askConfirmation(DIALOG_REBOOT) == 1) {
           g_dialog = DIALOG_REBOOTING;
-          publish();
+          publishShown();
           saveSettings();
           ESP.restart();
         }

@@ -118,7 +118,7 @@ int pressTouchedButton(uint8_t layout) {
     if (layout != LAYOUT_SECOND_PAGE or buttonId != BUTTON_PAGE2_SQUELCH) g_isSquelchAdjustActive = g_isSquelchButtonActive = false;
     if (!isButtonBlocked(layout, buttonId)) {
       g_pressedKey = buttonId;
-      publish();
+      publishShown();
       delay(200);
       beep(1, 0);
       g_touchX = g_touchY = 0;
@@ -438,7 +438,7 @@ void handleFreqKeypad() {
                 if ((g_keypadEntry > 30 and g_keypadEntry < (g_bands[0].minimumFreq / 100)) or (g_keypadEntry > 108 and g_keypadEntry < 153 ) or g_keypadEntry == 0) {
                   g_isKeypadRejected = true;
                   g_isKeypadShown = true;
-                  publish();
+                  publishShown();
                   errorBeep();
                   g_isKeypadShown = false;
                 } else {
@@ -458,7 +458,6 @@ void handleFreqKeypad() {
                           break;
                         }
                       }
-                      delay(100);
                       g_bands[g_bandIndex].currentFreq = g_currentFrequency;
                       g_bfoTuneOffsetHz = g_bfoHz = g_bands[g_bandIndex].lastBfoHz = 0;
                     }

@@ -51,6 +51,7 @@ int   g_lastScanColumn;
 float g_scanStepPerColumn;
 bool  g_isScanPaused = true; // LWH - g_isScanPaused must be initialized to a value else the squelch function will not work correctly.
 float g_scanCursorColumn;
+portMUX_TYPE g_scanMux = portMUX_INITIALIZER_UNLOCKED;
 int16_t   g_scanRssiY[320];
 uint8_t   g_scanSnr[320];
 bool  g_isScanColumnMarked[320];

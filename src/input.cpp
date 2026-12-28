@@ -22,10 +22,12 @@ void IRAM_ATTR handleEncoderInterrupt() {
 //=======================================================================================
 bool readTouch(uint16_t *x, uint16_t *y) {
   //=======================================================================================
+  // no touch counts before the screen it would act on is visible
+  bool isReady = isScreenShown();
 #ifdef UI_TEST
-  if (uiTestPoll(x, y)) return true;
+  if (uiTestPoll(x, y, isReady)) return true;
 #endif
-  return g_touch.getTouch(x, y);
+  return isReady and g_touch.getTouch(x, y);
 }
 
 //=======================================================================================
@@ -71,6 +73,7 @@ void handleEncoderRotation()  {
         //======================================================================
         
         if (trunc(g_scanCursorColumn) < 0) {
+          portENTER_CRITICAL(&g_scanMux);
           for (int i = 319 - (portraitShift * 2); i > (abs(g_scanCursorColumn) - 1); i--) {
             g_scanRssiY[i] = g_scanRssiY[int(i + g_scanCursorColumn)];
             g_scanSnr[i] = g_scanSnr[int(i + g_scanCursorColumn)];
@@ -79,12 +82,14 @@ void handleEncoderRotation()  {
             g_scanRssiY[i] = scanBaseY(g_isScreenVertical);
             g_scanSnr[i] = 0;
           }
+          portEXIT_CRITICAL(&g_scanMux);
           g_scanOffsetColumns += g_scanCursorColumn;
           g_scanCursorColumn = 0;
           restartSweep();
           g_scanColumn = 0;
         } else {
           if (trunc(g_scanCursorColumn) > (319 - (portraitShift * 2))) {
+            portENTER_CRITICAL(&g_scanMux);
             for (int i = g_scanCursorColumn - 319 + (portraitShift * 2); i < (320 - (portraitShift * 2)); i++) {
               g_scanRssiY[int(i - g_scanCursorColumn + 319 - (portraitShift * 2))] = g_scanRssiY[i];
               g_scanSnr[int(i - g_scanCursorColumn + 319 - (portraitShift * 2))] = g_scanSnr[i];
@@ -93,6 +98,7 @@ void handleEncoderRotation()  {
               g_scanRssiY[i] = scanBaseY(g_isScreenVertical);
               g_scanSnr[i] = 0;
             }
+            portEXIT_CRITICAL(&g_scanMux);
             g_scanOffsetColumns += g_scanCursorColumn - 319 + (portraitShift * 2);
             g_scanCursorColumn = 319 - (portraitShift * 2);
             restartSweep();

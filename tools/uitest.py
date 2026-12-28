@@ -2,10 +2,12 @@
 """Drive a board flashed with the cyd-uitest environment over serial.
 
     uitest.py --port PORT touch 30 200 shot out.png enc 1 enc -1 perf
+    uitest.py --port PORT stress 600          # random input for 600 s; "--seed N" repeats a run
     uitest.py selftest
 """
 import argparse
 import io
+import random
 import struct
 import sys
 import time
@@ -52,6 +54,84 @@ def read_stats(port):
     sys.exit("no stats: is the cyd-uitest firmware running?")
 
 
+# what the board prints when it restarts or crashes
+CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
+
+SCREEN_MEMORY, SCREEN_SETUP = 5, 6  # UiScreen in include/ui_state.h
+RESET_PAGE = 5                      # the last SETUP page: factory reset and default memories
+# keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
+MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
+SETUP_PREV, SETUP_BACK, SETUP_RESET = ((0, 200), (0, 240)), ((240, 200), (160, 280)), ((160, 200), (160, 240))
+CONFIRM_NO = ((180, 100), (140, 100))
+
+
+def is_safe(screen, page, dialog, vertical, x, y):
+    """False for a touch that would write the memory bank, save settings or reset anything."""
+    def on(key):
+        left, top = key[vertical]
+        return left <= x < left + 80 and top <= y < top + 40
+
+    if dialog:
+        return on(CONFIRM_NO)
+    if screen == SCREEN_MEMORY:
+        return not any(map(on, MEMORY_WRITE_KEYS))
+    if screen == SCREEN_SETUP:
+        return on(SETUP_PREV) or on(SETUP_BACK) if page == RESET_PAGE else not on(SETUP_RESET)
+    return True
+
+
+def stress_point(state, rng):
+    """A random touch that is safe on the screen described by a STATE line's values."""
+    vertical = state["vertical"]
+    while True:
+        x, y = rng.randrange(240 if vertical else 320), rng.randrange(320 if vertical else 240)
+        if is_safe(state["screen"], state["page"], state["dialog"], vertical, x, y):
+            return x, y
+
+
+def read_reply(port, prefix, log, timeout=30):
+    """Return the next line starting with prefix; exit on a reboot, a panic or silence."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        line = port.readline()
+        if line:
+            log.append(line)
+        if any(mark in line for mark in CRASHES):
+            for _ in range(30):  # the rest of the report
+                log.append(port.readline())
+            sys.exit("FAIL: reboot or panic\n" + b"".join(log[-60:]).decode(errors="replace"))
+        start = line.find(prefix)
+        if start >= 0:
+            return line[start:].decode().strip()
+    sys.exit("FAIL: no reply from the board for %d s\n%s" % (timeout, b"".join(log[-30:]).decode(errors="replace")))
+
+
+def stress(port, seconds, seed):
+    print("stress %d s, seed %d" % (seconds, seed), flush=True)
+    rng = random.Random(seed)
+    log, touches, turns, screens = [], 0, 0, set()
+    port.timeout = 1
+    port.reset_input_buffer()
+    port.write(b"P\n")  # the figures at the end cover this run only
+    read_reply(port, b"PERF ", log)
+    end = time.time() + seconds
+    while time.time() < end:
+        port.write(b"Q\n")
+        reply = read_reply(port, b"STATE ", log)
+        state = {name: int(value) for name, value in (word.split("=") for word in reply.split()[1:])}
+        screens.add(state["screen"])
+        if rng.random() < 0.6:
+            port.write(b"T %d %d\n" % stress_point(state, rng))
+            touches += 1
+        else:
+            port.write(b"E %d\n" % (rng.choice((-1, 1)) * rng.choice((1, 1, 1, 2, 3, 8, 30))))
+            turns += 1
+        time.sleep(rng.choice((0.02, 0.1, 0.3, 0.8)))
+    port.write(b"P\n")
+    print(read_reply(port, b"PERF ", log))
+    print("OK: %d touches, %d encoder turns, screens %s, no reboot" % (touches, turns, sorted(screens)))
+
+
 def png(width, height, rgb):
     def chunk(tag, body):
         return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body))
@@ -66,13 +146,30 @@ def selftest():
     assert read_screen(io.BytesIO(dump)) == (3, 1, bytes((255, 0, 0, 0, 255, 255, 0, 0, 255)))
     assert png(1, 1, b"\0\0\0").startswith(b"\x89PNG")
     assert read_stats(io.BytesIO(b"noise\nPERF heap=1\r\n")) == "PERF heap=1"
+    rng = random.Random(1)
+    for vertical in (0, 1):
+        for screen, page, dialog in ((SCREEN_MEMORY, 0, 0), (SCREEN_SETUP, 0, 0), (SCREEN_SETUP, RESET_PAGE, 0), (SCREEN_SETUP, 0, 2)):
+            state = dict(screen=screen, page=page, dialog=dialog, vertical=vertical)
+            for _ in range(2000):
+                x, y = stress_point(state, rng)
+                assert is_safe(screen, page, dialog, vertical, x, y)
+    assert not is_safe(SCREEN_MEMORY, 0, 0, 0, 120, 220) and not is_safe(SCREEN_MEMORY, 0, 0, 1, 120, 260)  # STORE
+    assert not is_safe(SCREEN_MEMORY, 0, 0, 0, 200, 220) and not is_safe(SCREEN_MEMORY, 0, 0, 1, 120, 300)  # ERASE
+    assert not is_safe(SCREEN_SETUP, RESET_PAGE, 0, 0, 160, 100) and not is_safe(SCREEN_SETUP, 0, 2, 0, 100, 120)  # YES
+    try:
+        read_reply(io.BytesIO(b"rst:0x1 (POWERON_RESET)\n"), b"STATE ", [])
+    except SystemExit as failure:
+        assert "reboot" in str(failure)
+    else:
+        raise AssertionError("a reboot went unnoticed")
     print("selftest OK")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", help="serial port of the board")
-    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | enc N | perf | selftest")
+    parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
+    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | enc N | perf | stress SECONDS | selftest")
     args = parser.parse_args()
 
     words = iter(args.commands)
@@ -87,6 +184,8 @@ def main():
                 steps.append((cmd, "E %d" % int(next(words))))
             elif cmd == "perf":
                 steps.append((cmd, None))
+            elif cmd == "stress":
+                steps.append((cmd, int(next(words))))
             elif cmd == "selftest":
                 return selftest()
             else:
@@ -113,6 +212,9 @@ def main():
                 with open(value, "wb") as out:
                     out.write(image)
                 print("saved", value)
+            elif cmd == "stress":
+                stress(port, value, args.seed if args.seed is not None else int(time.time()))
+                port.timeout = 30
             elif cmd == "perf":
                 port.reset_input_buffer()
                 port.write(b"P\n")

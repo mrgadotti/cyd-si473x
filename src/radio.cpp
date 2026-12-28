@@ -185,6 +185,9 @@ void updateRds()  {
 //=======================================================================================
 void updateSignalQuality() {
   //=======================================================================================
+#ifdef UI_TEST
+  configASSERT(xPortGetCoreID() == 1); // the control core owns I2C
+#endif
   if ((millis() - g_lastRssiUpdateMs) > RSSI_UPDATE_INTERVAL_MS * g_rssiIntervalFactor) // 150 * 1  = 150 msec refresh time RSSI
   {
     g_si4735.getCurrentReceivedSignalQuality();
@@ -269,6 +272,8 @@ static void convertRdsTimeToLocal(char *rdsTime) {
 //=======================================================================================
 void readRds() {
   //=======================================================================================
+  static uint32_t lastReadMs;
+  if (millis() - lastReadMs < RDS_PACE_MS) return;
   g_si4735.getRdsStatus();
   if (g_si4735.getRdsReceived()) {
     if (g_si4735.getRdsSync() && g_si4735.getRdsSyncFound() ) {
@@ -283,8 +288,7 @@ void readRds() {
         convertRdsTimeToLocal(localTime);
         strlcpy(g_rdsTime, localTime, sizeof(g_rdsTime));
       }
-      publish();
-      delay(350); // the pace at which RDS has always been polled
+      lastReadMs = millis();
     }
   }
 }
@@ -455,7 +459,7 @@ void onFmButton(boolean wasPresetModeExited) {
                 g_previousPresetIndex = -1;
                 g_previousFrequency = 0;
               } else {
-                publish();
+                publishShown();
                 delay(200);
                 g_isFmPresetModeActive = false;
               }
@@ -474,7 +478,6 @@ void seekStationAndTune(uint8_t direction, bool isSpacing1KHz)  {
     g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
   }
   g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking, direction);
-  delay(300);
   g_seek = SEEK_NONE;
   g_currentFrequency = g_si4735.getFrequency();
   g_bands[g_bandIndex].currentFreq = g_currentFrequency;
@@ -486,7 +489,7 @@ void seekStationAndTune(uint8_t direction, bool isSpacing1KHz)  {
   }
   g_previousFrequency = g_currentFrequency;
   publish();
-  delay(300);
+  delay(600); // lets the finger or the knob that stopped the seek finish
   g_encoderSteps = 0; // the turn that stopped the seek must not tune too
 }
 

@@ -3,6 +3,7 @@
 // Everything the renderer may read: a snapshot taken by publish(), and the scope columns.
 // No pointers into mutable buffers (the char pointers point to string literals).
 
+#include <Arduino.h>
 #include <stdint.h>
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
@@ -30,6 +31,8 @@ struct UiSetupRow {
 };
 
 struct UiState {
+  uint32_t seq;              // of this snapshot: the display reports the last one it drew
+  uint32_t screenSeq;        // bumped when what a touch would hit changes
   uint8_t  screen, layout, dialog;
   bool     isVertical;
   uint16_t repaintSeq;       // bumped to force a full repaint
@@ -86,7 +89,8 @@ struct UiState {
   bool     isSaverBlank;     // only the display is dark
 };
 
-// Scope columns, shared with the sweep
+// Scope columns, shared with the sweep. Hold the mux to move several of them or to copy them, never to draw.
+extern portMUX_TYPE g_scanMux;
 extern int16_t g_scanRssiY[320];
 extern uint8_t g_scanSnr[320];
 extern bool g_isScanColumnMarked[320];

@@ -597,15 +597,25 @@ void drawScope(const UiState &s, bool full) {
   if (stale(W_FRAME, "%d|%s|%s|%.3f|%d", s.scanCursor, grid, span, left, spacing))
     uiDrawScopeFrame(tft, width, SCAN_TOP_Y, base, s.scanCursor, grid, span, ticks, tickCount);
 
+  // the sweep runs on the other core: copy the columns, then draw from the copy
+  static int16_t rssiY[320];
+  static uint8_t snrDb[320];
+  static bool isColumnMarked[320];
+  portENTER_CRITICAL(&g_scanMux);
+  memcpy(rssiY, g_scanRssiY, sizeof(rssiY));
+  memcpy(snrDb, g_scanSnr, sizeof(snrDb));
+  memcpy(isColumnMarked, g_isScanColumnMarked, sizeof(isColumnMarked));
+  portEXIT_CRITICAL(&g_scanMux);
+
   bool isEndShown = s.scanBandEnd < width - 5, isBeginShown = s.scanBandStart > 5;
   bool isEndDirty = false, isBeginDirty = false;
   if (stale(W_BAND_LABELS, "%d|%d|%s", s.scanBandStart, s.scanBandEnd, s.bandName))
     memset(drawnColumn, 0xFF, sizeof(drawnColumn)); // a band label that moved leaves no other trace
   for (int x = 0; x < width; x++) {
     bool isOutside = x <= s.scanBandStart || x >= s.scanBandEnd;
-    int height = isOutside ? 0 : constrain(base - g_scanRssiY[x], 0, base - SCAN_TOP_Y);
-    int snr = isOutside ? 0 : min<int>(g_scanSnr[x], 31);
-    bool isMarked = g_isScanColumnMarked[x];
+    int height = isOutside ? 0 : constrain(base - rssiY[x], 0, base - SCAN_TOP_Y);
+    int snr = isOutside ? 0 : min<int>(snrDb[x], 31);
+    bool isMarked = isColumnMarked[x];
     bool isCursor = x == s.scanCursor;
     uint16_t packed = height | snr << 8 | isLine[x] << 13 | isCursor << 14 | isMarked << 15;
     if (drawnColumn[x] == packed) continue;
@@ -758,6 +768,9 @@ void displayInit() {
 }
 
 void render(const UiState &s) {
+#ifdef UI_TEST
+  configASSERT(xTaskGetCurrentTaskHandle() == g_displayTask);
+#endif
   static uint32_t shown = 0xFFFFFFFF;
   // FM and the preset mode move the widgets of the main pages
   bool isMainPage = s.screen == SCREEN_MAIN || s.screen == SCREEN_SECOND;
@@ -765,7 +778,6 @@ void render(const UiState &s) {
   if (isMainPage) wanted |= uint32_t(s.mode == MODE_FM) << 10 | uint32_t(s.isFmPresetMode) << 11 | uint32_t(s.isBfoActive) << 9;
   bool full = wanted != shown;
   if (full) {
-    MEASURE_RENDER;
     shown = wanted;
     memset(drawn, 0, sizeof(drawn));
     memset(drawnColumn, 0xFF, sizeof(drawnColumn));
@@ -798,12 +810,14 @@ void render(const UiState &s) {
 
 #ifdef UI_TEST
 void dumpScreen() {
+  configASSERT(xTaskGetCurrentTaskHandle() == g_displayTask);
   uint16_t row[320];
   Serial.printf("SCREEN %d %d\n", tft.width(), tft.height());
   for (int32_t line = 0; line < tft.height(); line++) {
     tft.readRect(0, line, tft.width(), 1, row);
     // readRect returns byte-swapped words, so the bytes sent are big-endian RGB565.
     Serial.write((const uint8_t *)row, tft.width() * 2);
+    vTaskDelay(1); // 13 s in all: the idle task of this core must run
   }
   Serial.print("\nEND\n");
 }

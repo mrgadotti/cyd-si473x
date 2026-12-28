@@ -29,6 +29,7 @@ Arduino core 3.3.x through the pioarduino platform.
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
 | `src/control.cpp` | builds the `UiState` snapshot from the radio and UI state |
 | `src/display.cpp` | draws every screen from `UiState`; the only user of the display |
+| `src/display_task.cpp` | the display task and its mailbox |
 | `src/ui_widgets.cpp` | keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
 | `include/ui_layout.h` | key positions, shared by drawing and touch |
 | `src/radio.cpp` | SI473x control, squelch, AGC, RDS, seek, SSB patch |
@@ -41,9 +42,24 @@ Arduino core 3.3.x through the pioarduino platform.
 | `include/CydTouch.h` | Resistive touch on its own SPI bus |
 | `include/DemoSI4735.h` | demo mode |
 
-Each `src/*.cpp` except `main.cpp`, `state.cpp` and `Rotary.cpp` has a header in `include/`;
+Each `src/*.cpp` except `main.cpp`, `state.cpp`, `Rotary.cpp` and `display_task.cpp` (declared in `display.h`)
+has a header in `include/`;
 `include/state.h` declares the shared types and globals. Include `state.h` rather than `config.h`.
 Shared globals carry a `g_` prefix.
+
+## Tasks
+
+| Task | Core | Priority | Stack | Does |
+|------|------|----------|-------|------|
+| `loopTask` | 1 | 1 | 8192 B | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
+| `display` | 0 | 1 | 8192 B | the TFT, including its initialisation and rotation |
+
+- `publish()` sends a `UiState` snapshot, when it changed, to a one-slot mailbox: the newest one wins and control
+  never waits for a repaint. The display task also redraws every 20 ms (5 ms in the saver) for the animations.
+- The display reports what it drew (`g_shownSeq`, `g_shownScreenSeq`). Control waits for that, bounded, for states
+  the next one would replace at once (`publishShown()`), and takes no touch until the screen it would act on is up.
+- The scope columns are shared arrays: `g_scanMux` is held to move several of them or to copy them, not to draw.
+- Only `src/display_task.cpp` calls `displayInit()`, `render()` and `dumpScreen()`; the UI test build asserts it.
 
 ## Connections
 
@@ -79,6 +95,9 @@ Resistive panels differ. Adjust the `TOUCH_RAW_*` values in `include/CydTouch.h`
     python3 tools/uitest.py --port PORT shot before.png touch 30 200 enc 1 shot after.png
 
 The script needs pyserial. A screenshot takes about 15 s at 115200 baud.
+
+`stress SECONDS` sends random touches and encoder turns and fails on a reboot or a panic. It never touches NAME,
+STORE or ERASE of the memory screen, the RESET key or page of SETUP, or a YES. Other settings do change.
 
 ## Credits
 

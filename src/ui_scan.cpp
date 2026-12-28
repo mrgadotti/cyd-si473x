@@ -64,10 +64,12 @@ void resetSweep() { // also forgets the samples
   int portraitWidthLoss = g_isScreenVertical * 80;
   restartSweep();
   g_scanTunedFrequency = g_scanOriginFrequency + int((g_scanOffsetColumns - 159 + portraitWidthLoss) * g_scanStepPerColumn);
+  portENTER_CRITICAL(&g_scanMux);
   for (int column = 0; column < (320 - portraitWidthLoss); column++) {
     g_scanRssiY[column] = scanBaseY(g_isScreenVertical);
     g_scanSnr[column] = 0;
   }
+  portEXIT_CRITICAL(&g_scanMux);
 }
 
 //=======================================================================================
@@ -167,6 +169,7 @@ void handleScanScreen() {
               if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
               if (previousOffset != g_scanOffsetColumns) {
                 previousOffset = min(abs(previousOffset - g_scanOffsetColumns), float(320 - (portraitShift * 2))); // a view far outside the band can jump more than one screen
+                portENTER_CRITICAL(&g_scanMux);
                 if (g_touchX < 40) {
                   for (int i = 319 - (portraitShift * 2); i > previousOffset - 1; i--) {
                     g_scanRssiY[i] = g_scanRssiY[i - int(previousOffset)];
@@ -186,6 +189,7 @@ void handleScanScreen() {
                     g_scanSnr[i] = 0;
                   }
                 }
+                portEXIT_CRITICAL(&g_scanMux);
                 restartSweep();
                 g_scanTunedFrequency = g_scanOriginFrequency + int((g_scanOffsetColumns - 159 + portraitShift) * g_scanStepPerColumn);
                 g_scanColumn = 0;
@@ -210,7 +214,9 @@ void handleScanScreen() {
               if (scaleFactor != 1 and scaleFactor > 0) {
                 if ((g_scanRssiPixelsPerDbuv * scaleFactor) > 10) scaleFactor = 10 / g_scanRssiPixelsPerDbuv;
                 g_scanRssiPixelsPerDbuv *= scaleFactor;
+                portENTER_CRITICAL(&g_scanMux);
                 for (int i = 0; i < (320 - (portraitShift * 2)); i++) g_scanRssiY[i] = scanBaseY(g_isScreenVertical) - ((scanBaseY(g_isScreenVertical) - g_scanRssiY[i]) * scaleFactor);
+                portEXIT_CRITICAL(&g_scanMux);
               }
             }
           }

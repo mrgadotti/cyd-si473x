@@ -5,13 +5,6 @@
 
 #ifdef UI_TEST
 // Runs at most one serial command. Call once per touch poll: true means an injected touch in x/y.
-bool uiTestPoll(uint16_t *x, uint16_t *y);
-
-struct RenderTimer {  // times a full-screen repaint
-  uint32_t startUs = micros();
-  ~RenderTimer();
-};
-#define MEASURE_RENDER RenderTimer renderTimer
-#else
-#define MEASURE_RENDER
+// An injected touch waits until isScreenReady.
+bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady);
 #endif

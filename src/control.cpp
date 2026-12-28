@@ -6,6 +6,12 @@
 #include "ui_memo.h"
 #include "ui_scan.h"
 
+const uint32_t SHOWN_WAIT_MS = 500;  // a full repaint is well below this
+const uint32_t SCREEN_WAIT_MS = 1000; // a stuck display must not lock the input for good
+
+static UiState sent;  // the last snapshot handed to the display
+static uint32_t screenChangedMs;
+
 //=======================================================================================
 static void copyTrimmed(char *to, size_t size, const char *from) {
   //=======================================================================================
@@ -253,6 +259,9 @@ static void fillScan(UiState &s) {
 //=======================================================================================
 void publish() {
   //=======================================================================================
+#ifdef UI_TEST
+  configASSERT(xPortGetCoreID() == 1); // I2C and the radio state belong to this core
+#endif
   static UiState s;
   memset(&s, 0, sizeof(s)); // padding too, so that snapshots compare byte for byte
   s.screen = currentScreen();
@@ -302,7 +311,42 @@ void publish() {
     s.memorySize = sizeof(g_memoryBank);
     s.memoryOffset = EEPROM_MEMORY_OFFSET;
   }
-  render(s);
+  // setup pages and the preset bank change what a tap does without changing the layout
+  static uint32_t lastScreen, screenSeq;
+  uint32_t screen = s.screen | s.layout << 4 | s.dialog << 12 | s.isVertical << 15 | s.setupPage << 16 | uint32_t(s.isPresetBank) << 20;
+  if (!screenSeq or screen != lastScreen) {
+    lastScreen = screen;
+    screenSeq++;
+    screenChangedMs = millis();
+  }
+  s.screenSeq = screenSeq;
+  s.seq = sent.seq;
+  if (!memcmp(&s, &sent, sizeof(s))) return;
+  s.seq++;
+  memcpy(&sent, &s, sizeof(s));
+  displaySend(sent);
+}
+
+#ifdef UI_TEST
+//=======================================================================================
+void reportScreen() {
+  //=======================================================================================
+  publish();
+  Serial.printf("STATE screen=%u page=%u dialog=%u vertical=%u\n", sent.screen, sent.setupPage, sent.dialog, sent.isVertical);
+}
+#endif
+
+//=======================================================================================
+void publishShown() {
+  //=======================================================================================
+  publish();
+  for (uint32_t startMs = millis(); g_shownSeq != sent.seq and millis() - startMs < SHOWN_WAIT_MS;) delay(1);
+}
+
+//=======================================================================================
+bool isScreenShown() {
+  //=======================================================================================
+  return g_shownScreenSeq == sent.screenSeq or millis() - screenChangedMs > SCREEN_WAIT_MS;
 }
 
 //=======================================================================================

@@ -91,5 +91,6 @@
 #define EEPROM_SETTINGS_OFFSET       32
 #define EEPROM_SIZE        2048
 #define SETTINGS_SAVE_INTERVAL_MS 5000
+#define RDS_PACE_MS 350 // between RDS reads that brought data, the pace they have always had
 
 #define EEPROM_MEMORY_OFFSET       248
