@@ -210,7 +210,7 @@ static void fillSetupRows(UiState &s) {
       checkbox(2, "Seek AM 1 kHz", g_pendingSeekAm1KHz, g_isSeekAm1KHz != g_pendingSeekAm1KHz);
       break;
     case 1:
-      checkbox(0, "RDS only FMbutton", !g_pendingRdsAlwaysOn, g_isRdsAlwaysOn != g_pendingRdsAlwaysOn);
+      checkbox(0, "RDS only FM button", !g_pendingRdsAlwaysOn, g_isRdsAlwaysOn != g_pendingRdsAlwaysOn);
       checkbox(1, "Memory in preset", g_pendingMemoryInPresets, g_isMemoryInPresetsEnabled != g_pendingMemoryInPresets);
       break;
     case 2:

@@ -440,6 +440,7 @@ void handleFreqKeypad() {
                   g_isKeypadShown = true;
                   publishShown();
                   errorBeep();
+                  delay(1000); // time to read the message
                   g_isKeypadShown = false;
                 } else {
                     clearCwShift();
