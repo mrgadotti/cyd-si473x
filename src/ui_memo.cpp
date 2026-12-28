@@ -125,6 +125,7 @@ void handleMemoScreen() {
             if (n == 2 and !g_isPresetBankShown) { //ERASE
               if (!g_isMemoryEditActive and !g_isMemoryDeletePending) {
                 g_isMemoryDeletePending = true;
+                cancelEmptyDelete();
               } else if (g_isMemoryEditActive) {
                 if (g_editCharCode == 32 and g_editCursorPosition) {
                   g_editCursorPosition--;

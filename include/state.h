@@ -187,6 +187,7 @@ extern bool g_hasRecallEntry;
 extern uint16_t g_recallFrequency;
 extern uint8_t g_recallBandIndex;
 extern uint8_t g_recallMode;
+extern bool g_recallIsCwShift;
 extern int g_recallBfoHz;
 extern uint8_t g_recallStep;
 extern uint8_t g_recallBandwidthIndex;

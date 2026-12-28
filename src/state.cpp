@@ -89,6 +89,7 @@ bool      g_hasRecallEntry             = false;
 uint16_t  g_recallFrequency;
 uint8_t   g_recallBandIndex;
 uint8_t   g_recallMode;
+bool      g_recallIsCwShift;
 int       g_recallBfoHz;
 uint8_t   g_recallStep;
 uint8_t   g_recallBandwidthIndex;

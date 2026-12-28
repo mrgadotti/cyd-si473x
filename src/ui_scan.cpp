@@ -128,7 +128,7 @@ void advanceScan() {
 void handleScanScreen() {
   //=======================================================================================
         int portraitShift = g_isScreenVertical * 40;
-        if (HEADER_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive) {
+        if (SCOPE_HEADER_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive) {
           g_scanStepPerColumn = 0;
           g_isScanPaused = true;
           applyScanPauseState();

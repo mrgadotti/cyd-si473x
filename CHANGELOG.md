@@ -63,6 +63,11 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - The screen saver shows the right scope frequency in portrait.
 - The greyed-out seek keys no longer start a seek in SSB.
 - Greyed-out keys now always match what they do (BFO/STEP, memory keys on the preset list, SCOPE STEP).
+- Portrait FM: the recall (RCL) frequency is no longer erased by the empty station name box or cut by the "MHz" unit.
+- ERASE on an empty memory slot is refused again, and scrolling to an empty slot or changing bank cancels a pending erase.
+- Panning the scope fills the new columns at the base line.
+- A tap on the scope's STEP, MODE, RSSI or SNR boxes no longer closes the scope.
+- The RCL double tap remembers CW-U.
 
 ### Removed
 

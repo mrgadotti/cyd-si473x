@@ -76,7 +76,7 @@ void handleEncoderRotation()  {
             g_scanSnr[i] = g_scanSnr[int(i + g_scanCursorColumn)];
           }
           for (int i = 0; i < abs(g_scanCursorColumn) and i < (320 - (portraitShift * 2)); i++) {
-            g_scanRssiY[i] = 198 + portraitShift;
+            g_scanRssiY[i] = scanBaseY(g_isScreenVertical);
             g_scanSnr[i] = 0;
           }
           g_scanOffsetColumns += g_scanCursorColumn;
@@ -90,7 +90,7 @@ void handleEncoderRotation()  {
               g_scanSnr[int(i - g_scanCursorColumn + 319 - (portraitShift * 2))] = g_scanSnr[i];
             }
             for (int i = max(0, int(639 - (portraitShift * 4) - g_scanCursorColumn)); i < (320 - (portraitShift * 2)); i++) {
-              g_scanRssiY[i] = 198 + portraitShift;
+              g_scanRssiY[i] = scanBaseY(g_isScreenVertical);
               g_scanSnr[i] = 0;
             }
             g_scanOffsetColumns += g_scanCursorColumn - 319 + (portraitShift * 2);
@@ -182,6 +182,7 @@ void handleEncoderRotation()  {
         } else {
           if (g_memoryIndex > LAST_MEMORY_SLOT) g_memoryIndex = LAST_MEMORY_SLOT;
         }
+        cancelEmptyDelete();
       }
       shouldTune = false;
     }
@@ -271,6 +272,7 @@ void handleEncoderButton()  {
        } else if (g_isMemoryScreenShown) {
       //preset / memo bank
         g_isPresetBankShown = !g_isPresetBankShown;
+        g_isMemoryDeletePending = false; // the other bank shows another entry
         if (g_isPresetBankShown) {
           loadPresets();
           sortPresets();

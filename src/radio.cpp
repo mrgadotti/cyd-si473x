@@ -392,6 +392,7 @@ static void handleRecallTap()  {
   uint16_t  tmpFreq = g_recallFrequency;
   uint8_t   tmpBand = g_recallBandIndex;
   uint8_t   tmpMode = g_recallMode;
+  bool      tmpIsCwShift = g_recallIsCwShift;
   int       tmpBfo  = g_recallBfoHz;
   uint8_t   tmpStep = g_recallStep;
   uint8_t   tmpBw   = g_recallBandwidthIndex;
@@ -399,6 +400,7 @@ static void handleRecallTap()  {
   g_recallFrequency = g_si4735.getFrequency();
   g_recallBandIndex = g_bandIndex;
   g_recallMode = g_currentMode;
+  g_recallIsCwShift = g_isCwShiftActive;
   // the tune offset without the CW shift; the manual BFO belongs to the band
   g_recallBfoHz = (g_currentMode == MODE_LSB or g_currentMode == MODE_USB) ? g_bfoHz - (g_isCwShiftActive ? 700 : 0) : 0;
   g_recallStep = g_bands[g_bandIndex].currentStep;
@@ -407,6 +409,8 @@ static void handleRecallTap()  {
   if (g_hasRecallEntry) {
     if (g_bandIndex != tmpBand or g_currentMode != tmpMode) switchBand(tmpBand);
     g_currentMode = tmpMode;
+    g_isCwShiftActive = tmpIsCwShift;
+    if (g_isCwShiftActive) g_previousMode = MODE_USB; // lets the mode list undo the shift
     Band &band = g_bands[g_bandIndex];
     band.currentFreq = tmpFreq;
     g_bfoHz = g_bfoTuneOffsetHz = band.lastBfoHz = tmpBfo + (g_isCwShiftActive ? 700 : 0);

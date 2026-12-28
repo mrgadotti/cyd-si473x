@@ -164,8 +164,10 @@ inline UiRect buttonRect(const ButtonDef &button, bool vertical) {
   return r;
 }
 
-// Tap on the header of a list or of the scope: close
+// Tap on the header of a list: close
 const UiRect HEADER_ZONE = {21, 21, 199, 39};
+// Same on the scope, ending above its readout boxes
+const UiRect SCOPE_HEADER_ZONE = {21, 21, 199, 23};
 // Double tap on the meter: swap with the recall frequency
 const UiRect RECALL_ZONE = {0, 48, 236, 42};
 inline UiRect batteryZone(bool vertical) { return vertical ? UiRect{160, 114, 80, 30} : UiRect{240, 80, 80, 28}; }

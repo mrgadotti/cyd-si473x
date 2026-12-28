@@ -248,11 +248,14 @@ void drawLowerText(const UiState &s, const char *recall) {
         snprintf(rssi, sizeof(rssi), "RSSI %u SNR %u", s.rssi, s.snr);
       }
     }
-    // portrait FM keeps the station name on the first line
+    // portrait FM: the station name and the unit have the first line, so the recall goes below them
+    bool isPortraitFm = isVertical && s.mode == MODE_FM;
     bool isTopFree = !(isVertical && (s.mode == MODE_FM) && (s.rdsName[0] || s.isFmPresetMode));
     // one widget: the line boxes overlap, so a redrawn line would cut its neighbours
     if (stale(W_LOW_1, "%s|%s|%s|%d", isTopFree ? recall : "", rssi, snr, isTopFree)) {
-      if (isTopFree) uiDrawInfo(tft, isVertical ? 56 : 100, isVertical ? 98 : 101, isVertical ? 100 : 86, recall, UI_GREY);
+      // the preset name is down there too
+      if (!(isPortraitFm && s.isFmPresetMode))
+        uiDrawInfo(tft, isVertical ? 56 : 100, !isVertical ? 101 : isPortraitFm ? 114 : 98, isVertical ? 100 : 86, isTopFree ? recall : "", UI_GREY);
       if (s.mode != MODE_FM) {
         uiDrawInfo(tft, isVertical ? 56 : 3, isVertical ? 111 : 101, isVertical ? 100 : 96, rssi, UI_BLUE);
         if (isVertical) uiDrawInfo(tft, 56, 124, 100, snr, UI_BLUE);
