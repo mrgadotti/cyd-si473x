@@ -1,0 +1,75 @@
+# Changelog
+
+All notable changes to the CYD port of the SI4735 radio firmware.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [5.0 CYD] - Unreleased
+
+Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow Display".
+
+### Added
+
+- PlatformIO project with two environments: `cyd` (firmware) and `cyd-uitest`, which adds a serial UI test hook used by `tools/uitest.py`.
+- Support for the CYD board: ILI9341 display, XPT2046 touch on its own SPI bus, backlight PWM on GPIO 21.
+- Pin map for the CYD in `include/config.h`: encoder A/B and switch on GPIO 18/19/23, I2C SDA/SCL on GPIO 27/22, radio reset on GPIO 5, battery ADC on GPIO 35, beeper on GPIO 26.
+- Demo mode: when no Si473x answers at boot, the UI opens normally on simulated radio data (`include/DemoSI4735.h`).
+
+### Changed
+
+- Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
+- The single sketch is split into modules: `display`, `radio`, `input`, `storage`, `ui_buttons`, `ui_scan`, `ui_memo` and `ui_setup` in `src/`, with headers in `include/`.
+- Remaining non-English text is translated to English.
+- The EEPROM settings marker changed (`CHK_DIGIT` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
+
+### Fixed
+
+- The squelch adjustment no longer writes to the backlight PWM.
+- `MuteAud()` tested `AudioMut = true` (an assignment) instead of a comparison.
+- The first SCOPE since boot on a narrow band (60M, 630M) no longer freezes.
+- Memories: finishing a name past its last character keeps the mode; names are always terminated; tapping below the last preset does nothing; a blank board now gets the default memories.
+- FM presets: a preset list that also holds AM memories no longer reads past its end.
+- Keypad entries of 10000 kHz and above no longer overflow their buffer.
+- SCOPE: no out-of-bounds access when the whole view is outside the band.
+- "Default memories" and "Reset to factory" are saved before the reboot.
+- CW-U survives a reboot instead of adding another 700 Hz each time it is selected again.
+- RDS clock minutes are correct in half-hour time zones.
+- The SQL button works with the dimmer disabled, and leaving SQL, BFO or ATT redraws the button of the current page.
+- INFO screen: SNR is in dB and the stray ")" before the volume is gone.
+- The 18.9-19.02 MHz band is labelled 15M instead of 14M.
+- The serial log no longer prints the settings as raw bytes.
+- `tools/uitest.py` waits for the board to boot before sending the first command.
+- The encoder no longer loses detents while the radio is busy: a fast spin moves by the number of clicks. Tuning applies at most 8 per retune, so it stops when the knob stops.
+- Turning the knob to stop a seek only stops it, and turns made on a YES/NO dialog or the INFO screen are no longer applied after it closes.
+- Turning extended FM off raises a lower FM frequency to the new limit.
+- CW-U is removed cleanly by SCOPE, the FM button, memory and preset selection and the frequency swap, so its 700 Hz no longer stays behind.
+- Tapping empty space in the BAND, HAM and frequency keypad screens keeps CW-U.
+- Memory names are no longer altered by the preset list.
+- The screen saver shows the right scope frequency in portrait.
+- The greyed-out seek keys no longer start a seek in SSB.
+- Greyed-out keys now always match what they do (BFO/STEP, memory keys on the preset list, SCOPE STEP).
+
+### Removed
+
+- The "retro" dial interface, its button, and its band table.
+- Russian language support: the Cyrillic fonts, the language option and the Russian texts.
+
+## Previous versions
+
+Condensed from the header comment of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark.ino`, with the commit history from `git log`.
+
+- V4.05 Dark, 22-09-2022, QEX Team: full rebuild of design and functionality (BRAZIL PY bands).
+- Lyle Hancock, 17-09-2022: squelch function; the "CHIP" button replaced by "SQLCH".
+- IU4ALH, 15-05-2022: full RDS services (station name, news and info, time station); LED colors on the S-meter bar.
+- V4.0, 23-02-2022, Binns: full rebuild of design and functionality.
+- V3.4, 24-11-2021: bug support; memory for the BFO in each band when the crystal is in use.
+- V3.3, 02-11-2021: no notes in the header.
+- V3.2.6b, 29-10-2021: 5351 calibration.
+- V3.2.4, 03-10-2021: 100 Hz and 10 Hz steps in SSB; SI5351 added, replacing the crystal and also used as BFO; steps and bandwidth per modulation stored in memory.
+- V3.2.3, 29-09-2021: sprite buttons by Jim Yasuda.
+- The sketch is based on the SI4735 library by Ricardo PU2CLR.
+
+Repository history (commit dates):
+
+- 2022-07-08: sources from Bernard Binns added; PP5FMM changes; QEX Team updates.
+- 2022-07-15: QEX Team full rebuild.
+- 2022-09-23: V4.05 updates from PP5FMM.
