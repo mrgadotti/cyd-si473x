@@ -5,6 +5,18 @@ SI473x radio firmware for the ESP32 Cheap Yellow Display (ESP32-2432S028R: ILI93
 PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3.x through the pioarduino platform
 (version in `platformio.ini`). Version history: [CHANGELOG.md](CHANGELOG.md).
 
+## Screens
+
+Captured from the board in demo mode (no Si473x connected, simulated signal).
+
+| Main | Second page | SCOPE |
+|---|---|---|
+| ![Main page](docs/screens/main.png) | ![Second page](docs/screens/page2.png) | ![Band scope](docs/screens/scope.png) |
+| **BAND** | **FREQ** | **M-LIST** |
+| ![Band list](docs/screens/band.png) | ![Frequency keypad](docs/screens/keypad.png) | ![Memory list](docs/screens/memory.png) |
+| **SETUP** | **Portrait** | |
+| ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | |
+
 ## Features
 
 - AM and FM reception, LSB, USB and CW on the Si473x. Bands from LW to 10 m, CB and GEN. FM can start at 64 MHz (setup option).
