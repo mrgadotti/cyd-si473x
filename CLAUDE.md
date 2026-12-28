@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+Guidance for coding agents. README.md is the user documentation. This file lists what breaks when ignored.
+
+## Build and test
+
+- Default env `cyd`: `pio run -e cyd`. Upload: `pio run -e cyd -t upload`.
+- `cyd-si4732`: same as `cyd`, but the radio RESET is GPIO16 (`BOARD_CYD_SI4732`, macsbug's wiring).
+- `cyd-uitest`: `cyd` plus `UI_TEST`, which adds the serial hook used by `tools/uitest.py`.
+- `python3 tools/uitest.py selftest` checks the script without a board.
+- There are no unit tests. The UI test (`tools/uitest.py shot|touch|enc|perf|stress`) is the automated check.
+- Uploads and serial access need the board. Opening the serial port can reboot it. A screen dump takes about 14 s.
+  Do not open the port while another session uses the board.
+
+## Architecture
+
+- `loopTask` (core 1, Arduino `loop()`): touch, encoder, SI473x over I2C, EEPROM, battery, beeper, backlight, serial.
+  `publish()` (src/control.cpp) builds a `UiState` snapshot. When it differs from the last one, it goes to the display
+  task through a one-slot mailbox (`displaySend`). In UI_TEST builds `publish()` asserts that it runs on core 1.
+- `display` task (core 0, src/display_task.cpp): the only user of TFT_eSPI. It calls `displayInit()`, `render()` and,
+  in UI_TEST builds, `dumpScreen()`. It redraws every 20 ms (5 ms in the screen saver).
+- Feedback: the display records `g_shownSeq` and `g_shownScreenSeq`. `publishShown()` waits up to 500 ms for a state
+  that the next one would replace at once. `readTouch()` (src/input.cpp) takes no touch until `isScreenShown()` says
+  the screen it acts on is up, or 1 s has passed.
+- `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
+  Hold it to move several columns or to copy them. Never hold it to draw.
+- `saveIfDue()` writes the changed EEPROM bytes at most every 5 s.
+
+## Rules that break things
+
+- **TFT:** call the TFT only from src/display.cpp and src/ui_widgets.cpp. Those files read no hardware and no `g_`
+  state, except the scope arrays copied under `g_scanMux` in display.cpp. Everything they show comes from `UiState`.
+- **New visible value:** add the field to `UiState` (include/ui_state.h), fill it in `publish()`, and make its drawing
+  redraw when it changes: a `stale()` key in display.cpp, or the `wanted` key of `render()`. `publish()` compares the
+  whole struct with memcmp, so a new field also makes a new snapshot. `UiState` holds no pointers into mutable buffers.
+- **SI473x library calls:** a library method the sketch newly calls and that touches I2C must be shadowed in
+  include/DemoSI4735.h first. Without a chip the library waits forever. Shadowed methods are not virtual, so call them
+  through `g_si4735`, which is a `DemoSI4735`.
+- **No invented data:** simulated signal, RDS and clock values exist only in demo mode (`isDemo`, include/DemoSI4735.h).
+- **EEPROM:** `StoredSettings` (164 bytes) and `MemorySlot` (24 bytes) are frozen by static_asserts in include/state.h.
+  Keep the field order and sizes, and keep the reserved fields (`reserved1`, `reserved2`) and bit 0 of `optionFlags`.
+  Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the default
+  settings, and the memory bank is kept.
+- **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
+  tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
+- **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. Traps:
+  - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
+  - The microSD slot cannot be used: its pins carry the radio RESET and the encoder.
+  - GPIO35 (battery sense) is input only and needs an external voltage divider.
+  - GPIO21 (backlight) is active high. `setup()` inverts the PWM (`ledcOutputInvert`), so duty 0 is the brightest.
+  - Touch runs on its own SPI bus (VSPI). `TOUCH_CS` and `TFT_BL` stay undefined in platformio.ini on purpose.
+  - The TFT runs on HSPI (`USE_HSPI_PORT`).
+- **Names:** key names follow the Yaesu FT-710. No Yaesu name or logo is shown on the screen.
+- **Includes:** include `state.h`, not `config.h`. Shared globals carry the `g_` prefix.
+- **TFT readback:** the panel read is shifted by one colour channel. tools/uitest.py corrects it. Do not change the
+  firmware for it.
+
+## Conventions
+
+- Line endings: src/ and include/ are CRLF, and so is README.md. Keep each file's ending. Other files are LF.
+- Code, comments, identifiers and commit messages are in English.
+- Commits: plain message only. No AI co-author trailer and no "generated with" line.

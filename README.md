@@ -1,107 +1,178 @@
 # cyd-si473x
 
-SI473x radio for the ESP32 Cheap Yellow Display.
+SI473x radio firmware for the ESP32 Cheap Yellow Display (ESP32-2432S028R: ILI9341 display, XPT2046 touch).
 
-PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` for the ESP32-2432S028R (ILI9341, XPT2046).
-Arduino core 3.3.x through the pioarduino platform.
+PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3.x through the pioarduino platform
+(version in `platformio.ini`). Version history: [CHANGELOG.md](CHANGELOG.md).
+
+## Features
+
+- AM and FM reception, LSB, USB and CW on the Si473x. Bands from LW to 10 m, CB and GEN. FM can start at 64 MHz (setup option).
+- Station presets (FM, MW, LW, SW) and a memory bank with names.
+- RDS station name, text and clock.
+- Tuning by encoder, touch keypad or seek. SSB tuning digits, BFO, bandwidth and step selection.
+- Squelch, volume, attenuator, AGC and a dimmer.
+- Band scope (SCOPE) with span and auto scale.
+- Portrait or landscape screen, screen saver, battery readout, beeper.
+- Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
 
 ## Build and upload
 
-    pio run -e cyd                  # build
-    pio run -e cyd -t upload        # upload
-    pio device monitor              # 115200 baud
+    pio run -e cyd                   # firmware (default environment)
+    pio run -e cyd -t upload
+    pio run -e cyd-si4732            # radio wired as in docs/README.md
+    pio run -e cyd-uitest -t upload  # test build, see UI test
+    pio device monitor               # 115200 baud
+
+| Environment | Radio RESET | Notes |
+|-------------|-------------|-------|
+| `cyd` (default) | GPIO5 | microSD slot CS |
+| `cyd-si4732` | GPIO16 | macsbug's SI4732 wiring, green LED pad |
+| `cyd-uitest` | GPIO5 | `cyd` plus the serial UI test hook (`UI_TEST`) |
+
+## Pins
+
+| Signal         | cyd | cyd-si4732 | Where on the board                              |
+|----------------|-----|------------|-------------------------------------------------|
+| Si4735 SDA     | 27  | 27         | connector CN1                                   |
+| Si4735 SCL     | 22  | 22         | connector CN1                                   |
+| Si4735 RESET   | 5   | 16         | microSD slot CS (cyd); green LED pad (cyd-si4732) |
+| Encoder A      | 18  | 18         | microSD slot CLK                                |
+| Encoder B      | 19  | 19         | microSD slot MISO                               |
+| Encoder switch | 23  | 23         | microSD slot MOSI                               |
+| Battery sense  | 35  | 35         | connector P3, needs an external voltage divider |
+| Beeper         | 26  | 26         | onboard speaker amplifier                       |
+| Backlight      | 21  | 21         | onboard, active high                            |
+
+The display uses MISO 12, MOSI 13, SCK 14, CS 15, DC 2 (HSPI). The touch controller has its own SPI bus: CLK 25,
+MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
+
+- The encoder and its switch connect to GND. There is no hardware mute pin: the chip is muted over I2C.
+- The microSD slot cannot be used: its pins carry the radio reset and the encoder.
+- GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
+- The SI4732 wiring, I2C addresses and the schematic are in [docs/README.md](docs/README.md).
 
 ## Differences from the original sketch
 
-- The "retro" dial interface and its city selector are gone.
-- The interface is English only (no Russian texts or Cyrillic glyphs).
-- The presets (FM button on the second page, PRESETS bank of the memory screen) are the
-  Florianopolis FM stations plus the LW, MW and SW list in `include/Preset.h`.
-- The EEPROM layout changed (marker `EEPROM_LAYOUT_MARKER` in `include/config.h`): the first boot over an older
-  build writes default settings. The memory bank is kept.
+- The "retro" dial interface and its button are gone.
+- The interface is English only: no Russian texts or Cyrillic glyphs.
+- The presets are the station lists in `include/Preset.h`: FM (`FM SC`), MW (`MW SC`), LW (`LW Europe`) and SW.
+- The EEPROM layout changed (`EEPROM_LAYOUT_MARKER` in `include/config.h`). See [Settings](#settings).
+
+## Settings
+
+- At boot, a stored marker that differs from `EEPROM_LAYOUT_MARKER` (an older build) writes the default settings. The
+  memory bank is kept.
+- Holding the encoder switch at power-up also writes the defaults.
+- A blank memory bank gets the built-in default memories.
+- Changed settings are saved at most every 5 s.
+
+## Encoder gestures
+
+| Gesture | Action |
+|---------|--------|
+| Turn | Tunes, or changes the active adjustment: volume, squelch, attenuator, dimmer, manual BFO, FM preset, setup page or memory row |
+| Short press | Ends an active FM preset, dimmer or attenuator adjustment. Otherwise cycles volume, squelch and off. On the memory screen, recalls the entry |
+| Double press | Seek up, on the main pages, not in SSB or CW |
+| Triple press | Seek down, same conditions |
+| Long press (1 s) | On the memory screen, switches between the memory bank and PRESETS. Otherwise BFO on or off in SSB and CW |
+| Long press with a touch | Turns the display between portrait and landscape |
+
+Presses count as one gesture while each follows the last within 400 ms. Source: `src/input.cpp`.
+
+## SETUP options
+
+PREV and NEXT change the page, a tap on an option toggles it, RESET loads the defaults after a YES, and BACK saves.
+
+| Page | Options |
+|------|---------|
+| 1 | FM start 64 MHz, Seek AM 1 kHz |
+| 2 | RDS only FM button, Memory in preset |
+| 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
+| 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
+| 5 | Battery show, Beeper On, Dimmer disabled |
+| 6 | Default memories, Reset to factory |
+
+Source: `fillSetupRows()` in `src/control.cpp`.
 
 ## Source layout
 
 | File | Contents |
 |------|----------|
-| `src/main.cpp` | `setup()` and `loop()` |
-| `include/config.h` | pins, compile-time options, constants, mode, band and button ids |
+| `src/main.cpp` | `setup()` and `loop()`, boot sequence |
+| `include/config.h` | pins, compile-time options, constants, mode, band and button ids, EEPROM marker |
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
-| `src/control.cpp` | builds the `UiState` snapshot from the radio and UI state |
-| `src/display.cpp` | draws every screen from `UiState`; the only user of the display |
-| `src/display_task.cpp` | the display task and its mailbox |
-| `src/ui_widgets.cpp` | keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
+| `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
+| `include/ui_state.h` | `UiState`, the snapshot the display draws |
+| `src/display.cpp` | draws every screen from `UiState`; with `ui_widgets.cpp`, the only code that uses the TFT |
+| `src/display_task.cpp` | the display task and its mailbox (declared in `display.h`) |
+| `src/ui_widgets.cpp` | text, keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
 | `include/ui_layout.h` | key positions, shared by drawing and touch |
-| `src/radio.cpp` | SI473x control, squelch, AGC, RDS, seek, SSB patch |
-| `src/input.cpp` | encoder, encoder button, beeper |
-| `src/storage.cpp` | EEPROM, options, presets |
+| `src/radio.cpp` | Si473x control, squelch, AGC, RDS, seek, SSB patch (`include/patch_full.h`) |
+| `src/input.cpp` | touch and encoder input, encoder button gestures, beeper |
+| `include/CydTouch.h` | resistive touch on its own SPI bus, calibration |
+| `src/storage.cpp` | EEPROM settings, memory bank, option flags |
 | `src/ui_buttons.cpp` | key actions, lists, frequency keypad |
-| `src/ui_scan.cpp` | band scanner |
+| `src/ui_scan.cpp` | band scope: sweep and cursor |
 | `src/ui_memo.cpp` | memory bank screen |
 | `src/ui_setup.cpp` | setup, info and confirmation screens |
-| `include/CydTouch.h` | Resistive touch on its own SPI bus |
-| `include/DemoSI4735.h` | demo mode |
+| `include/DemoSI4735.h` | demo mode: stands in for the Si473x when no chip answers |
+| `include/Preset.h`, `include/Memory.h` | station presets and default memories |
+| `src/Rotary.cpp`, `include/Rotary.h` | rotary encoder class |
+| `src/uitest.cpp`, `include/uitest.h` | serial test hook, `cyd-uitest` only |
+| `include/UiFreq.h`, `UiKey.h`, `UiLarge.h`, `UiSmall.h` | bitmap fonts, see [Credits](#credits-and-licences) |
 
-Each `src/*.cpp` except `main.cpp`, `state.cpp`, `Rotary.cpp` and `display_task.cpp` (declared in `display.h`)
-has a header in `include/`;
-`include/state.h` declares the shared types and globals. Include `state.h` rather than `config.h`.
-Shared globals carry a `g_` prefix.
+Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `src/main.cpp` has no header.
 
 ## Tasks
 
 | Task | Core | Priority | Stack | Does |
 |------|------|----------|-------|------|
-| `loopTask` | 1 | 1 | 8192 B | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
-| `display` | 0 | 1 | 8192 B | the TFT, including its initialisation and rotation |
+| `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
+| `display` | 0 | 1 | 8192 B | the TFT: initialisation, rotation, drawing, screen dump (UI test) |
 
-- `publish()` sends a `UiState` snapshot, when it changed, to a one-slot mailbox: the newest one wins and control
-  never waits for a repaint. The display task also redraws every 20 ms (5 ms in the saver) for the animations.
-- The display reports what it drew (`g_shownSeq`, `g_shownScreenSeq`). Control waits for that, bounded, for states
-  the next one would replace at once (`publishShown()`), and takes no touch until the screen it would act on is up.
-- The scope columns are shared arrays: `g_scanMux` is held to move several of them or to copy them, not to draw.
-- Only `src/display_task.cpp` calls `displayInit()`, `render()` and `dumpScreen()`; the UI test build asserts it.
-
-## Connections
-
-| Signal         | GPIO | Where on the board                               |
-|----------------|------|--------------------------------------------------|
-| Si4735 SDA     | 27   | connector CN1                                    |
-| Si4735 SCL     | 22   | connector CN1                                    |
-| Si4735 RESET   | 5    | microSD slot, CS                                 |
-| Encoder A      | 18   | microSD slot, CLK                                |
-| Encoder B      | 19   | microSD slot, MISO                               |
-| Encoder switch | 23   | microSD slot, MOSI                               |
-| Battery sense  | 35   | connector P3, needs an external voltage divider  |
-| Beeper         | 26   | onboard speaker amplifier                        |
-| Backlight      | 21   | onboard, active high                             |
-
-The encoder and its switch connect to GND. There is no hardware mute pin; the chip is muted over I2C.
-
-- The SD card cannot be used: its pins go to the reset line and the encoder.
-- GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
+- `publish()` hands the newest `UiState` to the display through a one-slot mailbox, only when it changed. The newest one
+  wins, and control never waits for a repaint. The display task redraws every 20 ms (5 ms in the screen saver).
+- The display reports what it drew. Where the next state would replace the screen at once, control waits up to 500 ms
+  for that (`publishShown()`). A touch is taken only once the screen it acts on is shown, or after 1 s.
+- The scope columns are shared arrays. Hold `g_scanMux` to copy or move them, never to draw.
 
 ## Demo mode
 
-If no Si473x answers at boot, the screen shows "Si4735/32 not detected / DEMO MODE" and the
-interface runs on simulated data (signal peaks every 400 kHz on FM, RDS station "DEMO").
+If no Si473x answers at boot, the splash shows "Si4735/32 not detected" and "DEMO MODE". The interface then runs on
+simulated data: a signal peak every 400 kHz on FM (every 40 kHz on AM), and the RDS station name "DEMO".
 
 ## Touch calibration
 
-Resistive panels differ. Adjust the `TOUCH_RAW_*` values in `include/CydTouch.h` if touches land off target.
+Resistive panels differ. If touches land off target, adjust the `TOUCH_RAW_*` values in `include/CydTouch.h`. They are
+the raw readings at the screen edges in landscape.
 
 ## UI test
 
     pio run -e cyd-uitest -t upload
     python3 tools/uitest.py --port PORT shot before.png touch 30 200 enc 1 shot after.png
 
-The script needs pyserial. A screenshot takes about 15 s at 115200 baud.
+The script needs pyserial. Commands run in order:
 
-`stress SECONDS` sends random touches and encoder turns and fails on a reboot or a panic. It never touches NAME,
-STORE or ERASE of the memory screen, the RESET key or page of SETUP, or a YES. Other settings do change.
+- `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
+- `touch X Y` and `enc N` (negative N turns counter-clockwise): one touch or N detents.
+- `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
+  both tasks, and the heap.
+- `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
+  It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
+  STORE or ERASE on the memory screen, the RESET key of SETUP, or a YES. Other settings do change.
+- `selftest`: checks the script itself, no board needed.
 
-## Credits
+## Credits and licences
 
-- [PU2CLR SI4735 Library for Arduino](https://github.com/pu2clr/SI4735), by Ricardo Caratti
-- [SI4735-Radio-ESP32 touchscreen firmware](https://github.com/pe0mgb/SI4735-Radio-ESP32-Touchscreen-Arduino), by Gert Baak (PE0MGB)
-- Redesign by Binns, and V4.05 Dark by the QEX Team
-- Rotary encoder class by Ben Buxton
+- [PU2CLR SI4735 Library for Arduino](https://github.com/pu2clr/SI4735), by Ricardo Caratti. The sketch is based on it.
+- [SI4735-Radio-ESP32 touchscreen firmware](https://github.com/pe0mgb/SI4735-Radio-ESP32-Touchscreen-Arduino), by Gert Baak (PE0MGB).
+- Redesign by Binns (V4.0), V4.05 Dark by the QEX Team. Squelch by Lyle Hancock, RDS services by IU4ALH (sketch
+  history in `src/main.cpp`).
+- Rotary encoder class by Ben Buxton, GNU GPL v3 (`src/Rotary.cpp`).
+- SSB patch in `include/patch_full.h`, adapted from the patch by Vadim Afonkin. The patch is not part of the library,
+  and the library's author does not encourage commercial use of it.
+- Fonts, both under the SIL Open Font License 1.1 (licence texts in `include/`):
+  - Lato, copyright 2010-2011 Lukasz Dziedzic: `include/LICENSE-Lato.txt`, bitmaps in `include/UiFreq.h`.
+  - Noto Sans, copyright Google: `include/LICENSE-NotoSans.txt`, bitmaps in `include/UiKey.h`, `UiLarge.h` and `UiSmall.h`.
+- Schematic and wiring notes: [docs/README.md](docs/README.md).

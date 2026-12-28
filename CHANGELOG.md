@@ -18,7 +18,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 ### Changed
 
 - Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
-- The single sketch is split into modules: `display`, `radio`, `input`, `storage`, `ui_buttons`, `ui_scan`, `ui_memo` and `ui_setup` in `src/`, with headers in `include/`.
+- The single sketch is split into modules in `src/`: `control`, `display`, `display_task`, `input`, `radio`, `state`, `storage`, `ui_buttons`, `ui_memo`, `ui_scan`, `ui_setup` and `ui_widgets`, plus the `Rotary` encoder class and the `uitest` hook. Headers are in `include/`.
 - Remaining non-English text is translated to English.
 - New interface in the style of the Yaesu FT-710: palette, fonts (Lato, Noto Sans), keys with caption and value, filter shape, and key names. The S-meter keeps its style. Several keys moved.
 - Drawing is separate from control: `control.cpp` builds a `UiState` snapshot and `display.cpp` draws it, the only module that uses the display.
@@ -26,7 +26,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - RDS reading and the end of a seek no longer stall the input.
 - `tools/uitest.py stress SECONDS` sends random input and checks for reboots; the `perf` line reports the display task's stack margin.
 - Key, list and dialog bitmaps and the old fonts are gone.
-- The EEPROM settings marker changed (`CHK_DIGIT` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
+- The EEPROM settings marker changed (`EEPROM_LAYOUT_MARKER` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
 
 ### Fixed
 
