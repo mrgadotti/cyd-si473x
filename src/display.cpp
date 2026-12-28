@@ -18,7 +18,7 @@ namespace {
 enum Widget {
   W_BAND, W_MODE, W_UNIT, W_FREQ, W_FILTER, W_BATTERY, W_PRESET, W_RDS_NAME, W_STEREO,
   W_LOW_KIND, W_LOW_1, W_LOW_2, W_LOW_3, W_KNOB, W_TITLE, W_ENTRY, W_CELLS, W_CURSOR,
-  W_FRAME, W_BAND_LABELS, W_STATUS,
+  W_FRAME, W_BAND_LABELS, W_STATUS, W_BFO,
   W_READOUT, W_ROW = W_READOUT + 4, W_KEY = W_ROW + 4, W_COUNT = W_KEY + 24
 };
 
@@ -203,6 +203,9 @@ void drawPresetName(const UiState &s, int x, int baseline, int width) {
   }
 }
 
+// The BFO offset shown beside the TUNE box, in place of the recall in landscape
+bool isBfoShown(const UiState &s) { return isSsb(s.mode) && s.manualBfoHz && !s.adjust; }
+
 // Text column below the meter: signal and recall, or the adjust bar, or the radio text
 void drawLowerText(const UiState &s, const char *recall) {
   bool isVertical = s.isVertical;
@@ -213,7 +216,7 @@ void drawLowerText(const UiState &s, const char *recall) {
   if (stale(W_LOW_KIND, "%d|%d", kind, isKnobShown)) {
     if (isVertical) tft.fillRect(56, 88, 102, 56, UI_BG); // the keys start at 144
     else tft.fillRect(0, 84, 240, 22, UI_BG);
-    drawn[W_LOW_1] = drawn[W_LOW_2] = drawn[W_LOW_3] = drawn[W_KNOB] = 0;
+    drawn[W_LOW_1] = drawn[W_LOW_2] = drawn[W_LOW_3] = drawn[W_KNOB] = drawn[W_BFO] = 0;
     if (isVertical) drawn[W_UNIT] = drawn[W_PRESET] = drawn[W_RDS_NAME] = 0;
   }
 
@@ -257,7 +260,7 @@ void drawLowerText(const UiState &s, const char *recall) {
     // one widget: the line boxes overlap, so a redrawn line would cut its neighbours
     if (stale(W_LOW_1, "%s|%s|%s|%d", isTopFree ? recall : "", rssi, snr, isTopFree)) {
       // the preset name is down there too
-      if (!(isPortraitFm && s.isFmPresetMode))
+      if (!(isPortraitFm && s.isFmPresetMode) && !(!isVertical && isBfoShown(s)))
         uiDrawInfo(tft, isVertical ? 56 : 100, !isVertical ? 101 : isPortraitFm ? 114 : 98, isVertical ? 100 : 86, isTopFree ? recall : "", UI_GREY);
       if (s.mode != MODE_FM) {
         uiDrawInfo(tft, isVertical ? 56 : 3, isVertical ? 111 : 101, isVertical ? 100 : 96, rssi, UI_BLUE);
@@ -275,6 +278,21 @@ void drawLowerText(const UiState &s, const char *recall) {
                        : s.seek == SEEK_SHOWN_DOWN   ? "<SEEK"
                                                      : "TUNE";
     if (stale(W_KNOB, "%s", knob)) uiDrawKnobBox(tft, isVertical ? 56 : 188, isVertical ? 128 : 90, knob);
+  }
+
+  char bfo[16] = "";
+  if (isBfoShown(s)) snprintf(bfo, sizeof(bfo), "BFO %+d Hz", s.manualBfoHz);
+  if (stale(W_BFO, "%s", bfo)) {
+    // portrait: right of the box; landscape: ending at its left
+    if (isVertical) {
+      if (s.mode != MODE_FM) uiDrawInfo(tft, 104, 140, 76, bfo, UI_ORANGE);
+    } else if (*bfo) {
+      int textWidth = uiTextWidth(bfo, UI_FONT_SMALL);
+      uiDrawInfo(tft, 100, 101, 86 - textWidth, "", UI_GREY);
+      uiDrawInfo(tft, 186 - textWidth, 101, textWidth, bfo, UI_ORANGE);
+    } else {
+      drawn[W_LOW_1] = 0; // the recall takes the place back, at the next pass
+    }
   }
 }
 
@@ -310,9 +328,10 @@ void drawRadio(const UiState &s, bool full) {
 
   if (!isPreset) {
     bool isUnitHidden = isVertical && isFm && s.rdsText[0] && s.adjust;
-    int x = !isVertical ? (isFm ? 116 : 50) : isFm ? 130 : 110;
+    // portrait: the BFO offset takes the unit's place
+    int x = !isVertical ? (isFm ? 116 : 50) : isFm ? 130 : isBfoShown(s) ? 14 : 110;
     int baseline = !isVertical ? 39 : isFm ? 98 : 140;
-    if (stale(W_UNIT, "%s|%d", unit, isUnitHidden)) {
+    if (stale(W_UNIT, "%s|%d|%d", unit, isUnitHidden, x)) {
       tft.fillRect(x, baseline - 11, 28, 15, UI_BG); // the filter starts at 160
       if (!isUnitHidden) uiDrawText(tft, x, baseline, unit, UI_FONT_SMALL, UI_GREY);
     }
@@ -327,7 +346,7 @@ void drawRadio(const UiState &s, bool full) {
   }
 
   drawFilter(s, isVertical ? 160 : 240, isVertical ? 86 : 48);
-  drawBattery(s, isVertical ? 176 : 254, isVertical ? 122 : 86);
+  drawBattery(s, isVertical ? 184 : 254, isVertical ? 122 : 86); // portrait: clear of the BFO text
   meterSegments = uiDrawSMeter(tft, 0, isVertical ? 41 : 40, s.meterRssi, isFm, meterSegments);
 }
 
@@ -517,7 +536,7 @@ void drawMemory(const UiState &s, bool full) {
 
 // True if a row changed
 bool drawSetup(const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "SEEK STEP", "RESET"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "RESET"};
   int width = screenWidth(s);
   bool isChanged = false;
   char title[24];
@@ -531,26 +550,22 @@ bool drawSetup(const UiState &s) {
   for (int r = 0; r < SETUP_ROWS; r++) {
     const UiSetupRow &row = s.setup[r];
     int y = SETUP_ROWS_Y + r * 40;
-    if (!stale(W_ROW + r, "%s|%s|%d|%d|%d", row.name ? row.name : "", row.value, row.isChanged, row.isDimmed, row.isSelected))
+    if (!stale(W_ROW + r, "%s|%s|%d", row.name ? row.name : "", row.value, row.isSelected))
       continue;
     isChanged = true;
     tft.fillRect(0, y, width, 40, UI_BG);
     if (!row.name) continue;
     uint16_t back = row.isSelected ? UI_ROW_SEL : UI_KEY_MID;
     tft.fillRect(1, y + 1, width - 2, 38, back);
-    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, row.isDimmed ? UI_DIM : UI_WHITE, UI_LEFT, back);
-    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, row.isDimmed ? UI_DIM : UI_ORANGE, UI_RIGHT, back);
-    if (row.isChanged) {
-      tft.drawRect(1, y + 1, width - 2, 38, UI_ORANGE);
-      tft.drawRect(2, y + 2, width - 4, 36, UI_ORANGE);
-    }
+    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, UI_WHITE, UI_LEFT, back);
+    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, UI_ORANGE, UI_RIGHT, back);
   }
   drawKeys(s, LAYOUT_SETUP, W_KEY);
   return isChanged;
 }
 
 void drawDialog(const UiState &s, bool full) {
-  static const char *const TITLES[] = {"", "MENU CLEAR?", "SAVE CHANGES?", "REBOOT NOW?", "REBOOTING..."};
+  static const char *const TITLES[] = {"", "MENU CLEAR?", "LOAD MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
   int x = s.isVertical ? 0 : 40;
   if (full) uiDrawPopup(tft, x, 40, 240, 120, TITLES[s.dialog]);
   if (s.dialog == DIALOG_REBOOTING) return;

@@ -13,11 +13,16 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - Support for the CYD board: ILI9341 display, XPT2046 touch on its own SPI bus, backlight PWM on GPIO 21.
 - Pin map for the CYD in `include/config.h`: encoder A/B and switch on GPIO 18/19/23, I2C SDA/SCL on GPIO 27/22, radio reset on GPIO 5, battery ADC on GPIO 35, beeper on GPIO 26.
 - `cyd-si4732` environment for macsbug's SI4732 wiring: same as `cyd`, with the radio reset on GPIO 16 (green LED pad).
-- Si473x options that were fixed before: SETUP pages TUNING (antenna capacitor, AVC maximum gain, AM power line filter), AUDIO (AM and FM soft mute, FM de-emphasis), SEEK (SNR and RSSI thresholds) and SEEK STEP, and a MONO key for FM.
+- Si473x options that were fixed before: SETUP pages TUNING (antenna capacitor, AVC maximum gain, AM power line filter), AUDIO (AM and FM soft mute, FM de-emphasis), SEEK (SNR and RSSI thresholds) and STEPS/ANT (seek steps), and a MONO key for FM.
 - Demo mode: when no Si473x answers at boot, the UI opens normally on simulated radio data (`include/DemoSI4735.h`).
+- Encoder acceleration for frequency tuning and the antenna capacitor (SETUP "Tune accel.": OFF, LOW, MED, HIGH; default MED).
+- SETUP "Ant switch" (OFF, FM HIGH, FM LOW): drives GPO1 of the Si473x for an external antenna switch.
+- The BFO offset is shown beside TUNE in SSB and CW.
 
 ### Changed
 
+- SETUP options apply and are saved at once; BACK no longer asks "SAVE CHANGES?". "Default memories" and "Reset to factory" ask for a YES and reboot.
+- No SETUP row is greyed by the current band or mode.
 - Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
 - The single sketch is split into modules in `src/`: `control`, `display`, `display_task`, `input`, `radio`, `state`, `storage`, `ui_buttons`, `ui_memo`, `ui_scan`, `ui_setup` and `ui_widgets`, plus the `Rotary` encoder class and the `uitest` hook. Headers are in `include/`.
 - Remaining non-English text is translated to English.
@@ -33,6 +38,10 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 ### Fixed
 
 - FM and RDS keys are active on FM only.
+- Switching from FM to SW no longer sets the antenna capacitor to 256 instead of 1.
+- The firmware's seek thresholds and the FM seek limits (64 MHz option included) survive a band or mode change.
+- A tuning step off the channel raster no longer goes past a band limit.
+- A SETUP or MONO change is no longer lost when the radio is switched off within 5 s.
 - BFO is a dialog over the page (encoder, -, +, step, CLOSE) instead of replacing the frequency.
 - Touch calibration in SETUP > HARDWARE; holding the encoder switch at power-up discards it.
 - A tap acts once: a finger kept down no longer toggles SETUP options or repeats keys several times a second.

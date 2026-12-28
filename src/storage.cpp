@@ -133,11 +133,21 @@ void saveSettings()  {
   EEPROM.commit(); // writes flash only if something changed
 }
 
+static uint32_t saveSoonMs; // of the last saveSoon(), 0: none
+
+//=======================================================================================
+void saveSoon() { // for a value that changes with every detent: save once the knob rests
+  //=======================================================================================
+  saveSoonMs = millis() | 1;
+}
+
 //=======================================================================================
 void saveIfDue()  {
   //=======================================================================================
   static uint32_t lastSaveMs = 0;
-  if (millis() - lastSaveMs < SETTINGS_SAVE_INTERVAL_MS) return;
+  bool isKnobAtRest = saveSoonMs and millis() - saveSoonMs >= SETTINGS_SETTLE_MS;
+  if (!isKnobAtRest and millis() - lastSaveMs < SETTINGS_SAVE_INTERVAL_MS) return;
+  if (isKnobAtRest) saveSoonMs = 0;
   lastSaveMs = millis();
   saveSettings();
 }

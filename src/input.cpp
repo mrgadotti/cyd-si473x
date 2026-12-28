@@ -16,7 +16,15 @@ void IRAM_ATTR handleEncoderInterrupt() {
   // rotary encoder events
   g_encoderEvent = g_encoder.process();
   if (g_encoderEvent) {
-    if (g_encoderEvent == DIR_CW) g_encoderSteps += 1; else g_encoderSteps -= 1;          // Direction clockwise
+    static uint32_t lastUs;
+    static int lastDirection;
+    int direction = g_encoderEvent == DIR_CW ? 1 : -1;            // Direction clockwise
+    uint32_t nowUs = esp_timer_get_time();
+    if (g_encoderSteps == 0) g_encoderBoost = 0; // left by turns that were dropped
+    g_encoderBoost += direction * (encoderMultiplier(nowUs - lastUs, direction == lastDirection, g_accelLevel) - 1);
+    g_encoderSteps += direction;
+    lastUs = nowUs;
+    lastDirection = direction;
   }
 }
 
@@ -47,11 +55,13 @@ void waitForTouchRelease() {
 //=======================================================================================
 void handleEncoderRotation()  {
   //=======================================================================================
+  int boost = g_encoderBoost.exchange(0); // extra steps of a fast turn; read before the detents
   int steps = g_encoderSteps.exchange(0); // detents arriving from now on wait for the next pass
   if (steps != 0)
   {
     bool shouldTune = true;
     int direction = steps > 0 ? 1 : -1;
+    if (boost * direction < 0) boost = 0;
 
     if (g_isScanShown and g_isVolumeAdjustActive == false and g_isBfoActive == false) {
       int portraitShift = g_isScreenVertical * 40;
@@ -181,7 +191,10 @@ void handleEncoderRotation()  {
     }
 
     if (g_isSetupShown) {
-      if (g_selectedSetting >= 0) turnChipCapacitor(steps);
+      if (g_selectedSetting >= 0) {
+        turnChipCapacitor(steps + boost);
+        saveSoon();
+      }
       else g_setupPage = constrain(g_setupPage + steps, 0, int(g_lastSetupPage));
       shouldTune = false;
     }
@@ -227,7 +240,7 @@ void handleEncoderRotation()  {
    }
 // ================================================================   
 
-      int tuneSteps = constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS);
+      int tuneSteps = constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS) + boost;
       if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
         int tunedKHz = g_si4735.getFrequency();
         int kHz = tunedKHz;
@@ -237,6 +250,8 @@ void handleEncoderRotation()  {
         g_bands[g_bandIndex].lastBfoHz = g_bfoHz;
         applyAgcMode();
       } else  {
+        const Band &band = g_bands[g_bandIndex];
+        if (boost) tuneSteps = stepsToLimit(g_si4735.getFrequency(), tuneSteps, band.currentStep, band.minimumFreq, band.maximumFreq);
         g_si4735.stepFrequency(tuneSteps);
       }
       g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
@@ -269,7 +284,7 @@ void handleEncoderButton()  {
           g_scanOffsetColumns += g_scanCursorColumn - 159 + (g_isScreenVertical * 40);
         }
         g_isScreenVertical = !g_isScreenVertical;
-        g_pendingScreenVertical = g_isScreenVertical;
+        saveSettings();
         if (g_isScanShown) {
           g_scanCursorColumn = 159 - (g_isScreenVertical * 40);
           resetSweep();

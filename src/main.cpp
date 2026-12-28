@@ -282,13 +282,6 @@ void setup() {
   if (g_isBatteryShown) readBattery();
   g_isSplashShown = false;
   showMainPage();
-  g_si4735.setSeekFmSpacing(10);
-  g_si4735.setSeekFmLimits(g_bands[0].minimumFreq, g_bands[0].maximumFreq);
-  g_si4735.setSeekAmRssiThreshold(50);
-  g_si4735.setSeekAmSrnThreshold(20);
-  g_si4735.setSeekFmRssiThreshold(5);
-  g_si4735.setSeekFmSrnThreshold(5);
-  applyChipSettings(); // the user's seek settings win over the ones above
 }// end setup
 
 //=======================================================================================
@@ -302,6 +295,7 @@ void loop() {
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
     updateSignalQuality();
+    g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
     if (g_isBatteryShown) updateBatteryReadout();
     if (g_currentMode == MODE_FM and (g_isFmPresetModeActive or g_isRdsAlwaysOn)) updateRds();
     if (g_isRecallTapPending and millis() - g_recallTapMs > 500) {

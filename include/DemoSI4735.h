@@ -24,6 +24,8 @@ class DemoSI4735 : public SI4735 {
   DEMO_FORWARD(setBandwidth)
   DEMO_FORWARD(setFmBandwidth)
   DEMO_FORWARD(setFMDeEmphasis)
+  DEMO_FORWARD(setGpio)
+  DEMO_FORWARD(setGpioCtl)
   DEMO_FORWARD(setRdsConfig)
   DEMO_FORWARD(setRefClock)
   DEMO_FORWARD(setRefClockPrescaler)

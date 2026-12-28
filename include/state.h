@@ -197,7 +197,6 @@ extern bool g_isBeeperEnabled;
 extern bool g_isMemoryInPresetsEnabled;
 extern bool g_isBatteryShown;
 extern bool g_shouldLoadDefaultMemories;
-extern bool g_shouldFactoryReset;
 extern bool g_isScreenSaverEnabled;
 extern uint8_t g_saverTimeoutMin;
 extern bool g_isBacklightOffOnIdle;
@@ -211,23 +210,6 @@ extern bool g_isBrightnessControlDisabled;
 extern uint16_t g_optionFlags;
 extern bool g_isRdsAlwaysOn;
 extern bool g_isSeekAm1KHz;
-extern bool g_pendingExtendedFm;
-extern bool g_pendingBeeper;
-extern bool g_pendingLoadDefaultMemories;
-extern bool g_pendingBatteryShown;
-extern bool g_pendingMemoryInPresets;
-extern bool g_pendingFactoryReset;
-extern bool g_pendingScreenSaver;
-extern uint8_t g_pendingSaverTimeoutMin;
-extern bool g_pendingBacklightOffOnIdle;
-extern float g_pendingScanMinStep;
-extern float g_pendingScanMaxStep;
-extern bool g_pendingScanAutoScale;
-extern bool g_pendingScanAccurate;
-extern bool g_pendingScreenVertical;
-extern bool g_pendingBrightnessControlDisabled;
-extern bool g_pendingRdsAlwaysOn;
-extern bool g_pendingSeekAm1KHz;
 extern uint32_t g_lastActivityMs;
 extern bool g_isScreenSaverActive;
 extern bool g_isScreenTouched;
@@ -250,6 +232,8 @@ extern bool g_isStereo;          // FM pilot at the last signal reading
 extern float g_batteryVolts;     // at the last readBattery()
 extern int g_batteryPercent;
 extern std::atomic<int> g_encoderSteps;  // detents not yet handled: CW positive
+extern std::atomic<int> g_encoderBoost;  // steps a fast turn adds to them
+extern volatile uint8_t g_accelLevel;    // of encoderMultiplier(), for the interrupt
 extern uint16_t g_previousFrequency;
 extern uint8_t g_manualBfoStepHz;
 extern uint8_t g_presetIndex;

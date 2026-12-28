@@ -86,8 +86,6 @@ void configureReceiver()  {
   if (g_bands[g_bandIndex].bandType == FM_BAND_TYPE)
   {
     g_isBfoActive = false;
-    g_si4735.setTuneFrequencyAntennaCapacitor(0);
-    delay(100);
     g_bands[g_bandIndex].currentStep = g_fmStep10KHz;
     // turning extended FM off raises the limit above a frequency already stored
     if (g_bands[g_bandIndex].currentFreq < g_bands[g_bandIndex].minimumFreq) g_bands[g_bandIndex].currentFreq = g_bands[g_bandIndex].minimumFreq;
@@ -98,11 +96,6 @@ void configureReceiver()  {
   }
   else
   {
-    if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-      g_si4735.setTuneFrequencyAntennaCapacitor(0);
-    } else {
-      g_si4735.setTuneFrequencyAntennaCapacitor(1);
-    }
     if (g_isSsbPatchLoaded)
     {
       g_si4735.setSSB(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep, g_currentMode);
@@ -119,6 +112,9 @@ void configureReceiver()  {
       g_si4735.setAM(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep);
       g_isBfoActive = false;
     }
+    // only now: the library encodes it for the mode it is in, and a power up resets it (FM: auto)
+    bool isMwOrLw = g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE;
+    g_si4735.setTuneFrequencyAntennaCapacitor(isMwOrLw ? 0 : 1);
   }
   delay(100);
 

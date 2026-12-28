@@ -8,7 +8,7 @@
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
                 SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE };
-enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_SAVE, DIALOG_REBOOT, DIALOG_REBOOTING };
+enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
 enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
@@ -27,7 +27,7 @@ struct UiMemoryRow {
 struct UiSetupRow {
   const char *name;          // nullptr: no item
   char        value[8];
-  bool        isChanged, isDimmed, isSelected;
+  bool        isSelected;
 };
 
 struct UiState {

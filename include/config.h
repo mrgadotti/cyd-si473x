@@ -98,6 +98,7 @@
 #define EEPROM_SETTINGS_OFFSET       32
 #define EEPROM_SIZE        2048
 #define SETTINGS_SAVE_INTERVAL_MS 5000
+#define SETTINGS_SETTLE_MS 500 // saveSoon(): this long after the last change
 #define RDS_PACE_MS 350 // between RDS reads that brought data, the pace they have always had
 
 #define EEPROM_TOUCH_OFFSET        200 // TouchCalibration, in the gap between the settings and the memory bank

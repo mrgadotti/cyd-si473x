@@ -15,8 +15,13 @@ struct ChipInfo {
   const char *name;
   const char *format;   // of an option other than the default
   uint8_t count;        // 0: antenna capacitor
-  int16_t options[9];   // options[0] is what the chip does untouched (AN332, or the sketch or library)
+  int16_t options[9];   // options[0] is the firmware's default (AN332, or the sketch or library)
+  const char *const *labels; // texts of the options, instead of format
 };
+
+static const char *const ACCEL_LABELS[] = {"MED", "HIGH", "OFF", "LOW"};
+static const char *const ANT_LABELS[] = {"OFF", "FM HIGH", "FM LOW"};
+const int ANT_FM_HIGH = 1;
 
 // shortcut: going back to DEF sends the AN332 value for the Si4735; another part gets its own default at the next power up
 static const ChipInfo CHIP_INFO[CS_COUNT] = {
@@ -28,13 +33,15 @@ static const ChipInfo CHIP_INFO[CS_COUNT] = {
   {"AM mute SNR",    "%d dB",   6, {10, 12, 16, 4, 6, 8}},
   {"FM soft mute",   "%d dB",   5, {16, 0, 4, 8, 12}},
   {"FM de-emphasis", "75 us",   2, {1, 2}},
-  {"FM seek SNR",    "%d dB",   5, {3, 5, 8, 12, 1}},
-  {"FM seek RSSI",   "%d",      6, {20, 25, 30, 40, 5, 10}},
-  {"AM seek SNR",    "%d dB",   6, {5, 8, 12, 20, 1, 3}},
-  {"AM seek RSSI",   "%d",      6, {25, 35, 50, 63, 10, 15}},
+  {"FM seek SNR",    "%d dB",   5, {5, 3, 8, 12, 1}},
+  {"FM seek RSSI",   "%d",      6, {5, 25, 30, 40, 20, 10}},
+  {"AM seek SNR",    "%d dB",   6, {20, 8, 12, 5, 1, 3}},
+  {"AM seek RSSI",   "%d",      6, {50, 35, 25, 63, 10, 15}},
   {"MW seek step",   "%d kHz",  2, {9, 10}},
   {"FM seek step",   "%d0 kHz", 3, {10, 20, 5}}, // chip units of 10 kHz
   {"Mono",           "ON",      2, {0, 1}},
+  {"Tune accel.",    "",        4, {2, 3, 0, 1}, ACCEL_LABELS}, // levels of encoderMultiplier()
+  {"Ant switch",     "",        3, {0, 1, 2}, ANT_LABELS},
 };
 
 //=======================================================================================
@@ -87,6 +94,8 @@ bool isChipSettingActive(int id) {
     case CS_AM_SEEK_SNR:
     case CS_AM_SEEK_RSSI: return isAm; // no seek in SSB
     case CS_MW_SPACING: return isAm and type == MW_BAND_TYPE;
+    case CS_TUNE_ACCEL:
+    case CS_ANT_SWITCH: return true;
   }
   return isFm;
 }
@@ -114,16 +123,22 @@ static void sendChipSetting(int id) {
       g_si4735.setFmBlendRssiStereoThreshold(value ? 127 : 49);
       g_si4735.setFmBLendRssiMonoThreshold(value ? 127 : 30);
       break;
-  } // CS_MW_SPACING is read by the seek
+    case CS_ANT_SWITCH: // GPO1 only: GPO3 is a crystal pin
+      g_si4735.setGpioCtl(value != 0, 0, 0);
+      if (value) g_si4735.setGpio((value == ANT_FM_HIGH) == (g_currentMode == MODE_FM), 0, 0);
+      break;
+  } // CS_MW_SPACING is read by the seek, CS_TUNE_ACCEL by the encoder
 }
 
 //=======================================================================================
 void applyChipSettings() {
   //=======================================================================================
+  if (g_currentMode == MODE_FM) g_si4735.setSeekFmLimits(g_bands[0].minimumFreq, g_bands[0].maximumFreq);
   for (int id = 0; id < CS_COUNT; id++) {
-    // Defaults stay unsent, except: de-emphasis (the sketch's 50 us is not the chip's), and the AM AVC gain,
-    // which the library remembers and sends again by itself
-    bool isAlwaysSent = id == CS_DEEMPHASIS or (id == CS_AVC and g_currentMode == MODE_AM);
+    // Defaults stay unsent, except: de-emphasis and the seek thresholds (the sketch's are not the chip's), and the
+    // AM AVC gain, which the library remembers and sends again by itself
+    bool isAlwaysSent = id == CS_DEEMPHASIS or (id == CS_AVC and g_currentMode == MODE_AM) or
+                        (id >= CS_FM_SEEK_SNR and id <= CS_AM_SEEK_RSSI);
     if (id == CS_LINE_FILTER) continue; // applyBandwidth() did it
     if (g_chip.value[id] or isAlwaysSent) sendChipSetting(id);
   }
@@ -174,6 +189,7 @@ const char *chipSettingName(int id) {
 void formatChipSetting(int id, char *text, size_t size) {
   //=======================================================================================
   const ChipInfo &info = CHIP_INFO[id];
-  if (!g_chip.value[id]) strlcpy(text, info.count ? "DEF" : "AUTO", size);
+  if (info.labels) strlcpy(text, info.labels[g_chip.value[id]], size);
+  else if (!g_chip.value[id]) strlcpy(text, info.count ? "DEF" : "AUTO", size);
   else snprintf(text, size, info.format, info.count ? chipOption(id) : g_chip.value[id]);
 }

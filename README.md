@@ -18,8 +18,10 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 | ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | |
 | **SETUP 6 TUNING** | **SETUP 7 AUDIO** | **SETUP 8 SEEK** |
 | ![Tuning page](docs/screens/setup-tuning.png) | ![Audio page](docs/screens/setup-audio.png) | ![Seek page](docs/screens/setup-seek.png) |
-| **SETUP 9 SEEK STEP** | | |
+| **SETUP 9 STEPS/ANT** | | |
 | ![Seek step page](docs/screens/setup-seekstep.png) | | |
+| **BFO (SSB)** | | |
+| ![BFO offset beside TUNE](docs/screens/bfo.png) | | |
 
 ## Features
 
@@ -28,6 +30,7 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 - RDS station name, text and clock.
 - Tuning by encoder, touch keypad or seek. SSB tuning digits, BFO, bandwidth and step selection.
 - Squelch, volume, attenuator, AGC and a dimmer.
+- Encoder acceleration, and an output for an external [antenna switch](#antenna-switch).
 - Band scope (SCOPE) with span and auto scale.
 - Portrait or landscape screen, screen saver, battery readout, beeper.
 - Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
@@ -85,7 +88,8 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 - The chip options (SETUP pages 6 to 9, MONO) have their own EEPROM block (`ChipSettings`), so older settings stay
   valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
-- Changed settings are saved at most every 5 s.
+- SETUP options, MONO and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
+  Other changes (frequency, volume and so on) are saved at most every 5 s.
 
 ## Encoder gestures
 
@@ -102,9 +106,9 @@ Presses count as one gesture while each follows the last within 400 ms. Source: 
 
 ## SETUP options
 
-PREV and NEXT change the page, a tap on an option toggles it, RESET loads the defaults after a YES, and BACK saves.
-Pages 6 to 9 set the Si473x itself: a change applies at once and is saved without BACK. A greyed option has no effect in
-the current band and mode, but can still be set. `DEF` leaves the firmware's usual value.
+PREV and NEXT change the page, a tap on an option toggles it, RESET loads the defaults after a YES, and BACK returns.
+Every change applies and is saved at once. Every option can be set in any band and mode: one that belongs to another
+band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 
 | Page | Options |
 |------|---------|
@@ -116,14 +120,35 @@ the current band and mode, but can still be set. `DEF` leaves the firmware's usu
 | 6 TUNING | Ant. cap MW/LW and SW (AM, SSB), AVC max gain (AM, SSB), AM line filter (AM) |
 | 7 AUDIO | AM soft mute and its SNR threshold (AM, SSB), FM soft mute, FM de-emphasis 50/75 us |
 | 8 SEEK | SNR and RSSI thresholds of the FM and AM seek |
-| 9 SEEK STEP | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz |
-| 10 | Default memories, Reset to factory |
+| 9 STEPS/ANT | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz, Tune accel. MED/HIGH/OFF/LOW, Ant switch |
+| 10 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
 meanwhile. Tap the row again to give the encoder back to the pages. The **MONO** key on the second page forces mono on
 FM.
 
+**Tune accel.** multiplies the steps of a fast turn, when tuning (SSB dial included) and when turning an antenna
+capacitor: up to 4x (LOW), 8x (MED) or 16x (HIGH). A change of direction starts at 1x again, and a fast turn stops on
+the band limit instead of wrapping past it.
+
 Source: `fillSetupRows()` in `src/control.cpp`, the chip options in `src/chip_settings.cpp`.
+
+## Antenna switch
+
+**Ant switch** drives GPO1 of the Si473x, to control an external SPDT RF switch such as the 74LVC1G3157 that routes one
+antenna to FMI or to AMI.
+
+| Option | GPO1 on FM | GPO1 on LW, MW, SW (AM and SSB) |
+|--------|------------|---------------------------------|
+| OFF (default) | not driven | not driven |
+| FM HIGH | high | low |
+| FM LOW | low | high |
+
+- GPO1 is also read by the chip during reset to choose its bus mode, so the external circuit must not pull or drive it
+  then: connect it to a high impedance input only, such as the select pin of the switch.
+- While GPO1 is not driven (OFF, and during reset) the select pin floats unless the circuit gives it a defined level in
+  a way that respects the point above.
+- GPO3 is never enabled: it is a crystal pin.
 
 ## Source layout
 
@@ -184,6 +209,7 @@ survives a factory reset. Holding the encoder switch at power-up discards it. Th
 
 In SSB and CW the BFO key opens a dialog: the encoder or - and + move the offset, the step key cycles 1, 10 and 25 Hz,
 and CLOSE or a short encoder press closes it.
+While the offset is not zero, the main pages show it beside the TUNE box.
 
 ## UI test
 

@@ -199,52 +199,50 @@ static void fillSetupRows(UiState &s) {
   //=======================================================================================
   s.setupPage = g_setupPage;
   s.lastSetupPage = g_lastSetupPage;
-  auto item = [&](int row, const char *name, bool isChanged) -> char * {
+  auto item = [&](int row, const char *name) -> char * {
     s.setup[row].name = name;
-    s.setup[row].isChanged = isChanged;
     return s.setup[row].value;
   };
-  auto checkbox = [&](int row, const char *name, bool isChecked, bool isChanged) {
-    strcpy(item(row, name, isChanged), isChecked ? "ON" : "OFF");
+  auto checkbox = [&](int row, const char *name, bool isChecked) {
+    strcpy(item(row, name), isChecked ? "ON" : "OFF");
   };
   const size_t size = sizeof(s.setup[0].value);
   switch (g_setupPage) {
     case 0:
-      checkbox(1, "FM start 64 MHz", g_pendingExtendedFm, g_isExtendedFmEnabled != g_pendingExtendedFm);
-      checkbox(2, "Seek AM 1 kHz", g_pendingSeekAm1KHz, g_isSeekAm1KHz != g_pendingSeekAm1KHz);
+      checkbox(1, "FM start 64 MHz", g_isExtendedFmEnabled);
+      checkbox(2, "Seek AM 1 kHz", g_isSeekAm1KHz);
       break;
     case 1:
-      checkbox(0, "RDS only FM button", !g_pendingRdsAlwaysOn, g_isRdsAlwaysOn != g_pendingRdsAlwaysOn);
-      checkbox(1, "Memory in preset", g_pendingMemoryInPresets, g_isMemoryInPresetsEnabled != g_pendingMemoryInPresets);
+      checkbox(0, "RDS only FM button", !g_isRdsAlwaysOn);
+      checkbox(1, "Memory in preset", g_isMemoryInPresetsEnabled);
       break;
     case 2:
-      checkbox(0, "Screen saver", g_pendingScreenSaver, g_isScreenSaverEnabled != g_pendingScreenSaver);
-      checkbox(1, "Display light off", g_pendingBacklightOffOnIdle, g_isBacklightOffOnIdle != g_pendingBacklightOffOnIdle);
-      snprintf(item(2, "Saver time in min", g_saverTimeoutMin != g_pendingSaverTimeoutMin), size, "%u", g_pendingSaverTimeoutMin);
-      checkbox(3, "Vertical screen", g_pendingScreenVertical, g_isScreenVertical != g_pendingScreenVertical);
+      checkbox(0, "Screen saver", g_isScreenSaverEnabled);
+      checkbox(1, "Display light off", g_isBacklightOffOnIdle);
+      snprintf(item(2, "Saver time in min"), size, "%u", g_saverTimeoutMin);
+      checkbox(3, "Vertical screen", g_isScreenVertical);
       break;
     case 3:
-      snprintf(item(0, "Minimum span", g_scanMinStepSetting != g_pendingScanMinStep), size, "x%d", int(1 / g_pendingScanMinStep));
-      snprintf(item(1, "Maximum span", g_scanMaxStepSetting != g_pendingScanMaxStep), size, "1:%d", int(g_pendingScanMaxStep));
-      checkbox(2, "Auto span", g_pendingScanAutoScale, g_isScanAutoScaleEnabled != g_pendingScanAutoScale);
-      checkbox(3, "Scope accuracy", g_pendingScanAccurate, g_isScanAccurate != g_pendingScanAccurate);
+      snprintf(item(0, "Minimum span"), size, "x%d", int(1 / g_scanMinStepSetting));
+      snprintf(item(1, "Maximum span"), size, "1:%d", int(g_scanMaxStepSetting));
+      checkbox(2, "Auto span", g_isScanAutoScaleEnabled);
+      checkbox(3, "Scope accuracy", g_isScanAccurate);
       break;
     case 4:
-      strcpy(item(0, "Calibrate touch", false), ">");
-      checkbox(1, "Battery show", g_pendingBatteryShown, g_isBatteryShown != g_pendingBatteryShown);
-      checkbox(2, "Beeper On", g_pendingBeeper, g_isBeeperEnabled != g_pendingBeeper);
-      checkbox(3, "Dimmer disabled", g_pendingBrightnessControlDisabled, g_isBrightnessControlDisabled != g_pendingBrightnessControlDisabled);
+      strcpy(item(0, "Calibrate touch"), ">");
+      checkbox(1, "Battery show", g_isBatteryShown);
+      checkbox(2, "Beeper On", g_isBeeperEnabled);
+      checkbox(3, "Dimmer disabled", g_isBrightnessControlDisabled);
       break;
     case RESET_SETUP_PAGE:
-      checkbox(1, "Default memories", g_pendingLoadDefaultMemories, g_shouldLoadDefaultMemories != g_pendingLoadDefaultMemories);
-      checkbox(2, "Reset to factory", g_pendingFactoryReset, g_shouldFactoryReset != g_pendingFactoryReset);
+      strcpy(item(1, "Default memories"), ">");
+      strcpy(item(2, "Reset to factory"), ">");
       break;
     default:
       for (int r = 0; r < SETUP_ROWS; r++) {
         int id = CHIP_PAGES[g_setupPage - CHIP_FIRST_PAGE][r];
         if (id < 0) continue;
-        formatChipSetting(id, item(r, chipSettingName(id), false), size);
-        s.setup[r].isDimmed = !isChipSettingActive(id);
+        formatChipSetting(id, item(r, chipSettingName(id)), size);
         s.setup[r].isSelected = g_selectedSetting == id;
       }
       break;

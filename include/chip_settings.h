@@ -1,6 +1,6 @@
 #pragma once
 
-// SI473x properties the user can change: the chip SETUP pages and the MONO key.
+// SI473x properties and later options the user can change: the chip SETUP pages and the MONO key.
 // Values apply at once and are stored in their own EEPROM block.
 
 #include <stddef.h>
@@ -10,7 +10,7 @@ enum ChipSetting { // stored in this order: append only
   CS_CAP_MW, CS_CAP_SW, CS_AVC, CS_LINE_FILTER,
   CS_AM_MUTE, CS_AM_MUTE_SNR, CS_FM_MUTE, CS_DEEMPHASIS,
   CS_FM_SEEK_SNR, CS_FM_SEEK_RSSI, CS_AM_SEEK_SNR, CS_AM_SEEK_RSSI,
-  CS_MW_SPACING, CS_FM_SPACING, CS_MONO,
+  CS_MW_SPACING, CS_FM_SPACING, CS_MONO, CS_TUNE_ACCEL, CS_ANT_SWITCH,
   CS_COUNT
 };
 
@@ -18,7 +18,7 @@ struct ChipSettings {
   uint16_t magic;
   uint16_t value[CS_COUNT]; // index of the option, 0 = default; capacitors: chip value, 0 = AUTO
 };
-static_assert(sizeof(ChipSettings) == 32, "ChipSettings layout is stored in EEPROM");
+static_assert(sizeof(ChipSettings) == 36, "ChipSettings layout is stored in EEPROM");
 
 const int CHIP_FIRST_PAGE = 5; // SETUP pages after HARDWARE
 const int CHIP_PAGE_COUNT = 4;
@@ -27,7 +27,7 @@ const int8_t CHIP_PAGES[CHIP_PAGE_COUNT][4] = { // rows, -1: empty
   {CS_CAP_MW, CS_CAP_SW, CS_AVC, CS_LINE_FILTER},
   {CS_AM_MUTE, CS_AM_MUTE_SNR, CS_FM_MUTE, CS_DEEMPHASIS},
   {CS_FM_SEEK_SNR, CS_FM_SEEK_RSSI, CS_AM_SEEK_SNR, CS_AM_SEEK_RSSI},
-  {CS_MW_SPACING, CS_FM_SPACING, -1, -1},
+  {CS_MW_SPACING, CS_FM_SPACING, CS_TUNE_ACCEL, CS_ANT_SWITCH},
 };
 
 extern ChipSettings g_chip;
@@ -37,7 +37,7 @@ void loadChipSettings();
 void storeChipSettings();  // into the EEPROM buffer: the caller commits
 void eraseChipSettings();
 int chipOption(int id);                // the value behind the stored index
-bool isChipSettingActive(int id);      // has an effect in the current band and mode
+bool isChipSettingActive(int id);      // may be sent to the chip in the current band and mode
 void applyChipSettings();              // after every chip power up
 void changeChipSetting(int id);        // next option, or select a capacitor for the encoder
 void turnChipCapacitor(int steps);

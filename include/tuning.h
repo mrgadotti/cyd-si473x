@@ -3,10 +3,28 @@
 
 #include <stdint.h>
 
-// The library's frequencyUp()/frequencyDown() rule, once per detent: past a limit, wrap to the other one.
+// Detents closer together count more. level: 0 off, 1 low, 2 medium, 3 high.
+// Inlined into the encoder interrupt: arithmetic only, no tables in flash.
+__attribute__((always_inline)) inline int encoderMultiplier(uint32_t gapUs, bool isSameDirection, int level) {
+  if (!level || !isSameDirection || gapUs >= 60000) return 1;
+  return gapUs >= 25000 ? level + 1 : 2 << level;
+}
+
+// An accelerated turn stops on the band limit; only a turn that starts there wraps, by one step.
+inline int stepsToLimit(uint16_t frequency, int steps, uint16_t step, uint16_t minimum, uint16_t maximum) {
+  int room = steps > 0 ? maximum - frequency : frequency - minimum;
+  int most = room > 0 ? (room + step - 1) / step : 1;
+  if (steps > most) return most;
+  return steps < -most ? -most : steps;
+}
+
+// The library's frequencyUp()/frequencyDown() rule, once per detent, but never past a limit: a step ends on it,
+// and the next one wraps to the other.
 inline uint16_t steppedFrequency(uint16_t frequency, int steps, uint16_t step, uint16_t minimum, uint16_t maximum) {
-  for (; steps > 0; steps--) frequency = frequency >= maximum ? minimum : frequency + step;
-  for (; steps < 0; steps++) frequency = frequency <= minimum ? maximum : frequency - step;
+  for (; steps > 0; steps--)
+    frequency = frequency >= maximum ? minimum : frequency + step < maximum ? frequency + step : maximum;
+  for (; steps < 0; steps++)
+    frequency = frequency <= minimum ? maximum : frequency - step > minimum ? frequency - step : minimum;
   return frequency;
 }
 

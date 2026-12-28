@@ -7,6 +7,7 @@
 #include "ui_scan.h"
 #include "ui_memo.h"
 #include "ui_setup.h"
+#include "storage.h"
 
 //=======================================================================================
 bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
@@ -523,7 +524,10 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
 //check button
           if (n == BUTTON_PAGE2_FM) onFmButton(wasPresetModeExited); //============================== FM button
 
-          if (n == BUTTON_PAGE2_MONO) changeChipSetting(CS_MONO);
+          if (n == BUTTON_PAGE2_MONO) {
+            changeChipSetting(CS_MONO);
+            saveSettings();
+          }
 
           if (n == BUTTON_PAGE2_MEMORY) openMemoScreen();
 
@@ -552,6 +556,7 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
           if (n == BUTTON_PAGE2_RDS) {
             if (g_isRdsEnabled) g_isRdsEnabled = false;
             else g_isRdsEnabled = true;
+            saveSettings();
           }
 
 // ==================== Removed the CHIP function =============== LWH

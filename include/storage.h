@@ -8,6 +8,7 @@ void packScanOptions();
 void unpackScanOptions();
 void saveSettings();
 void saveIfDue();
+void saveSoon();
 void saveMemoryBank();
 void loadMemoryBank();
 void loadTouchCalibration();

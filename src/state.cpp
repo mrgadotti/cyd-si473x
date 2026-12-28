@@ -102,7 +102,6 @@ bool g_isBeeperEnabled;
 bool g_isMemoryInPresetsEnabled;
 bool g_isBatteryShown;
 bool g_shouldLoadDefaultMemories;
-bool g_shouldFactoryReset;
 bool g_isScreenSaverEnabled;
 uint8_t g_saverTimeoutMin;
 bool g_isBacklightOffOnIdle;
@@ -116,24 +115,6 @@ bool g_isBrightnessControlDisabled;
 uint16_t g_optionFlags;
 bool g_isRdsAlwaysOn;
 bool g_isSeekAm1KHz;
-
-bool g_pendingExtendedFm;
-bool g_pendingBeeper;
-bool g_pendingLoadDefaultMemories;
-bool g_pendingBatteryShown;
-bool g_pendingMemoryInPresets;
-bool g_pendingFactoryReset;
-bool g_pendingScreenSaver;
-uint8_t g_pendingSaverTimeoutMin;
-bool g_pendingBacklightOffOnIdle;
-float g_pendingScanMinStep;
-float g_pendingScanMaxStep;
-bool g_pendingScanAutoScale;
-bool g_pendingScanAccurate;
-bool g_pendingScreenVertical;
-bool g_pendingBrightnessControlDisabled;
-bool g_pendingRdsAlwaysOn;
-bool g_pendingSeekAm1KHz;
 //===========================================
 //SCREEN SAVER
 uint32_t g_lastActivityMs = millis();
@@ -176,6 +157,8 @@ char g_rdsMessage[65];
 char g_rdsTime[6];
 
 std::atomic<int> g_encoderSteps{0};
+std::atomic<int> g_encoderBoost{0};
+volatile uint8_t g_accelLevel = 0;
 bool g_isStereo = false;
 float g_batteryVolts = 0;
 int g_batteryPercent = 0;

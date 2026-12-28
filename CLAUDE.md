@@ -8,7 +8,9 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - `cyd-si4732`: same as `cyd`, but the radio RESET is GPIO16 (`BOARD_CYD_SI4732`, macsbug's wiring).
 - `cyd-uitest`: `cyd` plus `UI_TEST`, which adds the serial hook used by `tools/uitest.py`.
 - `python3 tools/uitest.py selftest` checks the script without a board.
-- There are no unit tests. The UI test (`tools/uitest.py shot|touch|enc|perf|stress`) is the automated check.
+- The only host test covers include/tuning.h: `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt`.
+  The UI test (`tools/uitest.py shot|touch|enc|perf|stress`) is the automated check on the board. `enc` is never
+  accelerated.
 - Uploads and serial access need the board. Opening the serial port can reboot it. A screen dump takes about 14 s.
   Do not open the port while another session uses the board.
 
@@ -24,7 +26,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
   the screen it acts on is up, or 1 s has passed.
 - `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
   Hold it to move several columns or to copy them. Never hold it to draw.
-- `saveIfDue()` writes the changed EEPROM bytes at most every 5 s.
+- `saveIfDue()` writes the changed EEPROM bytes at most every 5 s. A user setting does not wait for it: call
+  `saveSettings()` after a tap, `saveSoon()` for a value that changes with every detent.
 
 ## Rules that break things
 
@@ -43,7 +46,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
   settings, and the memory bank is kept.
 - **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
 - **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
-  index 0 is always the default, and a chip power up clears every property: `applyBand()` calls `applyChipSettings()`.
+  index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls
+  `applyChipSettings()`. The block ends where the memory bank starts: there is no room for another id.
 - **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
   tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
 - **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. Traps:
