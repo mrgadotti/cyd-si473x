@@ -12,6 +12,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - PlatformIO project with two environments: `cyd` (firmware) and `cyd-uitest`, which adds a serial UI test hook used by `tools/uitest.py`.
 - Support for the CYD board: ILI9341 display, XPT2046 touch on its own SPI bus, backlight PWM on GPIO 21.
 - Pin map for the CYD in `include/config.h`: encoder A/B and switch on GPIO 18/19/23, I2C SDA/SCL on GPIO 27/22, radio reset on GPIO 5, battery ADC on GPIO 35, beeper on GPIO 26.
+- `cyd-si4732` environment for macsbug's SI4732 wiring: same as `cyd`, with the radio reset on GPIO 16 (green LED pad).
 - Demo mode: when no Si473x answers at boot, the UI opens normally on simulated radio data (`include/DemoSI4735.h`).
 
 ### Changed

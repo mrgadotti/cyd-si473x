@@ -9,7 +9,11 @@
 // =====================PINS========================
 #define PIN_I2C_SDA    27  // I2C bus pin on ESP32
 #define PIN_I2C_SCL    22  // I2C bus pin on ESP32
+#ifdef BOARD_CYD_SI4732
+#define PIN_SI4735_RESET        16  // green LED pad, the LED is lit while in reset
+#else
 #define PIN_SI4735_RESET         5
+#endif
 #define PIN_ENCODER_A    18  // http://www.buxtronix.net/2011/10/rotary-encoders-done-properly.html
 #define PIN_ENCODER_B    19
 #define PIN_ENCODER_SWITCH   23
