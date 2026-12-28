@@ -25,6 +25,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - The display has its own FreeRTOS task on core 0; touch, encoder and radio stay responsive while the screen repaints. A touch is taken only once the screen it acts on is shown.
 - RDS reading and the end of a seek no longer stall the input.
 - `tools/uitest.py stress SECONDS` sends random input and checks for reboots; the `perf` line reports the display task's stack margin.
+- Letters and digits have smoothed edges (4 bit fonts); the 6x8 font of the meter scale, radio text and INFO does not.
 - Key, list and dialog bitmaps and the old fonts are gone.
 - The EEPROM settings marker changed (`EEPROM_LAYOUT_MARKER` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
 

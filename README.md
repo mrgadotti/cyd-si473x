@@ -132,7 +132,7 @@ Source: `fillSetupRows()` in `src/control.cpp`.
 | `include/Preset.h`, `include/Memory.h` | station presets and default memories |
 | `src/Rotary.cpp`, `include/Rotary.h` | rotary encoder class |
 | `src/uitest.cpp`, `include/uitest.h` | serial test hook, `cyd-uitest` only |
-| `include/UiFreq.h`, `UiKey.h`, `UiLarge.h`, `UiSmall.h` | bitmap fonts, see [Credits](#credits-and-licences) |
+| `include/UiFreq.h`, `UiKey.h`, `UiLarge.h`, `UiSmall.h` | 4 bit (smoothed) bitmap fonts, see [Credits](#credits-and-licences) |
 
 Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `src/main.cpp` has no header.
 

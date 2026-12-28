@@ -38,8 +38,9 @@ static_assert(uiWrapLength("ab cd", 5) == 5 && uiWrapLength("ab cd", 4) == 2 && 
               uiWrapLength("ab cd", 2) == 2, "radio text wrap");
 
 int uiTextWidth(const char *text, UiFont font);
-// Text with a transparent background
-void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align = UI_LEFT);
+// Only the letters are drawn; background is the colour they are smoothed against
+void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align = UI_LEFT,
+                uint16_t background = UI_BG);
 // UI_FONT_SMALL line that clears its own w px box (baseline - 11 .. baseline + 3), flicker free
 void uiDrawInfo(TFT_eSPI &tft, int x, int baseline, int w, const char *text, uint16_t color);
 void uiDrawRadioText(TFT_eSPI &tft, int x, int y, int charsPerLine, int lines, const char *text);

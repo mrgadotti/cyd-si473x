@@ -478,7 +478,7 @@ void drawMemory(const UiState &s, bool full) {
       tft.fillRect(x, y + 21, 20 * CELL_W + 1, 18, UI_ROW_SEL);
       for (int i = 0; i < 20 && row.name[i]; i++) {
         char letter[2] = {row.name[i], 0};
-        uiDrawText(tft, x + i * CELL_W + CELL_W / 2, y + 33, letter, UI_FONT_SMALL, UI_WHITE, UI_CENTER);
+        uiDrawText(tft, x + i * CELL_W + CELL_W / 2, y + 33, letter, UI_FONT_SMALL, UI_WHITE, UI_CENTER, UI_ROW_SEL);
       }
       drawn[W_CURSOR] = 0;
     }
@@ -509,8 +509,8 @@ bool drawSetup(const UiState &s) {
     tft.fillRect(0, y, width, 40, UI_BG);
     if (!row.name) continue;
     tft.fillRect(1, y + 1, width - 2, 38, UI_KEY_MID);
-    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, UI_WHITE);
-    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, UI_ORANGE, UI_RIGHT);
+    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, UI_WHITE, UI_LEFT, UI_KEY_MID);
+    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, UI_ORANGE, UI_RIGHT, UI_KEY_MID);
     if (row.isChanged) {
       tft.drawRect(1, y + 1, width - 2, 38, UI_ORANGE);
       tft.drawRect(2, y + 2, width - 4, 36, UI_ORANGE);

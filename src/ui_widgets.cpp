@@ -13,14 +13,15 @@ const int FREQ_DOT_CELL = 12;
 const int SCOPE_GRID_PX = 30;
 
 // Draws through a transient sprite so the update does not flicker; straight to the panel if RAM is short.
-// With a palette the sprite is 4 bit and draw() must use palette indexes as colours.
+// With a palette (16 colours) the sprite is 4 bit and draw() must use palette indexes as colours.
+// draw(gfx, originX, originY, isSprite)
 template <typename Draw>
-void buffered(TFT_eSPI &tft, int x, int y, int w, int h, uint16_t *palette, int colors, Draw draw) {
+void buffered(TFT_eSPI &tft, int x, int y, int w, int h, uint16_t *palette, Draw draw) {
   TFT_eSprite sprite(&tft);
   if (palette) sprite.setColorDepth(4);
   if (sprite.createSprite(w, h)) {
-    if (palette) sprite.createPalette(palette, colors);
-    draw(sprite, 0, 0, palette != nullptr);
+    if (palette) sprite.createPalette(palette, 16);
+    draw(sprite, 0, 0, true);
     sprite.pushSprite(x, y);
   } else {
     draw(tft, x, y, false);
@@ -32,19 +33,6 @@ int advanceOf(const GFXfont &font, const char *text) {
   for (; *text; text++)
     if (*text >= font.first && *text <= font.last) width += font.glyph[*text - font.first].xAdvance;
   return width;
-}
-
-void glyphs(TFT_eSPI &gfx, const GFXfont &font, int x, int baseline, const char *text, uint16_t color,
-            UiAlign align = UI_LEFT) {
-  if (align == UI_CENTER) x -= advanceOf(font, text) / 2;
-  if (align == UI_RIGHT) x -= advanceOf(font, text);
-  gfx.setFreeFont(&font);
-  for (; *text; text++) {
-    if (*text < font.first || *text > font.last) continue;
-    gfx.drawChar(x, baseline, *text, color, color, 1);
-    x += font.glyph[*text - font.first].xAdvance;
-  }
-  gfx.setTextFont(1);  // the rest of the firmware expects the built-in font
 }
 
 void glcd(TFT_eSPI &gfx, int x, int y, const char *text, uint16_t color, uint16_t background, uint8_t datum = TL_DATUM) {
@@ -59,6 +47,54 @@ void glcd(TFT_eSPI &gfx, int x, int y, const char *text, uint16_t color, uint16_
 // t: 0 = from, 255 = to
 uint16_t blend(TFT_eSPI &tft, int t, uint16_t from, uint16_t to) {
   return tft.alphaBlend(constrain(t, 0, 255), to, from);
+}
+
+// The fonts hold 4 bit coverage, 0 to INK. Palette sprites use it as the index (textPalette()), 15 is free.
+const int INK = 14;
+// Instead of a background colour:
+const int ON_SPRITE = -1;   // blend with the pixels of a 16 bit sprite; the panel cannot be read back reliably
+const int ON_PALETTE = -2;
+
+void textPalette(TFT_eSPI &tft, uint16_t *palette, uint16_t color, uint16_t background, uint16_t extra = 0) {
+  for (int i = 0; i < INK; i++) palette[i] = blend(tft, i * 255 / INK, background, color);
+  palette[INK] = color;
+  palette[15] = extra;
+}
+
+void glyph(TFT_eSPI &gfx, const GFXfont &font, int x, int baseline, char c, const uint16_t *shades, uint16_t color,
+           int background) {
+  if (c < font.first || c > font.last) return;
+  const GFXglyph &g = font.glyph[c - font.first];
+  const uint8_t *data = font.bitmap + g.bitmapOffset;
+  auto levelAt = [&](int i) { return i & 1 ? data[i / 2] & 15 : data[i / 2] >> 4; };
+  x += g.xOffset;
+  for (int row = 0, i = 0; row < g.height; row++) {
+    int py = baseline + g.yOffset + row;
+    for (int column = 0, run; column < g.width; column += run, i += run) {
+      int level = levelAt(i);
+      run = 1;
+      if (!level) continue;
+      if (background == ON_SPRITE && level < INK) {
+        gfx.drawPixel(x + column, py, blend(gfx, level * 255 / INK, gfx.readPixel(x + column, py), color));
+        continue;
+      }
+      while (column + run < g.width && levelAt(i + run) == level) run++;
+      gfx.drawFastHLine(x + column, py, run, background == ON_PALETTE ? level : level == INK ? color : shades[level]);
+    }
+  }
+}
+
+// background: the colour under the text, ON_SPRITE or ON_PALETTE
+void glyphs(TFT_eSPI &gfx, const GFXfont &font, int x, int baseline, const char *text, uint16_t color, int background,
+            UiAlign align = UI_LEFT) {
+  if (align == UI_CENTER) x -= advanceOf(font, text) / 2;
+  if (align == UI_RIGHT) x -= advanceOf(font, text);
+  uint16_t shades[16];
+  if (background >= 0) textPalette(gfx, shades, color, background);
+  for (; *text; text++) {
+    glyph(gfx, font, x, baseline, *text, shades, color, background);
+    if (*text >= font.first && *text <= font.last) x += font.glyph[*text - font.first].xAdvance;
+  }
 }
 
 // Vertical gradient through up to three colours
@@ -83,15 +119,17 @@ static_assert(sMeterSegments(0) == 0 && sMeterSegments(108) == 9 && sMeterSegmen
 
 int uiTextWidth(const char *text, UiFont font) { return advanceOf(font == UI_FONT_KEY ? UiKey : UiSmall, text); }
 
-void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align) {
-  glyphs(tft, font == UI_FONT_KEY ? UiKey : UiSmall, x, baseline, text, color, align);
+void uiDrawText(TFT_eSPI &tft, int x, int baseline, const char *text, UiFont font, uint16_t color, UiAlign align,
+                uint16_t background) {
+  glyphs(tft, font == UI_FONT_KEY ? UiKey : UiSmall, x, baseline, text, color, background, align);
 }
 
 void uiDrawInfo(TFT_eSPI &tft, int x, int baseline, int w, const char *text, uint16_t color) {
-  uint16_t palette[] = {UI_BG, color};
-  buffered(tft, x, baseline - 11, w, 15, palette, 2, [&](TFT_eSPI &gfx, int ox, int oy, bool indexed) {
-    gfx.fillRect(ox, oy, w, 15, indexed ? 0 : UI_BG);
-    glyphs(gfx, UiSmall, ox, oy + 11, text, indexed ? 1 : color);
+  uint16_t palette[16];
+  textPalette(tft, palette, color, UI_BG);
+  buffered(tft, x, baseline - 11, w, 15, palette, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
+    gfx.fillRect(ox, oy, w, 15, isSprite ? 0 : UI_BG);
+    glyphs(gfx, UiSmall, ox, oy + 11, text, color, isSprite ? ON_PALETTE : UI_BG);
   });
 }
 
@@ -109,42 +147,39 @@ void uiDrawRadioText(TFT_eSPI &tft, int x, int y, int charsPerLine, int lines, c
 
 void uiDrawFrequency(TFT_eSPI &tft, int x, int w, int rightX, int baseline, const char *text, uint16_t color,
                      int markFromRight) {
-  uint16_t palette[] = {UI_BG, color, UI_ORANGE};
+  uint16_t palette[16];
+  textPalette(tft, palette, color, UI_BG, UI_ORANGE);
   int y = baseline - UI_FREQ_ASCENT;
-  buffered(tft, x, y, w, UI_FREQ_HEIGHT, palette, 3, [&](TFT_eSPI &gfx, int ox, int oy, bool indexed) {
-    gfx.fillRect(ox, oy, w, UI_FREQ_HEIGHT, indexed ? 0 : UI_BG);
-    gfx.setFreeFont(&UiFreq);
+  buffered(tft, x, y, w, UI_FREQ_HEIGHT, palette, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
+    gfx.fillRect(ox, oy, w, UI_FREQ_HEIGHT, isSprite ? 0 : UI_BG);
     int cellX = ox + rightX - x;
     int length = strlen(text);
     for (int i = 0; i < length; i++) {
       char c = text[length - 1 - i];
       cellX -= c == '.' ? FREQ_DOT_CELL : FREQ_DIGIT_CELL;
-      uint16_t ink = indexed ? 1 : color;
-      if (c >= UiFreq.first && c <= UiFreq.last)
-        gfx.drawChar(cellX - (c == '.'), oy + UI_FREQ_ASCENT, c, ink, ink, 1);
+      glyph(gfx, UiFreq, cellX - (c == '.'), oy + UI_FREQ_ASCENT, c, palette, color, isSprite ? ON_PALETTE : UI_BG);
       if (i == markFromRight)
-        gfx.fillRect(cellX + 2, oy + UI_FREQ_ASCENT + 1, FREQ_DIGIT_CELL - 4, 2, indexed ? 2 : UI_ORANGE);
+        gfx.fillRect(cellX + 2, oy + UI_FREQ_ASCENT + 1, FREQ_DIGIT_CELL - 4, 2, isSprite ? 15 : UI_ORANGE);
     }
-    gfx.setTextFont(1);
   });
 }
 
 void uiDrawBadge(TFT_eSPI &tft, int x, int y, int w, int h, const char *text, uint16_t background) {
   tft.fillRect(x, y, w, h, background);
-  glyphs(tft, UiSmall, x + w / 2, y + h / 2 + 5, text, UI_WHITE, UI_CENTER);
+  glyphs(tft, UiSmall, x + w / 2, y + h / 2 + 5, text, UI_WHITE, background, UI_CENTER);
 }
 
 void uiDrawKnobBox(TFT_eSPI &tft, int x, int y, const char *label) {
   tft.fillRect(x, y, 46, 15, UI_BG);
   tft.drawRect(x, y, 46, 15, UI_DIVIDER);
-  glyphs(tft, UiSmall, x + 23, y + 12, label, UI_ORANGE, UI_CENTER);
+  glyphs(tft, UiSmall, x + 23, y + 12, label, UI_ORANGE, UI_BG, UI_CENTER);
 }
 
 void uiDrawBattery(TFT_eSPI &tft, int x, int y, const char *text, uint16_t color) {
   tft.fillRect(x, y, 49, 16, UI_BG);
   tft.drawRect(x, y, 46, 16, color);
   tft.fillRect(x + 46, y + 4, 3, 8, color);
-  glyphs(tft, UiSmall, x + 23, y + 13, text, color, UI_CENTER);
+  glyphs(tft, UiSmall, x + 23, y + 13, text, color, UI_BG, UI_CENTER);
 }
 
 void uiDrawSMeterScale(TFT_eSPI &tft, int x, int y) {
@@ -180,7 +215,7 @@ int uiDrawSMeter(TFT_eSPI &tft, int x, int y, int rssiDbuv, bool isVhf, int prev
 
 void uiDrawFilterShape(TFT_eSPI &tft, int x, int y, int w, int h, float edgeKHz, float axisKHz, UiSide side, int bfoHz,
                        const char *label) {
-  buffered(tft, x, y, w, h, nullptr, 0, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
+  buffered(tft, x, y, w, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
     int base = oy + h - 10, top = oy + 6, centre = ox + w / 2;
     float pxPerKHz = (w / 2 - 6) / axisKHz;
     int edge = lroundf(min(edgeKHz, axisKHz) * pxPerKHz);
@@ -211,7 +246,8 @@ void uiDrawFilterShape(TFT_eSPI &tft, int x, int y, int w, int h, float edgeKHz,
 }
 
 void uiDrawKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, const char *value, UiKeyState state) {
-  buffered(tft, x, y, w, h, nullptr, 0, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
+  buffered(tft, x, y, w, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
+    int under = isSprite ? ON_SPRITE : UI_KEY_MID;
     gfx.drawRect(ox, oy, w, h, UI_BG);
     if (state == UI_KEY_PRESSED)
       gradient(gfx, ox + 1, oy + 1, w - 2, h - 2, UI_PRESS_TOP, blend(gfx, 128, UI_PRESS_TOP, UI_PRESS_BOT), UI_PRESS_BOT);
@@ -226,8 +262,8 @@ void uiDrawKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, con
                                          : UI_WHITE;
     int centre = ox + w / 2;
     if (value) {
-      glyphs(gfx, UiKey, centre, oy + 18, label, state == UI_KEY_BLOCKED ? UI_DIM : UI_ORANGE, UI_CENTER);
-      glyphs(gfx, UiKey, centre, oy + 37, value, text, UI_CENTER);
+      glyphs(gfx, UiKey, centre, oy + 18, label, state == UI_KEY_BLOCKED ? UI_DIM : UI_ORANGE, under, UI_CENTER);
+      glyphs(gfx, UiKey, centre, oy + 37, value, text, under, UI_CENTER);
       return;
     }
     int baseline = oy + h / 2 + 7;
@@ -236,16 +272,16 @@ void uiDrawKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, con
       char head[8];
       snprintf(head, sizeof(head), "%.*s", (int)(space - label), label);
       int left = centre - (advanceOf(UiKey, head) + 1 + advanceOf(UiKey, space + 1)) / 2;
-      glyphs(gfx, UiKey, left, baseline, head, text);
-      glyphs(gfx, UiKey, left + advanceOf(UiKey, head) + 1, baseline, space + 1, text);
+      glyphs(gfx, UiKey, left, baseline, head, text, under);
+      glyphs(gfx, UiKey, left + advanceOf(UiKey, head) + 1, baseline, space + 1, text, under);
     } else {
-      glyphs(gfx, UiKey, centre, baseline, label, text, UI_CENTER);
+      glyphs(gfx, UiKey, centre, baseline, label, text, under, UI_CENTER);
     }
   });
 }
 
 void uiDrawPopKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, bool selected) {
-  auto draw = [&](TFT_eSPI &gfx, int ox, int oy, bool) {
+  auto draw = [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
     if (selected) {
       gfx.fillRect(ox, oy, w, h, UI_POP_SEL_EDGE);
       gfx.fillRect(ox + 2, oy + 2, w - 4, h - 4, UI_POP_SEL);
@@ -255,15 +291,16 @@ void uiDrawPopKey(TFT_eSPI &tft, int x, int y, int w, int h, const char *label, 
       gfx.drawRect(ox, oy, w, h, UI_POP_EDGE);
     }
     const GFXfont &font = advanceOf(UiLarge, label) > w - 8 ? UiKey : UiLarge;  // "100kHz"
-    glyphs(gfx, font, ox + w / 2, oy + h / 2 + 8, label, selected ? UI_WHITE : UI_BG, UI_CENTER);
+    glyphs(gfx, font, ox + w / 2, oy + h / 2 + 8, label, selected ? UI_WHITE : UI_BG,
+           isSprite ? ON_SPRITE : selected ? UI_POP_SEL : UI_POP_KEY_BOT, UI_CENTER);
   };
   if (h > 44) draw(tft, x, y, false);  // ENT: not worth a 12.8 kB sprite
-  else buffered(tft, x, y, w, h, nullptr, 0, draw);
+  else buffered(tft, x, y, w, h, nullptr, draw);
 }
 
 void uiDrawTitleBar(TFT_eSPI &tft, int x, int y, int w, int h, const char *title) {
   tft.fillRect(x, y, w, h, UI_POP_TITLE);
-  glyphs(tft, UiKey, x + w / 2, y + 16, title, UI_WHITE, UI_CENTER);
+  glyphs(tft, UiKey, x + w / 2, y + 16, title, UI_WHITE, UI_POP_TITLE, UI_CENTER);
 }
 
 void uiDrawPopup(TFT_eSPI &tft, int x, int y, int w, int h, const char *title) {
@@ -276,34 +313,36 @@ void uiDrawEntryField(TFT_eSPI &tft, int x, int y, int w, int h, const char *tex
   tft.drawRect(x, y, w, h, UI_DIVIDER);
   uiDrawFrequency(tft, x + 2, w - unitWidth - 4, x + w - unitWidth - 6, y + h - 5, text, outOfRange ? UI_RED : UI_WHITE);
   tft.fillRect(x + w - unitWidth - 2, y + 1, unitWidth + 1, h - 2, UI_BG);
-  glyphs(tft, UiKey, x + w - unitWidth + 4, y + h - 12, unit, UI_ORANGE);
+  glyphs(tft, UiKey, x + w - unitWidth + 4, y + h - 12, unit, UI_ORANGE, UI_BG);
 }
 
 void uiDrawMemoryRow(TFT_eSPI &tft, int y, int w, const char *number, const char *frequency, const char *name,
                      const char *band, const char *mode, UiRowState state) {
-  tft.fillRect(0, y, w, 39, state == UI_ROW_CURRENT ? UI_ROW_SEL : state == UI_ROW_DELETE ? UI_RED : UI_BG);
+  int under = state == UI_ROW_CURRENT ? UI_ROW_SEL : state == UI_ROW_DELETE ? UI_RED : UI_BG;
+  tft.fillRect(0, y, w, 39, under);
   tft.drawFastHLine(0, y + 39, w, UI_DIVIDER);
-  glyphs(tft, UiKey, 6, y + 27, number, state == UI_ROW_DELETE ? UI_WHITE : UI_ORANGE);
-  glyphs(tft, UiSmall, 40, y + 16, frequency, state == UI_ROW_NORMAL ? UI_BLUE : UI_WHITE);
-  glyphs(tft, UiSmall, 40, y + 33, name, UI_WHITE);
+  glyphs(tft, UiKey, 6, y + 27, number, state == UI_ROW_DELETE ? UI_WHITE : UI_ORANGE, under);
+  glyphs(tft, UiSmall, 40, y + 16, frequency, state == UI_ROW_NORMAL ? UI_BLUE : UI_WHITE, under);
+  glyphs(tft, UiSmall, 40, y + 33, name, UI_WHITE, under);
   if (!*band) return;
   uiDrawBadge(tft, w - 94, y + 3, 42, 16, band, UI_BADGE_GREY);
   uiDrawBadge(tft, w - 48, y + 3, 42, 16, mode, UI_BADGE);
 }
 
 void uiDrawReadout(TFT_eSPI &tft, int x, int y, int w, const char *label, const char *value) {
-  buffered(tft, x + 1, y, w - 2, 36, nullptr, 0, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
+  buffered(tft, x + 1, y, w - 2, 36, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool isSprite) {
+    int under = isSprite ? ON_SPRITE : UI_KEY_MID;
     gradient(gfx, ox, oy, w - 2, 36, UI_KEY_TOP, blend(gfx, 128, UI_KEY_TOP, UI_KEY_BOT), UI_KEY_BOT);
-    glyphs(gfx, UiSmall, ox + w / 2 - 1, oy + 14, label, UI_ORANGE, UI_CENTER);
-    glyphs(gfx, UiKey, ox + w / 2 - 1, oy + 32, value, UI_WHITE, UI_CENTER);
+    glyphs(gfx, UiSmall, ox + w / 2 - 1, oy + 14, label, UI_ORANGE, under, UI_CENTER);
+    glyphs(gfx, UiKey, ox + w / 2 - 1, oy + 32, value, UI_WHITE, under, UI_CENTER);
   });
 }
 
 void uiDrawScopeFrame(TFT_eSPI &tft, int w, int top, int base, int markerX, const char *gridText, const char *spanText,
                       const UiScopeTick *ticks, int tickCount) {
   tft.fillRect(0, top - 12, w, 12, UI_BG);
-  glyphs(tft, UiSmall, 3, top - 2, gridText, UI_GREY);
-  glyphs(tft, UiSmall, w - 4, top - 2, spanText, UI_BLUE, UI_RIGHT);
+  glyphs(tft, UiSmall, 3, top - 2, gridText, UI_GREY, UI_BG);
+  glyphs(tft, UiSmall, w - 4, top - 2, spanText, UI_BLUE, UI_BG, UI_RIGHT);
   tft.fillTriangle(markerX - 5, top - 7, markerX + 5, top - 7, markerX, top - 2, UI_RED);
   tft.fillRect(0, base + 1, w, 10, UI_BG);
   for (int i = 0; i < tickCount; i++) {
@@ -314,7 +353,7 @@ void uiDrawScopeFrame(TFT_eSPI &tft, int w, int top, int base, int markerX, cons
 
 void uiDrawScopeColumn(TFT_eSPI &tft, int x, int top, int base, const UiScopeColumn &column) {
   int h = base - top + 1;
-  buffered(tft, x, top, 1, h, nullptr, 0, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
+  buffered(tft, x, top, 1, h, nullptr, [&](TFT_eSPI &gfx, int ox, int oy, bool) {
     int bottom = oy + h - 1;
     gfx.drawFastVLine(ox, oy, h, column.freqLine ? UI_SCOPE_LINE : UI_BG);
     if (!column.freqLine && x % 3 == 0)
