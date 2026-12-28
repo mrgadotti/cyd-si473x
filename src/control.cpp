@@ -1,0 +1,436 @@
+#include "control.h"
+#include "display.h"
+#include "input.h"
+#include "ui_buttons.h"
+#include "ui_memo.h"
+#include "ui_scan.h"
+
+//=======================================================================================
+static void copyTrimmed(char *to, size_t size, const char *from) {
+  //=======================================================================================
+  strlcpy(to, from, size);
+  for (int i = strlen(to) - 1; i >= 0 && to[i] == ' '; i--) to[i] = 0;
+}
+
+//=======================================================================================
+static uint8_t currentLayout(const UiState &s) {
+  //=======================================================================================
+  switch (s.screen) {
+    case SCREEN_MAIN: return LAYOUT_MAIN_PAGE;
+    case SCREEN_SECOND: return LAYOUT_SECOND_PAGE;
+    case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
+    case SCREEN_MEMORY: return LAYOUT_MEMORY;
+    case SCREEN_SETUP: return LAYOUT_SETUP;
+    case SCREEN_SCOPE: return LAYOUT_SCAN;
+    case SCREEN_LIST: break;
+    default: return LAYOUT_MAIN_PAGE; // no keys
+  }
+  if (g_isHamBandListShown) return LAYOUT_HAM_BANDS;
+  if (g_isBandListShown) return LAYOUT_BANDS;
+  if (g_isModeListShown) return LAYOUT_MODES;
+  if (g_isBandwidthListShown) return g_currentMode == MODE_AM ? LAYOUT_BANDWIDTH_AM : g_currentMode == MODE_FM ? LAYOUT_BANDWIDTH_FM : LAYOUT_BANDWIDTH_SSB;
+  return g_currentMode == MODE_AM ? LAYOUT_STEP_AM : LAYOUT_STEP_FM;
+}
+
+//=======================================================================================
+static uint8_t currentScreen() {
+  //=======================================================================================
+  if (g_isSplashShown) return SCREEN_SPLASH;
+  if (g_isScreenSaverActive) return SCREEN_SAVER;
+  if (g_isInfoShown) return SCREEN_INFO;
+  if (g_isSetupShown or g_dialog) return SCREEN_SETUP;
+  if (g_isMemoryScreenShown) return SCREEN_MEMORY;
+  if (g_isKeypadShown) return SCREEN_KEYPAD;
+  if (g_isHamBandListShown or g_isBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isStepListShown) return SCREEN_LIST;
+  if (g_isScanShown) return SCREEN_SCOPE;
+  return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
+}
+
+//=======================================================================================
+static void fillKeys(UiState &s) {
+  //=======================================================================================
+  for (int n = 0; n <= LAST_BUTTON_INDEX; n++) {
+    if (buttons[n].layout == s.layout and isButtonBlocked(s.layout, buttons[n].id)) s.blockedKeys |= 1u << buttons[n].id;
+  }
+  auto set = [](uint32_t &keys, int id, bool isSet) { keys |= uint32_t(isSet) << id; };
+  if (s.layout == LAYOUT_MAIN_PAGE) {
+    set(s.onKeys, BUTTON_MAIN_MUTE, g_isMuted);
+    set(s.onKeys, BUTTON_MAIN_BFO, g_isBfoActive);
+    set(s.encoderKeys, BUTTON_MAIN_VOLUME, g_isVolumeAdjustActive);
+    set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
+  }
+  if (s.layout == LAYOUT_SECOND_PAGE) {
+    set(s.onKeys, BUTTON_PAGE2_RDS, g_isRdsEnabled);
+    set(s.onKeys, BUTTON_PAGE2_FM, g_isFmPresetModeActive);
+    set(s.encoderKeys, BUTTON_PAGE2_SQUELCH, g_isSquelchButtonActive);
+    set(s.encoderKeys, BUTTON_PAGE2_LIGHT, g_isBrightnessAdjustActive);
+  }
+  if (s.layout == LAYOUT_MEMORY) {
+    set(s.encoderKeys, 1, g_isMemoryEditActive);
+    set(s.encoderKeys, 2, g_isMemoryDeletePending);
+  }
+  s.pressedKey = g_pressedKey;
+  s.selectedKey = -1;
+  if (s.layout == LAYOUT_HAM_BANDS or s.layout == LAYOUT_BANDS) s.selectedKey = g_bandIndex;
+  if (s.layout == LAYOUT_BANDWIDTH_AM) s.selectedKey = g_amBandwidthIndex;
+  if (s.layout == LAYOUT_BANDWIDTH_FM) s.selectedKey = g_fmBandwidthIndex;
+  if (s.layout == LAYOUT_BANDWIDTH_SSB) s.selectedKey = g_ssbBandwidthIndex;
+  if (s.layout == LAYOUT_MODES) s.selectedKey = g_currentMode;
+  if (s.layout == LAYOUT_STEP_AM or s.layout == LAYOUT_STEP_FM) {
+    uint8_t type = g_bands[g_bandIndex].bandType;
+    s.selectedKey = (type == MW_BAND_TYPE or type == LW_BAND_TYPE) ? g_mwStepKHz : g_currentMode == MODE_FM ? g_fmStep10KHz : g_swStepKHz;
+  }
+}
+
+//=======================================================================================
+static void fillRadio(UiState &s) {
+  //=======================================================================================
+  const Band &band = g_bands[g_bandIndex];
+  s.frequency = g_currentFrequency;
+  s.bandIndex = g_bandIndex;
+  s.bandType = band.bandType;
+  s.bandName = band.bandName;
+  s.mode = g_currentMode;
+  s.modeName = (g_currentMode == MODE_USB and g_isCwShiftActive) ? modeLabels[MODE_CW] : modeLabels[g_currentMode];
+  s.bandwidthName = g_currentMode == MODE_AM ? amBandwidthLabels[g_amBandwidthIndex]
+                    : g_currentMode == MODE_FM ? fmBandwidthLabels[g_fmBandwidthIndex]
+                                               : ssbBandwidthLabels[g_ssbBandwidthIndex];
+  s.isBfoActive = g_isBfoActive;
+  s.isRecallPending = g_isRecallTapPending;
+  s.tuneBfoHz = band.lastBfoHz - (g_isCwShiftActive ? 700 : 0);
+  s.manualBfoHz = g_manualBfoHz;
+  s.manualBfoStepHz = g_manualBfoStepHz;
+  s.tuneDigit = g_bfoTuneDigitIndex;
+  s.agcMode = g_agcMode;
+  s.attenuator = g_attenuatorIndex;
+  s.volume = g_volume;
+  s.squelch = g_squelchThreshold;
+  s.dimmerPercent = constrain(map(g_backlightDuty, g_dimmestBacklightDuty, g_brightestBacklightDuty, 0, 100), 0, 100);
+  s.stepKHz10 = band.currentStep;
+  s.isFmPresetMode = g_isFmPresetModeActive;
+  s.isStereo = g_isStereo;
+  s.seek = g_seek;
+
+  if (g_isBrightnessAdjustActive) {
+    s.adjust = ADJUST_DIMMER;
+    s.adjustPercent = s.dimmerPercent;
+  } else if (g_isAttenuatorAdjustActive) {
+    s.adjust = ADJUST_ATTENUATOR;
+    int highest = g_currentMode == MODE_FM ? g_maxAttenuatorIndexFm : g_maxAttenuatorIndexAm;
+    s.adjustPercent = constrain(map(g_attenuatorIndex, g_minAttenuatorIndex, highest, 0, 100), 0, 100);
+  } else if (g_isSquelchAdjustActive or (s.screen == SCREEN_SECOND and g_isSquelchButtonActive)) {
+    s.adjust = ADJUST_SQUELCH;
+    s.adjustPercent = constrain(map(g_squelchThreshold, g_minSquelchThreshold, g_maxSquelchThreshold, 0, 100), 0, 100);
+  } else if (g_isVolumeAdjustActive) {
+    s.adjust = ADJUST_VOLUME;
+    s.adjustPercent = constrain(map(g_volume, g_minVolume, g_maxVolume, 0, 100), 0, 100);
+  }
+
+  s.rssi = g_latestRssi;
+  s.snr = g_latestSnr;
+  s.meterRssi = g_rssi;
+  s.isBatteryShown = g_isBatteryShown;
+  s.isBatteryInVolts = g_isBatteryShownInVolts;
+  s.batteryCentivolts = lroundf(g_batteryVolts * 100);
+  s.batteryPercent = g_batteryPercent;
+  s.hasRecall = g_hasRecallEntry;
+  s.recallFrequency = g_recallFrequency;
+  s.recallBandType = g_bands[g_recallBandIndex].bandType;
+  s.recallMode = g_recallMode;
+  if (g_currentMode == MODE_FM) {
+    strlcpy(s.rdsName, g_rdsStationName, sizeof(s.rdsName));
+    strlcpy(s.rdsText, g_rdsMessage, sizeof(s.rdsText));
+    strlcpy(s.rdsClock, g_rdsTime, sizeof(s.rdsClock));
+  }
+  if (g_isFmPresetModeActive and g_presetIndex <= g_lastPresetIndex) copyTrimmed(s.presetName, sizeof(s.presetName), g_presets[g_presetIndex].displayName);
+}
+
+//=======================================================================================
+static void fillMemoryRows(UiState &s) {
+  //=======================================================================================
+  s.isPresetBank = g_isPresetBankShown;
+  s.isMemoryEdit = g_isMemoryEditActive;
+  s.isMemoryDelete = g_isMemoryDeletePending;
+  s.editCursor = g_editCursorPosition;
+  s.tappedRow = g_memoryTappedRow;
+  int last = g_isPresetBankShown ? g_lastPresetIndex : LAST_MEMORY_SLOT;
+  for (int k = 0; k < UI_MEMORY_ROWS; k++) {
+    int index = g_memoryIndex + k - 1; // the current entry is the second row
+    UiMemoryRow &row = s.rows[k];
+    if (index < 0 or index > last) continue;
+    row.number = index + 1;
+    if (g_isPresetBankShown) {
+      float frequency = g_presets[index].presetFrequency;
+      int bandIndex = findBandIndex(frequency);
+      row.frequency = frequency;
+      row.isFm = bandIndex == 0;
+      row.band = g_bands[bandIndex].bandName;
+      row.mode = modeLabels[g_bandModes[bandIndex]];
+      copyTrimmed(row.name, sizeof(row.name), g_presets[index].displayName);
+    } else {
+      bool isEdited = k == 1 and g_isMemoryEditActive;
+      const MemorySlot &slot = g_memoryBank[index];
+      uint16_t frequency = isEdited ? g_editMemoryFrequency : slot.freq;
+      uint8_t bandIndex = isEdited ? g_editMemoryBand : slot.band & 0x1F;
+      uint8_t mode = isEdited ? g_editMemoryMode : slot.band / 32;
+      bool isEmpty = !isEdited and (frequency < 153 or frequency > 30000);
+      row.isFm = mode == MODE_FM;
+      row.frequency = isEmpty ? 0 : row.isFm ? frequency / 100.0f : frequency;
+      row.band = g_bands[bandIndex].bandName;
+      row.mode = modeLabels[mode];
+      strlcpy(row.name, isEdited ? g_editMemoryLabel : slot.label, sizeof(row.name));
+    }
+  }
+}
+
+//=======================================================================================
+static void fillSetupRows(UiState &s) {
+  //=======================================================================================
+  s.setupPage = g_setupPage;
+  s.lastSetupPage = g_lastSetupPage;
+  auto item = [&](int row, const char *name, bool isChanged) -> char * {
+    s.setup[row].name = name;
+    s.setup[row].isChanged = isChanged;
+    return s.setup[row].value;
+  };
+  auto checkbox = [&](int row, const char *name, bool isChecked, bool isChanged) {
+    strcpy(item(row, name, isChanged), isChecked ? "ON" : "OFF");
+  };
+  const size_t size = sizeof(s.setup[0].value);
+  switch (g_setupPage) {
+    case 0:
+      checkbox(1, "FM start 64 MHz", g_pendingExtendedFm, g_isExtendedFmEnabled != g_pendingExtendedFm);
+      checkbox(2, "Seek AM 1 kHz", g_pendingSeekAm1KHz, g_isSeekAm1KHz != g_pendingSeekAm1KHz);
+      break;
+    case 1:
+      checkbox(0, "RDS only FMbutton", !g_pendingRdsAlwaysOn, g_isRdsAlwaysOn != g_pendingRdsAlwaysOn);
+      checkbox(1, "Memory in preset", g_pendingMemoryInPresets, g_isMemoryInPresetsEnabled != g_pendingMemoryInPresets);
+      break;
+    case 2:
+      checkbox(0, "Screen saver", g_pendingScreenSaver, g_isScreenSaverEnabled != g_pendingScreenSaver);
+      checkbox(1, "Display light off", g_pendingBacklightOffOnIdle, g_isBacklightOffOnIdle != g_pendingBacklightOffOnIdle);
+      snprintf(item(2, "Saver time in min", g_saverTimeoutMin != g_pendingSaverTimeoutMin), size, "%u", g_pendingSaverTimeoutMin);
+      checkbox(3, "Vertical screen", g_pendingScreenVertical, g_isScreenVertical != g_pendingScreenVertical);
+      break;
+    case 3:
+      snprintf(item(0, "Minimum span", g_scanMinStepSetting != g_pendingScanMinStep), size, "x%d", int(1 / g_pendingScanMinStep));
+      snprintf(item(1, "Maximum span", g_scanMaxStepSetting != g_pendingScanMaxStep), size, "1:%d", int(g_pendingScanMaxStep));
+      checkbox(2, "Auto span", g_pendingScanAutoScale, g_isScanAutoScaleEnabled != g_pendingScanAutoScale);
+      checkbox(3, "Scope accuracy", g_pendingScanAccurate, g_isScanAccurate != g_pendingScanAccurate);
+      break;
+    case 4:
+      checkbox(1, "Battery show", g_pendingBatteryShown, g_isBatteryShown != g_pendingBatteryShown);
+      checkbox(2, "Beeper On", g_pendingBeeper, g_isBeeperEnabled != g_pendingBeeper);
+      checkbox(3, "Dimmer disabled", g_pendingBrightnessControlDisabled, g_isBrightnessControlDisabled != g_pendingBrightnessControlDisabled);
+      break;
+    case 5:
+      checkbox(1, "Default memories", g_pendingLoadDefaultMemories, g_shouldLoadDefaultMemories != g_pendingLoadDefaultMemories);
+      checkbox(2, "Reset to factory", g_pendingFactoryReset, g_shouldFactoryReset != g_pendingFactoryReset);
+      break;
+  }
+}
+
+//=======================================================================================
+static void fillScan(UiState &s) {
+  //=======================================================================================
+  s.scanOrigin = g_scanOriginFrequency;
+  s.scanStepPerColumn = g_scanStepPerColumn;
+  s.scanOffsetColumns = g_scanOffsetColumns;
+  s.scanPixelsPerDbuv = g_scanRssiPixelsPerDbuv;
+  s.scanCursor = int(g_scanCursorColumn);
+  s.scanBandStart = g_scanBandStartColumn;
+  s.scanBandEnd = g_scanBandEndColumn;
+  s.scanRevision = g_scanRevision;
+  if (g_isScanPaused) {
+    s.scanRssi = g_latestRssi;
+    s.scanSnr = g_latestSnr;
+  } else if (s.scanCursor >= 0 and s.scanCursor < 320) {
+    s.scanRssi = lroundf((scanBaseY(g_isScreenVertical) - g_scanRssiY[s.scanCursor]) / g_scanRssiPixelsPerDbuv);
+    s.scanSnr = g_scanSnr[s.scanCursor];
+  }
+}
+
+//=======================================================================================
+void publish() {
+  //=======================================================================================
+  static UiState s;
+  memset(&s, 0, sizeof(s)); // padding too, so that snapshots compare byte for byte
+  s.screen = currentScreen();
+  s.layout = currentLayout(s);
+  s.dialog = g_dialog;
+  s.isVertical = g_isScreenVertical;
+  s.repaintSeq = g_repaintSeq;
+  fillKeys(s);
+  fillRadio(s);
+  s.splash = g_splash;
+  s.chipAddress = g_chipAddress;
+  s.tappedRow = -1;
+  if (s.screen == SCREEN_KEYPAD) {
+    s.keypadEntry = g_keypadEntry;
+    s.keypadFraction = g_keypadFraction;
+    s.keypadDivisor = g_keypadDecimalDivisor;
+    s.hasDecimalPoint = g_hasDecimalPoint;
+    s.isKeypadRejected = g_isKeypadRejected;
+  }
+  if (s.screen == SCREEN_MEMORY) fillMemoryRows(s);
+  if (s.screen == SCREEN_SETUP) fillSetupRows(s);
+  if (s.screen == SCREEN_SCOPE) fillScan(s);
+  if (s.screen == SCREEN_SAVER) {
+    s.frequency = g_saverFrequency;
+    s.isSaverBlank = !g_isScreenSaverEnabled;
+  }
+  if (s.screen == SCREEN_INFO) {
+    s.rssi = g_info.rssi;
+    s.snr = g_info.snr;
+    s.isStereo = g_info.isStereo;
+    s.lnaGain = g_info.lnaGain;
+    s.volume = g_info.volume;
+    s.isAgcEnabled = g_info.isAgcEnabled;
+    s.avcMaxGain = g_info.avcMaxGain;
+    s.antennaCapacitor = g_info.antennaCapacitor;
+    s.preferredModeName = modeLabels[g_bands[g_bandIndex].preferredMode];
+    s.ssbBandwidthName = ssbBandwidthLabels[g_ssbBandwidthIndex];
+    s.amBandwidthName = amBandwidthLabels[g_amBandwidthIndex];
+    s.fmBandwidthName = fmBandwidthLabels[g_fmBandwidthIndex];
+    s.mwStepKHz = g_mwStepKHz;
+    s.swStepKHz = g_swStepKHz;
+    s.fmStep10KHz = g_fmStep10KHz;
+    s.eepromSize = EEPROM_SIZE;
+    s.eepromFree = EEPROM_SIZE - EEPROM_SETTINGS_OFFSET - sizeof(g_memoryBank) - sizeof(g_settings);
+    s.settingsSize = sizeof(g_settings);
+    s.settingsOffset = EEPROM_SETTINGS_OFFSET;
+    s.memorySize = sizeof(g_memoryBank);
+    s.memoryOffset = EEPROM_MEMORY_OFFSET;
+  }
+  render(s);
+}
+
+//=======================================================================================
+void refreshFrequency() {
+  //=======================================================================================
+  g_currentFrequency = g_si4735.getFrequency();
+}
+
+//=======================================================================================
+void readBattery() {
+  //=======================================================================================
+  g_batteryVolts = 3.324 * analogRead(PIN_BATTERY_ADC) / 2047; //3.3v
+  g_batteryPercent = constrain(map(int(g_batteryVolts * 100), 270, 405, 0, 100), 0, 100);
+}
+
+//=======================================================================================
+void updateBatteryReadout() { //battery info
+  //=======================================================================================
+  if (millis() - g_lastBatteryUpdateMs <= 10000) return;
+  readBattery();
+  g_lastBatteryUpdateMs = millis();
+  if (g_batteryPercent < 5) errorBeep();
+}
+
+//=======================================================================================
+void runScreenSaver() {
+  //=======================================================================================
+  if (g_isBacklightOffOnIdle) {
+    if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 256); else ledcWrite(PIN_BACKLIGHT, g_dimmestBacklightDuty);
+  }
+  g_isScreenSaverActive = true;
+  uint32_t batteryReadMs = 0;
+  if (g_isScreenSaverEnabled) {
+    g_seek = SEEK_NONE;
+    g_isBrightnessAdjustActive = false;
+    g_isAttenuatorAdjustActive = false;
+    refreshFrequency();
+    g_saverFrequency = g_currentFrequency;
+    if (g_isScanShown) g_saverFrequency = g_scanOriginFrequency + int((g_scanCursorColumn - 159 + (g_isScreenVertical * 40) + g_scanOffsetColumns) * g_scanStepPerColumn);
+    else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) g_saverFrequency -= int(g_bfoHz / 1000);
+  }
+//WAIT activity
+  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH)) {  // wait loop
+    g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
+    if (g_isBatteryShown and (!batteryReadMs or millis() - batteryReadMs > 15000)) {
+      readBattery();
+      batteryReadMs = millis();
+    }
+    publish();
+    if (g_isScanShown and !g_isScanPaused) advanceScan();
+  }
+//activity
+  g_isScreenSaverActive = false;
+  g_isScreenTouched = false;
+  g_encoderSteps = 0;  // the turn that woke the screen must not also tune
+  if (g_isBacklightOffOnIdle) {
+    if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 0); else ledcWrite(PIN_BACKLIGHT, g_backlightDuty);
+  }
+  if (g_isScanShown and !g_isStepListShown) tuneScanCursor();
+  else refreshFrequency();
+  g_lastBatteryUpdateMs = 0;
+  publish();
+  g_lastActivityMs = millis();
+}
+
+//=======================================================================================
+void applyScreenRotation() {
+  //=======================================================================================
+  g_touch.setRotation(g_isScreenVertical ? 0 : 1); // same numbering as the display
+}
+
+//=======================================================================================
+void handleDigitTap() {
+  //=======================================================================================
+// digit selection
+  if (g_currentMode != MODE_LSB and g_currentMode != MODE_USB and g_currentMode != MODE_CW) return;
+  for (int n = 0; n < DIGIT_BOX_COUNT; n++) {
+    if (!digitZone(n, g_isScreenVertical).contains(g_touchX, g_touchY)) continue;
+    beep(1, 0);
+    delay(200);
+    if (g_isBfoActive == false) {
+      g_bfoTuneDigitIndex = n;
+      if (g_bfoTuneDigitIndex == 0)  g_bfoTuneStepHz = 1000;
+      if (g_bfoTuneDigitIndex == 1)  g_bfoTuneStepHz = 100;
+      if (g_bfoTuneDigitIndex == 2)  g_bfoTuneStepHz = 10;
+    } else {
+      if (n == 1) g_si5351Step = 10;
+      if (n == 2) g_si5351Step = 1;
+    }
+    refreshFrequency();
+    publish();
+    g_touchX = g_touchY = 0;
+  }
+}
+
+//=======================================================================================
+void handleBatteryTap() {
+  //=======================================================================================
+// battery selection
+  if (batteryZone(g_isScreenVertical).contains(g_touchX, g_touchY)) {
+    beep(1, 0);
+    delay(200);
+    g_isBatteryShownInVolts = !g_isBatteryShownInVolts;
+    g_lastBatteryUpdateMs = 0;
+  }
+}
+
+//=======================================================================================
+void onLightButton() {
+  //=======================================================================================
+  if (g_isBrightnessControlDisabled) {
+    errorBeep();
+  } else {
+    if (g_isBrightnessAdjustActive == false)  {
+      g_isBrightnessAdjustActive = true;
+      if (g_isBfoActive) g_isBfoActive = false;
+      g_previousBacklightDuty = g_backlightDuty;
+    } else {
+      g_isBrightnessAdjustActive = false;
+    }
+  }
+}
+
+//=======================================================================================
+void applyBrightness() {
+  //=======================================================================================
+  if (g_backlightDuty < g_brightestBacklightDuty) g_backlightDuty = g_brightestBacklightDuty;
+  if (g_backlightDuty > g_dimmestBacklightDuty) g_backlightDuty = g_dimmestBacklightDuty;
+  g_previousBacklightDuty = g_backlightDuty;
+  ledcWrite(PIN_BACKLIGHT, g_backlightDuty);
+}

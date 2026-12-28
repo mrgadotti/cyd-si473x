@@ -22,49 +22,15 @@
 #define PIN_BACKLIGHT      21
 // =================================================
 
-// ====================Display======================
-#define SCREEN_VERTICAL      0
-#define SCREEN_HORIZONTAL      1
-// =================================================
-
 // ==================Oscillator=====================
 #define USE_CRYSTAL
 //#define USE_SI5351
 // =================================================
 
-//text colour
-#define TEXT_TRANSPARENT   -1 //transparent colour
-
-//text alignment
-#define TEXT_ALIGN_LEFT      -1 //left aligned
-#define TEXT_ALIGN_CENTER       0 //centred
-#define TEXT_ALIGN_RIGHT       1 //right aligned
-
-//text style
-#define TEXT_STYLE_REGULAR      0 //regular
-#define TEXT_STYLE_BOLD      1 //bold
-#define TEXT_STYLE_DENSE      2 //dense
-#define TEXT_STYLE_DENSE_BOLD      3 //dense bold
-
-//text font
-#define TEXT_FONT_10X12    0 //Tahoma_10x12 font
-#define TEXT_FONT_15X16    1 //Tahoma_15x16 font
-
 #ifdef USE_SI5351
 //#include <si5351wire.h>
 #endif
 
-#include "TFT_Colors.h"
-
-//======================================================= BUTTON ===========================================
-#define BUTTON_STATE_NORMAL  0
-#define BUTTON_STATE_ACTIVE     1
-#define BUTTON_STATE_SELECTED  2
-#define BUTTON_STATE_BLOCKED   3
-
-//types of button
-#define BUTTON_TYPE_STANDARD    	0
-#define BUTTON_TYPE_PAGE   	1
 
 //layers
 #define LAYOUT_MAIN_PAGE   	0
@@ -102,8 +68,6 @@
 #define MODE_AM          3
 #define MODE_CW          4
 
-#define TFT_GREY 0x5AEB
-#define TFT_LIGHTYELLOW 0xFF10
 
 #define SQUELCH_HANG_MS     500  //  1000
 #define SQUELCH_ADJUST_TIMEOUT_BASE_MS     1000

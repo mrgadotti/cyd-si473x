@@ -5,23 +5,12 @@
 #include <Arduino.h>
 #include <atomic>
 #include <SPI.h>
-#include <TFT_eSPI.h>
 #include "CydTouch.h"
 #include "DemoSI4735.h"
 #include "EEPROM.h"
 #include "Rotary.h"
 #include "config.h"
-
-struct ButtonDef {
-  const uint8_t     id;
-  const uint8_t  layout;
-  const uint8_t    type;
-  const char      *caption;
-  const uint16_t  xPortrait;  
-  const uint16_t  yPortrait;  
-  const uint16_t  xLandscape;  
-  const uint16_t  yLandscape;
-};
+#include "ui_state.h"
 
 typedef struct // Preset data
 {
@@ -48,17 +37,6 @@ typedef struct // Band data
   int          lastBfoHz; // Last BFO per band
 
 } Band;
-
-//======================================================= Tuning Digit selection ====================
-typedef struct // Tuning digit
-{
-  uint8_t  digit;
-  uint16_t xOffset;          //Xoffset
-  uint16_t width;          //X size rectang
-  uint16_t yOffset;          //Yoffset
-  uint16_t height;          //Y size rectang
-  uint16_t xShift;          //X next rectang
-} DigitBox;
 
 struct StoredSettings {
   byte     layoutMarker;
@@ -140,37 +118,20 @@ static_assert(sizeof(StoredSettings) == 164, "StoredSettings layout is stored in
 static_assert(sizeof(MemorySlot) == 24, "MemorySlot layout is stored in EEPROM");
 static_assert(EEPROM_SETTINGS_OFFSET + sizeof(StoredSettings) <= EEPROM_MEMORY_OFFSET, "settings overlap the memory bank");
 
-extern float g_textSize;
-extern uint16_t g_textColor;
-extern int32_t g_textBackColor;
-extern int g_textAlign;
-extern int g_textStyle;
-extern int g_textFont;
-extern int g_textStartChar;
-extern int g_textMaxChars;
-extern int g_textCharWidth;
 extern const int LAST_STATION_PRESET_INDEX;
 extern int g_lastPresetIndex;
-extern int g_presetNameScrollOffset;
-extern uint32_t g_presetNameScrollMs;
-extern int g_presetNameScrollDirection;
-extern bool g_isBfoTransitionPending;
 extern bool g_isBfoActive;
 extern bool g_isSsbPatchLoaded;
 extern bool g_isMainPageShown;
-extern bool g_isFirstRun;
 extern bool g_isSubScreenShown;
 extern bool g_isSecondPageShown;
-extern bool g_isFourthPageShown;
 extern bool g_isHamBandListShown;
 extern bool g_isModeListShown;
 extern bool g_isKeypadShown;
 extern bool g_hasDecimalPoint;
 extern bool g_isStepListShown;
-extern bool g_isEncoderSwitchPressed;
 extern bool g_isBandListShown;
 extern bool g_isBandwidthListShown;
-extern bool g_isMiscButtonActive;
 extern bool g_isFmPresetModeActive;
 extern bool g_isVolumeAdjustActive;
 extern bool g_isTransientMuteActive;
@@ -198,10 +159,6 @@ extern int g_lastScanColumn;
 extern float g_scanStepPerColumn;
 extern bool g_isScanPaused;
 extern float g_scanCursorColumn;
-extern int16_t g_scanRssiY[320];
-extern uint8_t g_scanSnr[320];
-extern bool g_isScanColumnMarked[320];
-extern uint8_t g_scanGridLineType[320];
 extern uint8_t g_scanMarkSnrThreshold;
 extern int g_scanBandStartColumn;
 extern int g_scanBandEndColumn;
@@ -212,7 +169,6 @@ extern float g_scanZoomMinStep;
 extern float g_scanZoomMaxStep;
 extern int g_scanSampleCount;
 extern float g_scanRssiPixelsPerDbuv;
-extern bool g_wasPreviousColumnGridLine;
 extern bool g_isMemoryScreenShown;
 extern int g_memoryIndex;
 extern bool g_isMemoryEditActive;
@@ -223,7 +179,6 @@ extern uint8_t g_editMemoryBand;
 extern uint8_t g_editMemoryMode;
 extern uint8_t g_editCursorPosition;
 extern uint8_t g_editCharCode;
-extern uint32_t g_cursorBlinkMs;
 extern bool g_isPresetBankShown;
 extern bool g_isSetupShown;
 extern int g_setupPage;
@@ -238,7 +193,6 @@ extern uint8_t g_recallStep;
 extern uint8_t g_recallBandwidthIndex;
 extern uint32_t g_recallTapMs;
 extern bool g_isExtendedFmEnabled;
-extern bool g_isDigitBacklightEnabled;
 extern bool g_isBeeperEnabled;
 extern bool g_isMemoryInPresetsEnabled;
 extern bool g_isBatteryShown;
@@ -257,7 +211,6 @@ extern bool g_isBrightnessControlDisabled;
 extern uint16_t g_optionFlags;
 extern bool g_isRdsAlwaysOn;
 extern bool g_isSeekAm1KHz;
-extern bool g_pendingDigitBacklight;
 extern bool g_pendingExtendedFm;
 extern bool g_pendingBeeper;
 extern bool g_pendingLoadDefaultMemories;
@@ -277,18 +230,13 @@ extern bool g_pendingRdsAlwaysOn;
 extern bool g_pendingSeekAm1KHz;
 extern uint32_t g_lastActivityMs;
 extern bool g_isScreenSaverActive;
-extern int g_saverX;
-extern int g_saverY;
-extern int g_saverAnimationStep;
 extern bool g_isScreenTouched;
 extern bool g_isDialogTouched;
 extern bool g_muteCommandOn;
 extern bool g_muteCommandOff;
 extern bool g_isRdsEnabled;
-extern bool g_isSeeking;
 extern bool g_isBrightnessAdjustActive;
 extern bool g_isCwShiftActive;
-extern bool g_isFirstShift;
 extern bool g_isSi5351Calibrated;
 extern int g_bfoHz;
 extern int g_manualBfoHz;
@@ -300,14 +248,11 @@ extern int g_latestSnr;
 extern uint8_t g_agcMode;
 extern uint32_t g_lastRssiUpdateMs;
 extern uint32_t g_transientMuteStartMs;
-extern uint32_t g_lastStationNameMs;
 extern uint32_t g_volumeAdjustStartMs;
 extern bool g_isStereo;          // FM pilot at the last signal reading
 extern float g_batteryVolts;     // at the last readBattery()
 extern int g_batteryPercent;
 extern std::atomic<int> g_encoderSteps;  // detents not yet handled: CW positive
-extern bool g_isAdjustOverlayShown;
-extern bool g_isSquelchOverlayShown;
 extern uint16_t g_previousFrequency;
 extern uint8_t g_manualBfoStepHz;
 extern uint8_t g_presetIndex;
@@ -348,36 +293,18 @@ extern uint16_t g_brightestBacklightDuty;
 extern uint16_t g_dimmestBacklightDuty;
 extern uint8_t g_si5351Step;
 extern float g_keypadEntry;
-extern float g_displayFrequency;
 extern float g_currentFrequency;
 extern float g_keypadFraction;
 extern float g_keypadDecimalDivisor;
 extern float g_rssiIntervalFactor;
-extern String g_bandwidthText;
-extern String g_modeText;
-extern String g_attenuatorButtonText;
 extern const char *const ssbBandwidthLabels[];
 extern const char *const amBandwidthLabels[];
 extern const char *const fmBandwidthLabels[];
 extern const char *const modeLabels[];
-extern char g_textBuffer[64];
-extern char *g_rdsStationName;
-extern char *g_rdsMessage;
-extern char *g_rdsTime;
 extern unsigned long g_si5351Frequency;
 extern unsigned long g_si5351Calibration;
-extern int g_sMeterX;
-extern int g_sMeterY;
-extern int g_volumeBarX;
-extern int g_volumeBarY;
-extern int g_freqDisplayX;
-extern int g_freqDisplayY;
 extern Band g_bands[];
-extern const uint8_t g_digitBoxX;
-extern const uint8_t g_digitBoxY;
-extern const DigitBox digitBoxes[];
 extern const int LAST_BAND_INDEX;
-extern const int LAST_DIGIT_INDEX;
 extern uint8_t g_bandModes[];
 extern StoredSettings g_settings;
 extern MemorySlot g_memoryBank[75];
@@ -386,12 +313,33 @@ extern PresetEntry g_presets[];
 extern const int LAST_DEFAULT_MEMORY;
 extern uint8_t g_rssi;
 extern Rotary g_encoder;
-extern TFT_eSPI g_tft;
 extern CydTouch g_touch;
-extern TFT_eSprite g_sprite;
 extern DemoSI4735 g_si4735;
 #ifdef USE_SI5351
 extern Si5351wire g_si5351wire;
 #endif
 extern const StationPreset stationPresets[];
 extern const DefaultMemory defaultMemories[];
+
+// what the display module is told, besides the radio state
+struct InfoValues { // gathered when the info screen opens
+  uint8_t  rssi, snr, lnaGain, volume, avcMaxGain;
+  uint16_t antennaCapacitor;
+  bool     isStereo, isAgcEnabled;
+};
+extern InfoValues g_info;
+extern bool g_isSplashShown;
+extern uint8_t g_splash;          // UiSplash
+extern uint8_t g_chipAddress;
+extern bool g_isInfoShown;
+extern uint8_t g_dialog;          // UiDialog
+extern uint8_t g_seek;            // UiSeek
+extern int8_t g_pressedKey;       // button id under the finger, -1: none
+extern int8_t g_memoryTappedRow;  // -1: none
+extern bool g_isKeypadRejected;
+extern float g_saverFrequency;
+extern uint16_t g_repaintSeq;
+extern uint16_t g_scanRevision;
+extern char g_rdsStationName[9];
+extern char g_rdsMessage[65];
+extern char g_rdsTime[6];         // local hh:mm

@@ -1,791 +1,807 @@
-#include "state.h"
+// The display module: renders a UiState. Reads only it, the scope columns and const tables.
+//
+// Every widget formats what it shows into a string; it is drawn again only when that string changes,
+// so a field that reaches a widget cannot be left stale.
+
+#include <Arduino.h>
+#include <stdarg.h>
 #include "display.h"
-#include "input.h"
-#include "ui_buttons.h"
-#include "ui_scan.h"
-#include "Tahoma_10x12.h"
-#include "Tahoma_15x16.h"
-#include "DSEG7_Classic_Mini_Regular_34.h"
 #include "logo.h"
-#include "smeter.h"
+#include "ui_layout.h"
+#include "ui_widgets.h"
+#include "uitest.h"
 
-//=======================================================================================
-void drawSMeter() {
-  //=======================================================================================
-  int barLength = sMeterBarPixels(g_rssi, g_currentMode == MODE_FM);
+static TFT_eSPI tft;
 
-  int segmentCount = 0;
-  int remainingPixels = barLength + 2;
-  while (remainingPixels > 11 and segmentCount < 9) {
-    if (segmentCount) g_tft.fillRect(g_sMeterX + 20 + (segmentCount * 12), g_sMeterY + 38 , 10, 6, TFT_ORANGE); else g_tft.fillRect(g_sMeterX + 15, g_sMeterY + 38 , 15, 6, TFT_RED);
-    remainingPixels -= 12;
-    segmentCount++;
+namespace {
+
+enum Widget {
+  W_BAND, W_MODE, W_UNIT, W_FREQ, W_FILTER, W_BATTERY, W_PRESET, W_RDS_NAME, W_STEREO,
+  W_LOW_KIND, W_LOW_1, W_LOW_2, W_LOW_3, W_KNOB, W_TITLE, W_ENTRY, W_CELLS, W_CURSOR,
+  W_FRAME, W_BAND_LABELS, W_STATUS,
+  W_READOUT, W_ROW = W_READOUT + 4, W_KEY = W_ROW + 4, W_COUNT = W_KEY + 24
+};
+
+uint32_t drawn[W_COUNT];     // hash of what each widget shows; 0: nothing
+uint16_t drawnColumn[320];   // packed scope column; 0xFFFF: nothing
+int meterSegments;
+
+// True if the widget must be drawn again
+bool stale(int widget, const char *format, ...) __attribute__((format(printf, 2, 3)));
+bool stale(int widget, const char *format, ...) {
+  char text[120];
+  va_list arguments;
+  va_start(arguments, format);
+  vsnprintf(text, sizeof(text), format, arguments);
+  va_end(arguments);
+  uint32_t hash = 2166136261u;
+  for (const char *c = text; *c; c++) hash = (hash ^ uint8_t(*c)) * 16777619u;
+  if (!hash) hash = 1;
+  if (drawn[widget] == hash) return false;
+  drawn[widget] = hash;
+  return true;
+}
+
+int screenWidth(const UiState &s) { return s.isVertical ? 240 : 320; }
+int screenHeight(const UiState &s) { return s.isVertical ? 320 : 240; }
+bool isSsb(uint8_t mode) { return mode == MODE_LSB || mode == MODE_USB || mode == MODE_CW; }
+
+void glcd(int x, int y, const char *text, uint16_t color, uint8_t datum = TL_DATUM) {
+  tft.setTextFont(1);
+  tft.setTextSize(1);
+  tft.setTextColor(color, UI_BG);
+  tft.setTextDatum(datum);
+  tft.drawString(text, x, y);
+  tft.setTextDatum(TL_DATUM);
+}
+
+// Returns the unit
+const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType, uint8_t mode, int bfoHz) {
+  if (mode == MODE_FM) {
+    snprintf(text, sizeof(text), "%.2f", frequency / 100);
+    return "MHz";
   }
-  while (remainingPixels > 15 and segmentCount < 15) {
-    g_tft.fillRect(g_sMeterX + 20 + ((segmentCount - 9) * 16) + 108, g_sMeterY + 38 , 14, 6, TFT_GREEN);
-    remainingPixels -= 16;
-    segmentCount++;
+  if (isSsb(mode)) {
+    long hz = lroundf(frequency) * 1000L - bfoHz;
+    long mhz = hz / 1000000, khz = hz % 1000000 / 1000, rest = hz % 1000;
+    if (mhz > 0) snprintf(text, sizeof(text), "%ld.%03ld.%02ld", mhz, khz, rest / 10);
+    else snprintf(text, sizeof(text), "%ld.%02ld", khz, rest / 10);
+    return mhz > 0 ? "MHz" : "kHz";
   }
-  if (segmentCount == 15 and remainingPixels > 4) {
-    g_tft.fillRect(g_sMeterX + 20 + 204, g_sMeterY + 38, 3, 6, TFT_ORANGE);
+  if (bandType == MW_BAND_TYPE || bandType == LW_BAND_TYPE) {
+    snprintf(text, sizeof(text), "%.0f", frequency);
+    return "kHz";
+  }
+  snprintf(text, sizeof(text), "%.3f", frequency / 1000);
+  return "MHz";
+}
+
+// ---------------------------------------------------------------------------------------- keys
+
+bool isPopLayout(uint8_t layout) { return layout >= LAYOUT_HAM_BANDS && layout <= LAYOUT_MODES; }
+
+void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
+  value[0] = 0;
+  if (layout == LAYOUT_MAIN_PAGE) {
+    if (id == BUTTON_MAIN_ATTENUATOR) {
+      if (s.agcMode > 1 || s.adjust == ADJUST_ATTENUATOR) snprintf(value, sizeof(value), "%u", s.attenuator);
+      else strcpy(value, s.agcMode ? "AUTO" : "0");
+    }
+    if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
+    if (id == BUTTON_MAIN_BANDWIDTH) snprintf(value, sizeof(value), strcmp(s.bandwidthName, "AUTO") ? "%sk" : "%s", s.bandwidthName);
+    if (id == BUTTON_MAIN_STEP) {
+      if (s.isBfoActive) snprintf(value, sizeof(value), "%uHz", s.manualBfoStepHz);
+      else snprintf(value, sizeof(value), "%ukHz", isSsb(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+    }
+    if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
+    if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
+  }
+  if (layout == LAYOUT_SECOND_PAGE) {
+    if (id == BUTTON_PAGE2_RDS) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
+    if (id == BUTTON_PAGE2_FM) strcpy(value, s.isFmPresetMode ? "ON" : "OFF");
+    if (id == BUTTON_PAGE2_SQUELCH) snprintf(value, sizeof(value), "%u", s.squelch);
+    if (id == BUTTON_PAGE2_LIGHT) snprintf(value, sizeof(value), "%u%%", s.dimmerPercent);
+  }
+}
+
+void drawKeys(const UiState &s, uint8_t layout, int widget) {
+  for (int n = 0; n <= LAST_BUTTON_INDEX; n++) {
+    const ButtonDef &button = buttons[n];
+    if (button.layout != layout) continue;
+    UiRect r = buttonRect(button, s.isVertical);
+    if (r.x >= screenWidth(s)) continue;
+    int slot = widget++;
+    uint32_t bit = 1u << button.id;
+    const char *label = button.caption;
+    if (layout == LAYOUT_MEMORY && (s.isMemoryEdit || s.isMemoryDelete)) {
+      if (button.id == 0) label = "OK";
+      if (button.id == 3) label = "CANCEL";
+    }
+    bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
+    if (isPopLayout(layout) || layout == LAYOUT_CONFIRM) {
+      bool isSelected = isPressed || (layout != LAYOUT_CONFIRM && s.selectedKey == button.id);
+      if (stale(slot, "%s|%d", label, isSelected)) uiDrawPopKey(tft, r.x, r.y, r.w, r.h, label, isSelected);
+      continue;
+    }
+    char value[12];
+    keyValue(s, layout, button.id, value);
+    UiKeyState state = isPressed                      ? UI_KEY_PRESSED
+                       : !*label || (s.blockedKeys & bit) ? UI_KEY_BLOCKED
+                       : s.encoderKeys & bit          ? UI_KEY_ENCODER
+                       : s.onKeys & bit               ? UI_KEY_ON
+                                                      : UI_KEY_NORMAL;
+    if (stale(slot, "%s|%s|%d", label, value, state))
+      uiDrawKey(tft, r.x, r.y, r.w, r.h, label, *value ? value : nullptr, state);
+  }
+}
+
+// ---------------------------------------------------------------------------------------- main pages
+
+void drawBadges(int x, int y, int x2, int y2, const char *band, const char *mode, uint16_t modeColor) {
+  if (stale(W_BAND, "%s", band)) uiDrawBadge(tft, x, y, 44, 18, band, UI_BADGE_GREY);
+  if (stale(W_MODE, "%s|%u", mode, modeColor)) uiDrawBadge(tft, x2, y2, 44, 18, mode, modeColor);
+}
+
+void drawBattery(const UiState &s, int x, int y) {
+  if (!s.isBatteryShown) return;
+  char text[8];
+  if (s.isBatteryInVolts) snprintf(text, sizeof(text), "%u.%02uV", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
+  else snprintf(text, sizeof(text), "%u%%", s.batteryPercent);
+  uint16_t color = s.batteryPercent < 5 ? UI_RED : s.batteryPercent < 15 ? UI_ORANGE : UI_WHITE;
+  if (stale(W_BATTERY, "%s|%u", text, color)) uiDrawBattery(tft, x, y, text, color);
+}
+
+void drawFilter(const UiState &s, int x, int y) {
+  float width = atof(s.bandwidthName), edge = width, axis = 6;
+  UiSide side = UI_SIDE_BOTH;
+  int bfoHz = UI_NO_BFO;
+  if (s.mode == MODE_FM) {
+    edge = width / 2;  // 0 for AUTO: the chip picks the filter
+    axis = 150;
+  } else if (isSsb(s.mode)) {
+    axis = 4;
+    side = s.mode == MODE_LSB ? UI_SIDE_LOWER : UI_SIDE_UPPER;
+    bfoHz = s.manualBfoHz;
+  }
+  char label[8];
+  snprintf(label, sizeof(label), width > 0 ? "%sk" : "%s", s.bandwidthName);
+  if (stale(W_FILTER, "%s|%u|%d", label, s.mode, bfoHz))
+    uiDrawFilterShape(tft, x, y, 80, 32, edge, axis, side, bfoHz, label);
+}
+
+// Longest part of the preset name that fits, scrolled when the name is longer
+void drawPresetName(const UiState &s, int x, int baseline, int width) {
+  static char name[sizeof(s.presetName)];
+  static int offset, direction;
+  static uint32_t nextMs;
+  uint32_t now = millis();
+  if (strcmp(name, s.presetName) || !drawn[W_PRESET]) {
+    strlcpy(name, s.presetName, sizeof(name));
+    offset = 0;
+    direction = 1;
+    nextMs = now + 3000;
+  }
+  bool fits = uiTextWidth(name + offset, UI_FONT_KEY) <= width;
+  if (int32_t(now - nextMs) >= 0 && (offset || !fits)) {
+    offset += direction;
+    fits = uiTextWidth(name + offset, UI_FONT_KEY) <= width;
+    nextMs = now + 200;
+    if ((direction > 0 && fits) || (direction < 0 && !offset)) {
+      direction = -direction;
+      nextMs = now + 3000;
+    }
+  }
+  char visible[sizeof(name)];
+  strlcpy(visible, name + offset, sizeof(visible));
+  while (*visible && uiTextWidth(visible, UI_FONT_KEY) > width) visible[strlen(visible) - 1] = 0;
+  if (stale(W_PRESET, "%s", visible)) {
+    tft.fillRect(x, baseline - 14, width, 19, UI_BG);
+    uiDrawText(tft, x, baseline, visible, UI_FONT_KEY, UI_WHITE);
+  }
+}
+
+// Text column below the meter: signal and recall, or the adjust bar, or the radio text
+void drawLowerText(const UiState &s, const char *recall) {
+  bool isVertical = s.isVertical;
+  bool hasRadioText = s.mode == MODE_FM && s.rdsText[0];
+  // portrait preset mode: the radio text takes the knob box's place
+  bool isKnobShown = !hasRadioText || s.adjust || (isVertical ? !s.isFmPresetMode && s.seek : s.seek || s.isFmPresetMode);
+  int kind = s.adjust ? 1 : hasRadioText ? 2 : 0;
+  if (stale(W_LOW_KIND, "%d|%d", kind, isKnobShown)) {
+    if (isVertical) tft.fillRect(56, 88, 102, 56, UI_BG); // the keys start at 144
+    else tft.fillRect(0, 84, 240, 22, UI_BG);
+    drawn[W_LOW_1] = drawn[W_LOW_2] = drawn[W_LOW_3] = drawn[W_KNOB] = 0;
+    if (isVertical) drawn[W_UNIT] = drawn[W_PRESET] = drawn[W_RDS_NAME] = 0;
+  }
+
+  if (kind == 1) {
+    static const char *const NAMES[] = {"", "AF", "SQL", "ATT", "DIMMER"};
+    int value = s.adjust == ADJUST_VOLUME ? s.volume : s.adjust == ADJUST_SQUELCH ? s.squelch
+                : s.adjust == ADJUST_ATTENUATOR ? s.attenuator : s.dimmerPercent;
+    char text[8];
+    snprintf(text, sizeof(text), s.adjust == ADJUST_DIMMER ? "%d%%" : "%d", value);
+    int x = isVertical ? 56 : 104, y = isVertical ? 118 : 94, w = isVertical ? 98 : 80;
+    if (stale(W_LOW_1, "%s", NAMES[s.adjust])) uiDrawInfo(tft, isVertical ? 56 : 3, isVertical ? 99 : 101, 58, NAMES[s.adjust], UI_ORANGE);
+    if (stale(W_LOW_2, "%s", text)) {
+      if (isVertical) uiDrawInfo(tft, 56, 113, 60, text, UI_WHITE);
+      else uiDrawInfo(tft, 62, 101, 38, text, UI_WHITE);
+    }
+    if (stale(W_LOW_3, "%u", s.adjustPercent)) {
+      int filled = (w - 2) * s.adjustPercent / 100;
+      tft.drawRect(x, y, w, 8, UI_DIVIDER);
+      tft.fillRect(x + 1, y + 1, filled, 6, UI_ORANGE);
+      tft.fillRect(x + 1 + filled, y + 1, w - 2 - filled, 6, UI_BG);
+    }
+  } else if (kind == 2) {
+    int y = isVertical ? (s.isFmPresetMode ? 124 : 104) : 88;
+    int chars = isVertical ? 16 : isKnobShown ? 30 : 39;
+    int lines = isVertical ? (s.isFmPresetMode ? 2 : isKnobShown ? 2 : 4) : 2;
+    if (stale(W_LOW_1, "%s|%d|%d", s.rdsText, chars, lines))
+      uiDrawRadioText(tft, isVertical ? 56 : 3, y, chars, lines, s.rdsText);
   } else {
-    // the first segment starts 5 px left of the others' grid
-    int clearX = segmentCount ? 22 + barLength - remainingPixels : 15;
-    g_tft.fillRect(g_sMeterX + clearX, g_sMeterY + 38, 227 - clearX, 6, TFT_BLACK);
-  }
-}
-
-//=======================================================================================
-void readBattery() {
-  //=======================================================================================
-  g_batteryVolts = 3.324 * analogRead(PIN_BATTERY_ADC) / 2047; //3.3v
-  g_batteryPercent = constrain(map(int(g_batteryVolts * 100), 270, 405, 0, 100), 0, 100);
-}
-
-//=======================================================================================
-void updateBatteryReadout() { //battery info
-  //=======================================================================================
-  if (millis() - g_lastBatteryUpdateMs <= 10000) return;
-  readBattery();
-  if (g_isMainPageShown or g_isSecondPageShown) drawBatteryReadout();
-  g_lastBatteryUpdateMs = millis();
-  if (g_batteryPercent < 5) errorBeep();
-}
-
-//=======================================================================================
-void drawBatteryReadout() {
-  //=======================================================================================
-  float supplyVolts = g_batteryVolts;
-  int batteryPercent = g_batteryPercent;
-  int batteryColor = TFT_WHITE;
-  if (batteryPercent < 15) batteryColor = TFT_ORANGE;
-  if (batteryPercent < 5) batteryColor = 64528;
-  g_tft.drawRect(g_volumeBarX + 175, g_volumeBarY + 4, 48, 18, batteryColor);
-  g_tft.drawRect(g_volumeBarX + 224, g_volumeBarY + 8, 2, 10, batteryColor);
-  tftTextSetFont(TEXT_FONT_10X12);
-  tftTextSetSize(1);
-  tftTextSetColor(TFT_WHITE, TFT_NAVY);
-  tftTextSetDatum(TEXT_ALIGN_CENTER);
-  tftTextSetStyle(TEXT_STYLE_DENSE);
-  if (g_isBatteryShownInVolts) {
-    tftTextPrint(String(supplyVolts, 2) + "V", g_volumeBarX + 199, g_volumeBarY + 19);
-  } else {
-    int tmp = (46 - tftTextWidth(String(batteryPercent) + "%")) / 2;
-    g_tft.fillRect(g_volumeBarX + 176, g_volumeBarY + 5, tmp, 16, TFT_NAVY);
-    g_tft.fillRect(g_volumeBarX + 221 - tmp, g_volumeBarY + 5, tmp, 16, TFT_NAVY);
-    tftTextPrint(String(batteryPercent) + "%", g_volumeBarX + 199, g_volumeBarY + 19);
-  }
-}
-
-//=======================================================================================
-void drawVolumeBar(int val) {
-  //=======================================================================================
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setTextSize(1);
-  g_tft.setCursor(g_volumeBarX + 57, g_volumeBarY + 3);
-  g_tft.print("AF GAIN");
-  val = map(val, g_minVolume, g_maxVolume, 0, 128);
-  g_tft.fillRect(g_volumeBarX + 15, g_volumeBarY + 16 , (2 + val), 6, TFT_GREEN);
-  g_tft.fillRect(g_volumeBarX + 17 + val, g_volumeBarY + 16 , 130 - (2 + val), 6, TFT_NAVY);
-}
-
-//=======================================================================================
-void drawBrightnessBar(int val) {
-  //=======================================================================================
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setTextSize(1);
-  g_tft.setCursor(g_volumeBarX + 57, g_volumeBarY + 3);
-  g_tft.print("DIMMER ");
-  val = map(val, g_dimmestBacklightDuty, g_brightestBacklightDuty, 0, 128);
-  g_tft.fillRect(g_volumeBarX + 15, g_volumeBarY + 16 , (2 + val), 6, TFT_CYAN);
-  g_tft.fillRect(g_volumeBarX + 17 + val, g_volumeBarY + 16 , 130 - (2 + val), 6, TFT_MAROON);
-}
-
-//=======================================================================================
-void drawSquelchBar(int val) {
-  //=======================================================================================
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setTextSize(1);
-  g_tft.setCursor(g_volumeBarX + 57, g_volumeBarY + 3);
-  g_tft.print("  SQL  ");
-  val = map(val, g_minSquelchThreshold, g_maxSquelchThreshold, 0, 128);
-  g_tft.fillRect(g_volumeBarX + 15, g_volumeBarY + 16 , (2 + val), 6, TFT_ORANGE);
-  g_tft.fillRect(g_volumeBarX + 17 + val, g_volumeBarY + 16 , 130 - (2 + val), 6, TFT_MAROON);
-  }
-
-//=======================================================================================
-void runScreenSaver() {
-  //=======================================================================================
-  float freq;
-  g_tft.fillScreen(TFT_BLACK);
-  if (g_isBacklightOffOnIdle) {
-    if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 256); else ledcWrite(PIN_BACKLIGHT, g_dimmestBacklightDuty);
-  }
-  if (g_isScreenSaverEnabled) {
-    g_isScreenSaverActive = true;
-    g_isSeeking = false;
-    g_isBrightnessAdjustActive = false;
-    g_isAttenuatorAdjustActive = false;
-    freq = g_si4735.getFrequency();
-    if (g_isScanShown) freq = g_scanOriginFrequency + int((g_scanCursorColumn - 159 + (g_isScreenVertical * 40) + g_scanOffsetColumns) * g_scanStepPerColumn);
-    else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) freq -= int(g_bfoHz / 1000);
-  }
-//WAIT activity
-  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH)) {  // wait loop
-    g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
-    if (g_isScreenSaverEnabled) {
-      int phase = g_saverAnimationStep;
-      g_saverAnimationStep++;
-      if (g_saverAnimationStep == 500) g_saverAnimationStep = 0;
-      for (int i = 0; i < 63; i++) {
-        int shade = 31 - abs(i - 31);
-        if (phase < 200) {
-          g_tft.drawPixel(g_saverX - 10 + phase, g_saverY - 5, (shade * 64) + shade);
-        } else if (phase >= 200 and phase < 250) {
-          g_tft.drawPixel(g_saverX + 189, g_saverY - 205 + phase, (shade * 64) + shade);
-        } else if (phase >= 250 and phase < 450) {
-          g_tft.drawPixel(g_saverX + 439 - phase, g_saverY + 44, (shade * 64) + shade);
-        } else {
-          g_tft.drawPixel(g_saverX - 10, g_saverY + 494 - phase, (shade * 64) + shade);
-        }
-        phase += 3;
-        if (phase > 499) phase -= 500;
-      }
-      if (millis() - g_lastActivityMs > 15000) {
-        g_lastActivityMs = millis();
-        g_tft.fillScreen(TFT_BLACK);
-        if (g_isScreenVertical) {
-          g_saverX = random(40) + 10;
-          g_saverY = random(270) + 5;
-        } else {
-          g_saverX = random(120) + 10;
-          g_saverY = random(190) + 5;
-        }
-        drawFrequency(freq, 0);
-        if (g_isBatteryShown) {
-          readBattery();
-          int batteryPercent = g_batteryPercent;
-          int batteryColor = TFT_DARKCYAN;
-          if (batteryPercent < 15) batteryColor = TFT_ORANGE;
-          if (batteryPercent < 5) batteryColor = 64528;
-          g_tft.drawRect(g_saverX + 145, g_saverY, 38, 18, batteryColor);
-          g_tft.drawRect(g_saverX + 184, g_saverY + 4, 2, 10, batteryColor);
-          tftTextSetFont(TEXT_FONT_10X12);
-          tftTextSetSize(1);
-          tftTextSetColor(TFT_CYAN, TEXT_TRANSPARENT);
-          tftTextSetDatum(TEXT_ALIGN_CENTER);
-          tftTextSetStyle(TEXT_STYLE_DENSE);
-          tftTextPrint(String(batteryPercent) + "%", g_saverX + 164, g_saverY + 15);
-        }
-      }
-    }
-    if (g_isScanShown and !g_isScanPaused) advanceScan();
-  }
-//activity  
-  g_isScreenSaverActive = false;
-  g_isScreenTouched = false;
-  g_encoderSteps = 0;  // the turn that woke the screen must not also tune
-  if (g_isBacklightOffOnIdle) {
-    if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 0); else ledcWrite(PIN_BACKLIGHT, g_backlightDuty);
-  }
-  redrawCurrentScreen();
-  g_lastActivityMs = millis();
-}
-
-//=======================================================================================
-void showSignalInfo() {
-  //=======================================================================================
-  if ((  g_currentMode == MODE_FM ) and ((g_isMainPageShown) or (g_isSecondPageShown))) {
-    sprintf(g_textBuffer, "%s", g_isStereo ? "STEREO" : "MONO");
-    g_tft.setTextColor(TFT_WHITE, TFT_RED);
-    g_tft.setTextSize(1);
-    g_tft.setTextDatum(BC_DATUM);
-    g_tft.setTextPadding(0);
-    g_tft.fillRect(g_freqDisplayX + 191, g_freqDisplayY + 60 , 38, 11, TFT_RED); // STEREO MONO
-    g_tft.drawString(g_textBuffer, g_freqDisplayX + 210, g_freqDisplayY + 72);
-  }
-  if ((g_isMainPageShown) or (g_isSecondPageShown)) drawSMeter();
-  if ((g_currentMode == MODE_AM or g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) and (g_isMainPageShown or g_isSecondPageShown))
-    {
-  g_tft.setTextSize(1);
-  g_tft.setTextColor(TFT_GREEN, TFT_BLACK);
-  if ((g_isMainPageShown or g_isSecondPageShown) and !g_isFmPresetModeActive) {  // dBuV and dB at freq. display
-    g_tft.setTextDatum(TL_DATUM);
-    g_tft.drawString("RSSI " + String(g_latestRssi) + " dBuV " , g_freqDisplayX + 8, g_freqDisplayY + 75);
-    g_tft.setTextDatum(TR_DATUM);
-    g_tft.drawString(" SNR " + String(g_latestSnr) + " dB", g_freqDisplayX + 180, g_freqDisplayY + 75);
-    }
-  }
-}
-
-//=======================================================================================
-void drawVolumeBarFrame()  {
-  //=======================================================================================
-  g_tft.setTextSize(1);
-  g_tft.fillRect(g_volumeBarX + 2, g_volumeBarY - 1, 157, 28, TFT_BLACK);
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setCursor(g_volumeBarX +  11, g_volumeBarY + 7);
-  g_tft.print("0%");
-  g_tft.setCursor(g_volumeBarX + 126, g_volumeBarY + 7);
-  g_tft.print("100%");
-}
-
-//=======================================================================================
-void drawBatteryBackground()  {
-  //=======================================================================================
-  g_tft.fillRect(g_volumeBarX + 161, g_volumeBarY - 1, 77, 28, TFT_BLACK);
-  if (g_isBatteryShown) g_tft.fillRect(g_volumeBarX + 176, g_volumeBarY + 5, 46, 16, TFT_NAVY);
-}
-
-//=======================================================================================
-void drawSMeterScale()  {
-  //=======================================================================================
-  String IStr;
-  g_tft.setTextSize(1);
-  g_tft.fillRect(g_sMeterX + 2, g_sMeterY + 6, 236, 46, TFT_BLACK);
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setTextDatum(BC_DATUM);
-  for (int i = 0; i < 10; i++) {
-    g_tft.fillRect(g_sMeterX + 15 + (i * 12), g_sMeterY + 24, 2, 8, TFT_WHITE);
-    IStr = String(i);
-    g_tft.setCursor((g_sMeterX + 14 + (i * 12)), g_sMeterY + 13);
-    g_tft.print(i);
-  }
-  for (int i = 1; i < 7; i++) {
-    g_tft.fillRect((g_sMeterX + 123 + (i * 16)), g_sMeterY + 24, 3, 8, TFT_RED);
-    IStr = String(i * 10);
-    g_tft.setCursor((g_sMeterX + 117 + (i * 16)), g_sMeterY + 13);
-    if ((i == 2) or (i == 4) or (i == 6))  {
-      g_tft.print("+");
-      g_tft.print(i * 10);
-    }
-  }
-  g_tft.fillRect(g_sMeterX + 15, g_sMeterY + 32 , 112, 3, TFT_WHITE);
-  g_tft.fillRect(g_sMeterX + 127, g_sMeterY + 32 , 100, 3, TFT_RED);
-  // end drawSMeterScale
-}
-
-//=======================================================================================
-void drawSeekIndicator (int isSeekingDown)  {
-  //=======================================================================================
-  g_tft.setTextSize(2);
-  g_tft.setTextColor(TFT_RED, TFT_BLACK);
-  g_tft.setTextDatum(BL_DATUM);
-  g_tft.drawString("SEEK", g_freqDisplayX, g_freqDisplayY + 40);
-  if (isSeekingDown) g_tft.drawString("<<<<", g_freqDisplayX, g_freqDisplayY + 60); else g_tft.drawString(">>>>", g_freqDisplayX, g_freqDisplayY + 60);
-}
-
-//=======================================================================================
-void drawSegmentText(String text, String mask, int xOffset) {
-  //=======================================================================================
- if (g_isScreenSaverActive) {
-  g_sprite.createSprite(140, 38);
-  g_sprite.fillScreen(COLOR_BACKGROUND);
-  g_sprite.setTextSize(1);
-  g_sprite.setTextPadding(0);
-  g_sprite.setFreeFont(&DSEG7_Classic_Mini_Regular_34);
-  g_sprite.setTextDatum(BR_DATUM);
-  g_sprite.setTextColor(TFT_DARKCYAN);
-  g_sprite.drawString(text, 140, 38);
-  g_sprite.pushSprite(g_saverX, g_saverY);
- } else {
-  if (!g_isDigitBacklightEnabled) mask = "";
-  if (g_isSeeking) {
-    g_sprite.createSprite(194, 38);
-    xOffset = 46;
-  } else {
-#ifdef USE_SI5351
-      g_sprite.createSprite(240, 38);
-#endif
-#ifdef USE_CRYSTAL
-      if (g_isBfoActive) g_sprite.createSprite(110, 38); else g_sprite.createSprite(240, 38);
-#endif
-  }
-  g_sprite.fillScreen(COLOR_BACKGROUND);
-  g_sprite.setTextSize(1);
-  g_sprite.setTextPadding(0);
-  g_sprite.setFreeFont(&DSEG7_Classic_Mini_Regular_34);
-  g_sprite.setTextDatum(BR_DATUM);
-  int textRight = 222;
-  if (g_isBfoActive) {
-#ifdef USE_CRYSTAL
-    textRight = 110;
-#endif
-    g_sprite.setTextColor(TFT_BROWN);
-    g_sprite.drawString(mask, textRight, 38);
-    g_sprite.setTextColor(TFT_ORANGE);
-    g_sprite.drawString(text, textRight, 38);
-  } else {
-    if (g_currentMode == MODE_AM || g_currentMode == MODE_FM) textRight = 190;
-    if (g_isSeeking) textRight = 144;
-    if (g_isBfoActive) g_sprite.setTextColor(TFT_BROWN); else g_sprite.setTextColor(TFT_DARKCYAN);
-    g_sprite.drawString(mask, textRight, 38);
-    if (g_isRecallTapPending) {
-      g_sprite.setTextColor(TFT_LIGHTYELLOW);
-    } else {
-      if (g_isBfoActive) g_sprite.setTextColor(TFT_ORANGE); else g_sprite.setTextColor(COLOR_INDICATOR_FREQ);
-    }
-    g_sprite.drawString(text, textRight, 38);
-  }
-  g_sprite.pushSprite(g_freqDisplayX + xOffset, g_freqDisplayY + 20);
- }
- g_sprite.setFreeFont(NULL);
- g_sprite.deleteSprite();
-}
-
-//=======================================================================================
-void updateFrequencyDisplay() {
-  //=======================================================================================
-  if (g_isMainPageShown or g_isSecondPageShown or g_isSubScreenShown) {
-    int xOffset = 0;
-    if ((g_isScanShown or g_isHamBandListShown or g_isModeListShown or g_isStepListShown or g_isBandwidthListShown or g_isMemoryScreenShown) and !g_isScreenVertical) xOffset = 40;
-    g_currentFrequency = g_si4735.getFrequency();
-    if (!g_isKeypadShown and !g_isHamBandListShown and !g_isModeListShown and !g_isBandwidthListShown and !g_isBandListShown and !g_isScanShown and !g_isMemoryScreenShown and !g_isStepListShown) {
-      drawAgcBox();
-      drawBfoStepBox();
-    }
-    g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-    g_tft.setTextSize(4);
-    g_tft.setTextDatum(BC_DATUM);
-    if ((g_isVolumeAdjustActive) or (g_isAttenuatorAdjustActive) or (g_isSquelchAdjustActive)) {  // LWH - Added g_isSquelchAdjustActive
-      int clearHeight = 40;
-      if ((g_currentMode == MODE_LSB || g_currentMode == MODE_USB  || g_currentMode == MODE_CW ) and (g_isMainPageShown or g_isSecondPageShown)) clearHeight = 48;
-      if (g_isAdjustOverlayShown) g_tft.fillRect( g_freqDisplayX + xOffset + 40, g_freqDisplayY + 20 , 55, clearHeight, TFT_BLACK); else g_tft.fillRect( g_freqDisplayX + xOffset, g_freqDisplayY + 20 , 240, clearHeight, TFT_BLACK);
-	  if (g_isSquelchOverlayShown) g_tft.fillRect( g_freqDisplayX + xOffset + 40, g_freqDisplayY + 20 , 55, clearHeight, TFT_BLACK); else g_tft.fillRect( g_freqDisplayX + xOffset, g_freqDisplayY + 20 , 240, clearHeight, TFT_BLACK);	
-      g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-      g_tft.setTextSize(3);
-    //============ Squelch Setting ============ LWH
-      if (g_isSquelchAdjustActive) {
-        g_tft.drawString(String(g_squelchThreshold), g_freqDisplayX + 80 + xOffset, g_freqDisplayY + 53);
-        g_tft.setTextSize(2);
-        g_tft.drawString("SQL dB", g_freqDisplayX + 165 + xOffset, g_freqDisplayY + 53);
-      }
-    // ========================================
-      if (g_isVolumeAdjustActive) {
-        g_tft.drawString(String(g_volume), g_freqDisplayX + 84 + xOffset, g_freqDisplayY + 53);
-        g_tft.setTextSize(2);
-        g_tft.drawString("AF GAIN", g_freqDisplayX + 160 + xOffset, g_freqDisplayY + 53);
-      }
-      if (g_isAttenuatorAdjustActive) {
-        g_tft.drawString(String(g_attenuatorIndex), g_freqDisplayX + 60, g_freqDisplayY + 53);
-        g_tft.setTextSize(2);
-        g_tft.drawString("ATT", g_freqDisplayX + 160, g_freqDisplayY + 53);
-      }
-      g_isAdjustOverlayShown = true;
-    } else {
-      g_isAdjustOverlayShown = false;
-      if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB  || g_currentMode == MODE_CW ) {
-        
-       g_displayFrequency = (g_currentFrequency * 1000) - (g_bands[g_bandIndex].lastBfoHz);
-       if (g_isCwShiftActive) g_displayFrequency = g_displayFrequency + 700;
-       int mhz = trunc(g_displayFrequency / 1000000);
-       int khz = g_displayFrequency - (mhz * 1000000);
-       khz = trunc(khz / 1000);
-       int hz = g_displayFrequency - (mhz * 1000000) - (khz * 1000);
-       char frequencyText[12] = {'\0'};
-       if (mhz > 0) sprintf(frequencyText, "%i %03i.%02i", mhz, khz, hz / 10); else sprintf(frequencyText, "%i.%02i", khz, hz / 10);
-       
-       if (!g_isBfoActive or g_isBfoTransitionPending) {
-        g_tft.setTextDatum(BR_DATUM);
-        g_tft.setTextColor(COLOR_INDICATOR_FREQ, COLOR_BACKGROUND);
-        if (g_isBfoTransitionPending) {
-          g_isBfoTransitionPending = false;
-          for (int i = 4; i > 1; i--) {
-            if (g_isBfoActive) g_tft.setTextSize(i); else g_tft.setTextSize(6 - i);
-            g_tft.fillRect( g_freqDisplayX + xOffset, g_freqDisplayY + 20 , 240, 48, TFT_BLACK);
-            g_tft.drawString(String(frequencyText), g_freqDisplayX + 230 + xOffset, g_freqDisplayY + 62);
-            delay(100);
-          }
-        }
-        if (!g_isBfoActive) drawSegmentText(String(frequencyText), "88 888.88", xOffset);
-        g_tft.setTextSize(2);
-        if (g_isKeypadShown or g_isHamBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isBandListShown or g_isScanShown or g_isMemoryScreenShown or g_isStepListShown) {
-          g_tft.fillRect(g_freqDisplayX + xOffset, g_freqDisplayY + 60, 240, 20, TFT_GREY);
-          g_tft.setTextColor(TFT_YELLOW, TFT_GREY);
-          g_tft.drawString("kHz", g_freqDisplayX + 234 + xOffset, g_freqDisplayY + 78);
-        } else {
-          g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-          g_tft.drawString("kHz", g_freqDisplayX + 229 + xOffset, g_freqDisplayY + 84);
-        }
-        if (g_isBfoActive == false and (g_isKeypadShown or g_isHamBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isBandListShown or g_isScanShown or g_isMemoryScreenShown) == false) {
-          g_tft.fillRect(g_freqDisplayX + 141 + xOffset, g_freqDisplayY + 60, 81, 5, TFT_BLACK);
-          if (g_bfoTuneDigitIndex == 0)  g_tft.fillRect(g_freqDisplayX + 141 + xOffset, g_freqDisplayY + 60, 21, 5, TFT_ORANGE);
-          if (g_bfoTuneDigitIndex == 1)  g_tft.fillRect(g_freqDisplayX + 171 + xOffset, g_freqDisplayY + 60, 21, 5, TFT_ORANGE);
-          if (g_bfoTuneDigitIndex == 2)  g_tft.fillRect(g_freqDisplayX + 200 + xOffset, g_freqDisplayY + 60, 21, 5, TFT_ORANGE);
-        }
-       }
-        if (g_isBfoActive) {
-#ifdef USE_CRYSTAL
-          drawSegmentText(String(g_manualBfoHz), "-888", xOffset);
-          g_tft.setTextSize(2);
-          g_tft.setTextDatum(BL_DATUM);
-          g_tft.setTextColor(TFT_ORANGE, TFT_BLACK);
-          g_tft.drawString("Hz", g_freqDisplayX + 120 + xOffset, g_freqDisplayY + 40);
-          g_tft.setTextColor(TFT_BLACK, TFT_ORANGE);
-          g_tft.fillRect(g_freqDisplayX + 156 + xOffset, g_freqDisplayY + 21, 42, 20, TFT_ORANGE);
-          g_tft.drawString("BFO", g_freqDisplayX + 160 + xOffset, g_freqDisplayY + 40);
-          g_tft.setTextDatum(BR_DATUM);
-          if (g_isRecallTapPending) g_tft.setTextColor(TFT_LIGHTYELLOW, COLOR_BACKGROUND); else g_tft.setTextColor(COLOR_INDICATOR_FREQ, COLOR_BACKGROUND);
-          g_tft.drawString(String(frequencyText), g_freqDisplayX + 230 + xOffset, g_freqDisplayY + 62);
-#endif
-#ifdef USE_SI5351
-          float temp = g_si5351Frequency + g_si5351Calibration;
-          drawSegmentText(String((temp / 100), 2), "88 888.88", xOffset);
-          if (g_si5351Step == 10)  g_tft.fillRect(g_freqDisplayX + 171 + xOffset, g_freqDisplayY + 60, 21, 5, TFT_ORANGE);
-          if (g_si5351Step ==  1)  g_tft.fillRect(g_freqDisplayX + 200 + xOffset, g_freqDisplayY + 60, 21, 5, TFT_ORANGE);
-#endif
-        }
-        g_tft.setTextDatum(BC_DATUM);        
+    char rssi[24] = "", snr[12] = "";
+    if (s.mode != MODE_FM && !s.isFmPresetMode) {
+      if (isVertical) {
+        snprintf(rssi, sizeof(rssi), "RSSI %u dBuV", s.rssi);
+        snprintf(snr, sizeof(snr), "SNR %u dB", s.snr);
       } else {
-        drawFrequency(g_currentFrequency, xOffset);
-        if (g_isKeypadShown or g_isHamBandListShown or g_isModeListShown or g_isBandwidthListShown or g_isBandListShown or g_isScanShown or g_isMemoryScreenShown or g_isStepListShown) g_tft.fillRect(g_freqDisplayX + xOffset, g_freqDisplayY + 60, 240, 20, TFT_GREY);
+        snprintf(rssi, sizeof(rssi), "RSSI %u SNR %u", s.rssi, s.snr);
+      }
+    }
+    // portrait FM keeps the station name on the first line
+    bool isTopFree = !(isVertical && (s.mode == MODE_FM) && (s.rdsName[0] || s.isFmPresetMode));
+    // one widget: the line boxes overlap, so a redrawn line would cut its neighbours
+    if (stale(W_LOW_1, "%s|%s|%s|%d", isTopFree ? recall : "", rssi, snr, isTopFree)) {
+      if (isTopFree) uiDrawInfo(tft, isVertical ? 56 : 100, isVertical ? 98 : 101, isVertical ? 100 : 86, recall, UI_GREY);
+      if (s.mode != MODE_FM) {
+        uiDrawInfo(tft, isVertical ? 56 : 3, isVertical ? 111 : 101, isVertical ? 100 : 96, rssi, UI_BLUE);
+        if (isVertical) uiDrawInfo(tft, 56, 124, 100, snr, UI_BLUE);
       }
     }
   }
+
+  if (isKnobShown) {
+    const char *knob = s.adjust == ADJUST_VOLUME     ? "AF"
+                       : s.adjust == ADJUST_SQUELCH  ? "SQL"
+                       : s.adjust == ADJUST_ATTENUATOR ? "ATT"
+                       : s.adjust == ADJUST_DIMMER   ? "DIM"
+                       : s.seek == SEEK_SHOWN_UP     ? "SEEK>"
+                       : s.seek == SEEK_SHOWN_DOWN   ? "<SEEK"
+                       : s.isBfoActive               ? "BFO"
+                                                     : "TUNE";
+    if (stale(W_KNOB, "%s", knob)) uiDrawKnobBox(tft, isVertical ? 56 : 188, isVertical ? 128 : 90, knob);
+  }
 }
 
-//=======================================================================================
-void drawFrequency (float freq, int xOffset)  {
-  //=======================================================================================
-  g_tft.fillRect( g_freqDisplayX + 46 + xOffset, g_freqDisplayY + 20 , 194, 48, TFT_BLACK);
-  if (g_currentMode == MODE_FM) {
-    g_displayFrequency =  freq / 100;
-    drawSegmentText(String(g_displayFrequency, 2), "188.88", xOffset);
-    g_tft.setTextDatum(BC_DATUM);
-    g_tft.setTextSize(2);
-    if (g_isScreenSaverActive) {
-      g_tft.setTextColor(TFT_DARKCYAN, TFT_BLACK);
-      g_tft.drawString("MHz", g_saverX + 165, g_saverY + 38);
-    } else {
-      g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-      g_tft.drawString("MHz", g_freqDisplayX + 215 + xOffset, g_freqDisplayY + 50); // 60 position of the MHz label in FM
+void drawRadio(const UiState &s, bool full) {
+  bool isVertical = s.isVertical, isFm = s.mode == MODE_FM, isPreset = s.isFmPresetMode;
+  if (full) {
+    uiDrawSMeterScale(tft, 0, isVertical ? 41 : 40);
+    meterSegments = -1;
+  }
+
+  char frequency[16], recall[24] = "", text[16];
+  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  uint16_t color = s.isRecallPending ? UI_BLUE : UI_WHITE;
+  if (s.hasRecall) {
+    formatFrequency(text, s.recallFrequency, s.recallBandType, s.recallMode, 0);
+    snprintf(recall, sizeof(recall), "RCL %s", text);
+  }
+  int mark = -1;
+  if (isSsb(s.mode) && !s.isBfoActive) mark = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
+  if (s.isBfoActive) {
+    snprintf(recall, sizeof(recall), "RX %s", frequency);
+    snprintf(frequency, sizeof(frequency), "%d", s.manualBfoHz);
+    color = UI_ORANGE;
+    unit = "Hz";
+  }
+
+  // FM: the station name, preset name and STEREO badge take the left of the frequency
+  int freqX = isVertical ? 0 : isFm ? 150 : 80;
+  int freqW = isVertical ? 240 : isFm ? 170 : 240;
+  if (stale(W_FREQ, "%s|%u|%d", frequency, color, mark))
+    uiDrawFrequency(tft, freqX, freqW, isVertical ? 233 : 313, 43, frequency, color, mark);
+
+  const char *band = isFm && s.rdsClock[0] ? s.rdsClock : s.bandName;
+  if (isPreset) drawBadges(isVertical ? 4 : 2, isVertical ? 88 : 4, isVertical ? 4 : 2, isVertical ? 110 : 26, band,
+                           s.isStereo ? "ST" : "MONO", UI_RED);
+  else drawBadges(isVertical ? 4 : 2, isVertical ? 88 : 4, isVertical ? 4 : 2, isVertical ? 110 : 26, band, s.modeName, UI_BADGE);
+
+  drawLowerText(s, recall);
+
+  if (!isPreset) {
+    bool isUnitHidden = isVertical && isFm && s.rdsText[0] && s.adjust;
+    int x = !isVertical ? (isFm ? 116 : 50) : isFm ? 130 : 110;
+    int baseline = !isVertical ? 39 : isFm ? 98 : 140;
+    if (stale(W_UNIT, "%s|%d", unit, isUnitHidden)) {
+      tft.fillRect(x, baseline - 11, 28, 15, UI_BG); // the filter starts at 160
+      if (!isUnitHidden) uiDrawText(tft, x, baseline, unit, UI_FONT_SMALL, UI_GREY);
     }
+  }
+  if (isFm) {
+    if (isPreset) drawPresetName(s, isVertical ? 56 : 52, isVertical ? 104 : 39, isVertical ? 100 : 96);
+    else if (stale(W_STEREO, "%d", s.isStereo))
+      uiDrawBadge(tft, isVertical ? 2 : 52, isVertical ? 130 : 26, isVertical ? 50 : 58, isVertical ? 14 : 18,
+                  s.isStereo ? "STEREO" : "MONO", UI_RED);
+    int x = isVertical ? 56 : 52, baseline = !isVertical ? 17 : isPreset ? 119 : 99;
+    if (stale(W_RDS_NAME, "%s", s.rdsName) && !(isVertical && s.adjust)) uiDrawInfo(tft, x, baseline, isVertical ? 76 : 96, s.rdsName, UI_ORANGE);
+  }
+
+  drawFilter(s, isVertical ? 160 : 240, isVertical ? 86 : 48);
+  drawBattery(s, isVertical ? 176 : 254, isVertical ? 122 : 86);
+  meterSegments = uiDrawSMeter(tft, 0, isVertical ? 41 : 40, s.meterRssi, isFm, meterSegments);
+}
+
+// ---------------------------------------------------------------------------------------- lists and keypad
+
+const char *listTitle(uint8_t layout) {
+  switch (layout) {
+    case LAYOUT_HAM_BANDS: return "HAM RADIO BAND";
+    case LAYOUT_BANDS: return "BAND";
+    case LAYOUT_MODES: return "MODE";
+    case LAYOUT_BANDWIDTH_AM: return "AM WIDTH in kHz";
+    case LAYOUT_BANDWIDTH_FM: return "FM WIDTH in kHz";
+    case LAYOUT_BANDWIDTH_SSB: return "SSB WIDTH in kHz";
+    case LAYOUT_STEP_AM: return "AM CH STEP";
+    case LAYOUT_STEP_FM: return "FM CH STEP";
+  }
+  return "";
+}
+
+void drawListScreen(const UiState &s, bool full) {
+  bool isVertical = s.isVertical;
+  bool isBandList = s.layout == LAYOUT_BANDS || s.layout == LAYOUT_HAM_BANDS;
+  bool hasTopKeys = s.layout == LAYOUT_BANDS && !isVertical; // CB and GEN, top right
+  if (full) {
+    if (isBandList) uiDrawPopup(tft, 0, 46, screenWidth(s), screenHeight(s) - 46, nullptr);
+    else uiDrawPopup(tft, isVertical ? 8 : 20, 62, isVertical ? 224 : 280, isVertical ? 240 : 176, nullptr);
+    uiDrawTitleBar(tft, isBandList ? 4 : isVertical ? 12 : 24, isBandList ? 50 : 66,
+                   hasTopKeys ? 232 : isBandList ? screenWidth(s) - 8 : isVertical ? 216 : 272, 22, listTitle(s.layout));
+  }
+  char frequency[16];
+  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  if (stale(W_FREQ, "%s", frequency)) {
+    uiDrawFrequency(tft, isVertical || hasTopKeys ? 0 : 80, hasTopKeys ? 236 : 240, isVertical || hasTopKeys ? 233 : 313, 43,
+                    frequency, UI_WHITE);
+    drawn[W_BAND] = drawn[W_MODE] = drawn[W_UNIT] = 0; // portrait: the badges are just below
+  }
+  // BAND and HAM keys start too high for the badges
+  if (!isBandList) {
+    drawBadges(isVertical ? 4 : 2, isVertical ? 44 : 4, isVertical ? 52 : 2, isVertical ? 44 : 26, s.bandName, s.modeName,
+               UI_BADGE);
+    if (stale(W_UNIT, "%s", unit)) {
+      int x = isVertical ? 200 : 50, baseline = isVertical ? 57 : 39;
+      tft.fillRect(x, baseline - 11, 28, 15, UI_BG);
+      uiDrawText(tft, x, baseline, unit, UI_FONT_SMALL, UI_GREY);
+    }
+  }
+  drawKeys(s, s.layout, W_KEY);
+}
+
+void drawKeypad(const UiState &s, bool full) {
+  int width = screenWidth(s);
+  if (full) uiDrawPopup(tft, 0, s.isVertical ? 118 : 78, width, screenHeight(s) - (s.isVertical ? 118 : 78), nullptr);
+  if (stale(W_TITLE, "%d", s.isKeypadRejected)) {
+    tft.drawFastHLine(0, 20, width, UI_BG); // descenders of the rejection text
+    uiDrawTitleBar(tft, 0, 0, width, 20, s.isKeypadRejected ? "Freq. not supported" : "FREQUENCY");
+    if (s.isKeypadRejected) tft.drawRect(0, 0, width, 20, UI_RED);
+  }
+
+  char text[16] = "0";
+  const char *unit = "";
+  float entry = s.keypadEntry, value = entry / 10 + s.keypadFraction;
+  bool isValid = (value > 0 && value < 31) || (value >= 64 && value <= 108) || (value > 152 && value <= 30000);
+  if (entry > 0) {
+    if (s.hasDecimalPoint) {
+      unit = "MHz";
+      if (s.keypadDivisor == 10) snprintf(text, sizeof(text), "%.0f.", entry / 10);
+      else snprintf(text, sizeof(text), "%.*f", s.keypadDivisor == 100 ? 1 : 2, value);
+    } else {
+      int thousands = entry / 10000;
+      int remainder = (entry - thousands * 10000) / 10;
+      if (value < 153) {
+        snprintf(text, sizeof(text), "%d", remainder);
+        if ((value > 0 && value < 31) || (value >= 64 && value <= 108)) unit = "MHz";
+      } else {
+        unit = "kHz";
+        if (value < 1000) snprintf(text, sizeof(text), "%d", remainder);
+        else snprintf(text, sizeof(text), "%d %03d", thousands, remainder);
+      }
+    }
+  }
+  if (stale(W_ENTRY, "%s|%s|%d", text, unit, isValid))
+    uiDrawEntryField(tft, 2, 26, width - 4, 48, text, unit, !isValid);
+  drawKeys(s, LAYOUT_KEYPAD, W_KEY);
+}
+
+// ---------------------------------------------------------------------------------------- memory list
+
+const int CELL_W = 12;  // the name being edited keeps fixed cells
+
+void drawMemory(const UiState &s, bool full) {
+  int width = screenWidth(s);
+  if (stale(W_TITLE, "%d", s.isPresetBank)) {
+    uiDrawTitleBar(tft, 0, 0, width, 20, s.isPresetBank ? "PRESETS" : s.isVertical ? "MEMORY" : "MEMORY CH LIST");
+    drawn[W_BAND] = drawn[W_MODE] = 0;  // in portrait the badges are on the title bar
+  }
+
+  char frequency[16];
+  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  if (stale(W_FREQ, "%s", frequency))
+    uiDrawFrequency(tft, s.isVertical ? 0 : 80, 240, s.isVertical ? 233 : 313, 69, frequency, UI_WHITE);
+  if (s.isVertical) {
+    drawBadges(2, 1, 194, 1, s.bandName, s.modeName, UI_BADGE);
   } else {
-    if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-      g_displayFrequency =  freq;
-      drawSegmentText(String(g_displayFrequency, 0), "1888", xOffset);
-      g_tft.setTextDatum(BC_DATUM);
-      g_tft.setTextSize(2);
-      if (g_isScreenSaverActive) {
-        g_tft.setTextColor(TFT_DARKCYAN, TFT_BLACK);
-        g_tft.drawString("MHz", g_saverX + 165, g_saverY + 38);
+    drawBadges(2, 30, 2, 52, s.bandName, s.modeName, UI_BADGE);
+    if (stale(W_UNIT, "%s", unit)) {
+      tft.fillRect(50, 54, 28, 15, UI_BG);
+      uiDrawText(tft, 50, 65, unit, UI_FONT_SMALL, UI_GREY);
+    }
+  }
+
+  int rows = s.isVertical ? 4 : 3;
+  for (int k = 0; k < rows; k++) {
+    const UiMemoryRow &row = s.rows[k];
+    int y = MEMORY_ROWS_Y + k * 40;
+    bool isCurrent = k == 1, isEdited = isCurrent && s.isMemoryEdit;
+    UiRowState state = isCurrent && s.isMemoryDelete ? UI_ROW_DELETE
+                       : isCurrent || s.tappedRow == k ? UI_ROW_CURRENT
+                                                       : UI_ROW_NORMAL;
+    char number[8] = "", text[20] = "", name[21] = "";
+    if (row.number) {
+      snprintf(number, sizeof(number), "%u", row.number);
+      if (row.frequency > 0) {
+        if (row.isFm || row.frequency < 109) snprintf(text, sizeof(text), "%.2f MHz", row.frequency);
+        else snprintf(text, sizeof(text), "%.0f kHz", row.frequency);
+        strlcpy(name, row.name, sizeof(name));
       } else {
-        g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-        g_tft.drawString("kHz", g_freqDisplayX + 215 + xOffset, g_freqDisplayY + 60);
-      }
-    } else {
-      g_displayFrequency =  freq / 1000;
-      drawSegmentText(String(g_displayFrequency, 3), "88.888", xOffset);
-      g_tft.setTextDatum(BC_DATUM);
-      g_tft.setTextSize(2);
-      if (g_isScreenSaverActive) {
-        g_tft.setTextColor(TFT_DARKCYAN, TFT_BLACK);
-      g_tft.drawString("MHz", g_saverX + 165, g_saverY + 38);
-      } else {
-        g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-        g_tft.drawString("MHz", g_freqDisplayX + 215 + xOffset, g_freqDisplayY + 60);
+        strcpy(name, "empty");
       }
     }
+    if (isEdited) name[0] = 0;
+    const char *band = row.number && row.frequency > 0 ? row.band : "";
+    // portrait cells start at x 0, under the number
+    if (isEdited && s.isVertical) number[0] = 0;
+    if (stale(W_ROW + k, "%s|%s|%s|%s|%s|%d|%d", number, text, name, band, row.number ? row.mode : "", state, isEdited)) {
+      uiDrawMemoryRow(tft, y, width, number, text, name, band, row.number ? row.mode : "", state);
+      if (isEdited) drawn[W_CELLS] = 0;
+    }
+  }
+
+  if (s.isMemoryEdit) {
+    const UiMemoryRow &row = s.rows[1];
+    int x = s.isVertical ? 0 : 40, y = MEMORY_ROWS_Y + 40;
+    if (stale(W_CELLS, "%s|%u", row.name, s.editCursor)) {
+      tft.fillRect(x, y + 21, 20 * CELL_W + 1, 18, UI_ROW_SEL);
+      for (int i = 0; i < 20 && row.name[i]; i++) {
+        char letter[2] = {row.name[i], 0};
+        uiDrawText(tft, x + i * CELL_W + CELL_W / 2, y + 33, letter, UI_FONT_SMALL, UI_WHITE, UI_CENTER);
+      }
+      drawn[W_CURSOR] = 0;
+    }
+    bool isLit = millis() % 400 < 200;
+    if (stale(W_CURSOR, "%d", isLit))
+      tft.fillRect(x + s.editCursor * CELL_W + 1, y + 36, CELL_W - 2, 3, isLit ? UI_WHITE : UI_ROW_SEL);
+  }
+  drawKeys(s, LAYOUT_MEMORY, W_KEY);
+}
+
+// ---------------------------------------------------------------------------------------- setup
+
+// True if a row changed
+bool drawSetup(const UiState &s) {
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "RESET"};
+  int width = screenWidth(s);
+  bool isChanged = false;
+  if (stale(W_TITLE, "%u|%u", s.setupPage, s.lastSetupPage)) {
+    char title[20];
+    snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
+    uiDrawTitleBar(tft, 0, 0, width, 20, title);
+  }
+  for (int r = 0; r < SETUP_ROWS; r++) {
+    const UiSetupRow &row = s.setup[r];
+    int y = SETUP_ROWS_Y + r * 40;
+    if (!stale(W_ROW + r, "%s|%s|%d", row.name ? row.name : "", row.value, row.isChanged)) continue;
+    isChanged = true;
+    tft.fillRect(0, y, width, 40, UI_BG);
+    if (!row.name) continue;
+    tft.fillRect(1, y + 1, width - 2, 38, UI_KEY_MID);
+    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, UI_WHITE);
+    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, UI_ORANGE, UI_RIGHT);
+    if (row.isChanged) {
+      tft.drawRect(1, y + 1, width - 2, 38, UI_ORANGE);
+      tft.drawRect(2, y + 2, width - 4, 36, UI_ORANGE);
+    }
+  }
+  drawKeys(s, LAYOUT_SETUP, W_KEY);
+  return isChanged;
+}
+
+void drawDialog(const UiState &s, bool full) {
+  static const char *const TITLES[] = {"", "MENU CLEAR?", "SAVE CHANGES?", "REBOOT NOW?", "REBOOTING..."};
+  int x = s.isVertical ? 0 : 40;
+  if (full) uiDrawPopup(tft, x, 40, 240, 120, TITLES[s.dialog]);
+  if (s.dialog == DIALOG_REBOOTING) return;
+  drawKeys(s, LAYOUT_CONFIRM, W_KEY + 8);
+}
+
+// ---------------------------------------------------------------------------------------- scope
+
+// 1, 2 or 5 times a power of ten, at least 40 columns apart
+int tickSpacing(float unitsPerColumn) {
+  for (int decade = 1;; decade *= 10)
+    for (int factor : {1, 2, 5})
+      if (factor * decade >= 40 * unitsPerColumn) return factor * decade;
+}
+
+void drawScope(const UiState &s, bool full) {
+  bool isVertical = s.isVertical;
+  int width = screenWidth(s), shift = isVertical ? 40 : 0, base = scanBaseY(isVertical);
+
+  char title[24];
+  snprintf(title, sizeof(title), isVertical ? "%s" : "%s BAND SCOPE", s.bandName);
+  if (stale(W_TITLE, "%s", title)) {
+    tft.fillRect(0, 2, isVertical ? 70 : 156, 22, UI_BG);
+    uiDrawText(tft, 4, 18, title, UI_FONT_KEY, UI_WHITE);
+  }
+  char frequency[16];
+  // the sweep zeroes the BFO, so SSB is shown like AM
+  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode == MODE_FM ? MODE_FM : MODE_AM, 0);
+  if (stale(W_FREQ, "%s", frequency))
+    uiDrawFrequency(tft, isVertical ? 70 : 156, isVertical ? 170 : 164, isVertical ? 233 : 313, isVertical ? 40 : 41, frequency, UI_WHITE);
+  if (stale(W_UNIT, "%s", unit)) {
+    tft.fillRect(42, 26, 28, 15, UI_BG);
+    uiDrawText(tft, 42, 37, unit, UI_FONT_SMALL, UI_GREY);
+  }
+  if (stale(W_MODE, "%s", s.modeName)) uiDrawBadge(tft, 4, 25, 36, 16, s.modeName, UI_BADGE);
+
+  static const char *const LABELS[] = {"STEP", "MODE", "RSSI", "SNR"};
+  char values[4][12];
+  int stepKHz = s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10;
+  snprintf(values[0], 12, isVertical ? "%dk" : "%dkHz", stepKHz);
+  strlcpy(values[1], s.modeName, 12);
+  snprintf(values[2], 12, "%d", s.scanRssi);
+  snprintf(values[3], 12, "%udB", s.scanSnr);
+  for (int i = 0; i < 4; i++)
+    if (stale(W_READOUT + i, "%s", values[i])) uiDrawReadout(tft, i * width / 4, 44, width / 4, LABELS[i], values[i]);
+
+  float step = s.scanStepPerColumn;
+  float left = s.scanOrigin + (shift - 159 + s.scanOffsetColumns) * step;  // frequency of column 0
+  int spacing = tickSpacing(step);
+  UiScopeTick ticks[16];
+  char tickText[16][8];
+  int tickCount = 0;
+  bool isLine[320];
+  for (int x = 0; x < width; x++) {
+    float at = left + x * step;
+    isLine[x] = floorf(at / spacing) != floorf((at - step) / spacing);
+    if (!isLine[x] || x < 16 || x > width - 17 || tickCount == 16) continue;
+    int value = int(floorf(at / spacing)) * spacing;
+    if (s.mode == MODE_FM) snprintf(tickText[tickCount], 8, "%.*f", spacing % 10 ? 2 : 1, value / 100.0f);
+    else snprintf(tickText[tickCount], 8, "%d", value);
+    ticks[tickCount] = {int16_t(x), tickText[tickCount]};
+    tickCount++;
+  }
+
+  char grid[20], span[32];
+  snprintf(grid, sizeof(grid), "GRID %ld dBuV", lroundf(30 / s.scanPixelsPerDbuv));
+  float spanUnits = width * step;
+  char ratio[8];
+  if (step >= 1) snprintf(ratio, sizeof(ratio), "1:%d", int(step));
+  else snprintf(ratio, sizeof(ratio), "x%d", int(1 / step));
+  if (s.mode == MODE_FM) snprintf(span, sizeof(span), "SPAN %.1fMHz  %s", spanUnits / 100, ratio);
+  else snprintf(span, sizeof(span), "SPAN %.0fkHz  %s", spanUnits, ratio);
+  if (stale(W_FRAME, "%d|%s|%s|%.3f|%d", s.scanCursor, grid, span, left, spacing))
+    uiDrawScopeFrame(tft, width, SCAN_TOP_Y, base, s.scanCursor, grid, span, ticks, tickCount);
+
+  bool isEndShown = s.scanBandEnd < width - 5, isBeginShown = s.scanBandStart > 5;
+  bool isEndDirty = false, isBeginDirty = false;
+  if (stale(W_BAND_LABELS, "%d|%d|%s", s.scanBandStart, s.scanBandEnd, s.bandName))
+    memset(drawnColumn, 0xFF, sizeof(drawnColumn)); // a band label that moved leaves no other trace
+  for (int x = 0; x < width; x++) {
+    bool isOutside = x <= s.scanBandStart || x >= s.scanBandEnd;
+    int height = isOutside ? 0 : constrain(base - g_scanRssiY[x], 0, base - SCAN_TOP_Y);
+    int snr = isOutside ? 0 : min<int>(g_scanSnr[x], 31);
+    bool isMarked = g_isScanColumnMarked[x];
+    bool isCursor = x == s.scanCursor;
+    uint16_t packed = height | snr << 8 | isLine[x] << 13 | isCursor << 14 | isMarked << 15;
+    if (drawnColumn[x] == packed) continue;
+    drawnColumn[x] = packed;
+    UiScopeColumn column = {int16_t(height), uint8_t(snr), isLine[x], isCursor};
+    uiDrawScopeColumn(tft, x, SCAN_TOP_Y, base, column);
+    if (isMarked && !isCursor) {
+      tft.drawPixel(x, SCAN_TOP_Y + 2, UI_ORANGE);
+      tft.drawPixel(x, SCAN_TOP_Y + 4, UI_ORANGE);
+    }
+    if (x >= s.scanBandEnd && x < s.scanBandEnd + 50) isEndDirty = true;
+    if (x <= s.scanBandStart && x > s.scanBandStart - 50) isBeginDirty = true;
+  }
+  // the labels sit on the columns: draw them again after those
+  if (isEndShown && isEndDirty) {
+    glcd(s.scanBandEnd + 5, 105, "END OF", UI_GREY);
+    glcd(s.scanBandEnd + 5, 115, "BAND", UI_GREY);
+    glcd(s.scanBandEnd + 5, 125, s.bandName, UI_GREY);
+  }
+  if (isBeginShown && isBeginDirty) {
+    glcd(s.scanBandStart - 5, 105, "BEGIN", UI_GREY, TR_DATUM);
+    glcd(s.scanBandStart - 5, 115, "BAND", UI_GREY, TR_DATUM);
+    glcd(s.scanBandStart - 5, 125, s.bandName, UI_GREY, TR_DATUM);
+  }
+  drawKeys(s, LAYOUT_SCAN, W_KEY);
+}
+
+// ---------------------------------------------------------------------------------------- info, splash, saver
+
+void drawLogo(int x, int y) { tft.pushImage(x, y, LOGO_WIDTH, LOGO_HEIGHT, logo); }
+
+// Static: the values were gathered when the screen was opened
+void drawInfo(const UiState &s, bool full) {
+  if (!full) return;
+  int width = screenWidth(s);
+  uiDrawTitleBar(tft, 0, 0, width, 20, "INFO");
+  glcd(width / 2, 24, "Software V" FW_VERSION " " FW_DATE, UI_WHITE, TC_DATUM);
+  int item = 0;
+  auto add = [&](const char *caption, const char *format, ...) {
+    char value[24];
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(value, sizeof(value), format, arguments);
+    va_end(arguments);
+    int x = item % 2 ? width / 2 + 2 : 3, y = 38 + item / 2 * 10;
+    glcd(x, y, caption, UI_ORANGE);
+    glcd(x + (s.isVertical ? 54 : 72), y, value, UI_WHITE);
+    item++;
+  };
+  add("Mode", "%s", s.preferredModeName);
+  if (s.mode == MODE_FM) add("Freq", "%.1f MHz", s.frequency / 100);
+  else add("Freq", "%.0f kHz", s.frequency);
+  add("RSSI", "%u dBuV", s.rssi);
+  add("SNR", "%u dB", s.snr);
+  add("Audio", "%s", s.mode != MODE_FM ? "-" : s.isStereo ? "STEREO" : "MONO");
+  add("Band", "%u %s", s.bandIndex, s.bandName);
+  add("LNA gain", "%u/%u", s.lnaGain, s.attenuator);
+  add("AF gain", "%u", s.volume);
+  add("AGC", "%s", s.isAgcEnabled ? "ON" : "OFF");
+  add("BFO", "%s", s.isBfoActive ? "ON" : "OFF");
+  add("AVC max", "%u", s.avcMaxGain);
+  add("Ant cap", "%u", s.antennaCapacitor);
+  add("W SSB", "%s kHz", s.ssbBandwidthName);
+  add("W AM", "%s kHz", s.amBandwidthName);
+  add("W FM", "%s kHz", s.fmBandwidthName);
+  add("MW step", "%u kHz", s.mwStepKHz);
+  add("AM step", "%u kHz", s.swStepKHz);
+  add("SSB dial", "1 kHz");
+  add("FM step", "%u kHz", s.fmStep10KHz * 10);
+  add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
+  add("EEPROM", "%u B", s.eepromSize);
+  add("Free", "%u B", s.eepromFree);
+  add("Settings", "%u@%u", s.settingsSize, s.settingsOffset);
+  add("Memories", "%u@%u", s.memorySize, s.memoryOffset);
+  drawLogo((width - LOGO_WIDTH) / 2, s.isVertical ? 200 : 159);
+}
+
+void drawSplash(const UiState &s, bool full) {
+  if (full) {
+    drawLogo(s.isVertical ? 84 : 213, s.isVertical ? 232 : 35);
+    uiDrawText(tft, 7, 56, "SI4735/32 DSP Radio", UI_FONT_KEY, UI_WHITE);
+    uiDrawText(tft, 7, 80, "Version " FW_VERSION, UI_FONT_SMALL, UI_WHITE);
+    uiDrawText(tft, 7, 100, FW_DATE, UI_FONT_SMALL, UI_WHITE);
+    uiDrawText(tft, 7, 126, "QEX Team MOD", UI_FONT_SMALL, UI_WHITE);
+    if (s.isVertical) {
+      glcd(0, 200, "PRESS & HOLD ENCODER TO", UI_BLUE);
+      glcd(0, 210, "LOAD DEFAULT SETTINGS", UI_BLUE);
+      glcd(0, 222, "TAP & HOLD ON DISPLAY TO ROTATE", UI_BLUE);
+    } else {
+      glcd(0, 220, "PRESS & HOLD ENCODER TO LOAD DEFAULT SETTINGS", UI_BLUE);
+      glcd(0, 230, "TAP & HOLD ON DISPLAY TO ROTATE SCREEN", UI_BLUE);
+    }
+  }
+  if (!stale(W_STATUS, "%u|%u", s.splash, s.chipAddress)) return;
+  char text[32];
+  if (s.splash == SPLASH_DEMO) {
+    uiDrawText(tft, 7, 170, "Si4735/32 not detected", UI_FONT_SMALL, UI_RED);
+    uiDrawText(tft, 7, 190, "DEMO MODE", UI_FONT_SMALL, UI_RED);
+  } else if (s.splash == SPLASH_CHIP) {
+    snprintf(text, sizeof(text), "Si473X addr : %X", s.chipAddress);
+    uiDrawText(tft, 7, 170, text, UI_FONT_SMALL, UI_BLUE);
+  } else if (s.splash == SPLASH_EEPROM_FAILED) {
+    uiDrawText(tft, 7, 170, "failed to initialise EEPROM", UI_FONT_SMALL, UI_RED);
   }
 }
 
-//=======================================================================================
-void drawFrequencyPanel() {
-  //=======================================================================================
-  g_tft.fillRect(g_freqDisplayX, g_freqDisplayY, 240, 86, TFT_BLACK);
+// The box that the sweep runs around
+const int SAVER_W = 236;
+const int SAVER_H = 64;
 
-  g_tft.setTextSize(1);
-  g_tft.setTextDatum(BC_DATUM);
-  
-  // BAND
-  g_tft.setTextColor(2031, TFT_BLACK);
-  g_tft.drawString(g_bands[g_bandIndex].bandName, g_freqDisplayX + 180, g_freqDisplayY + 15);
-  g_tft.drawRect(g_freqDisplayX + 160, g_freqDisplayY + 2, 39, 16, 2031);
-  
-  // MODE
-  g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-  g_modeText = modeLabels[g_currentMode];
-  if ((g_modeText == "USB") and (g_isCwShiftActive == true)) g_modeText = "CW-U";
-  g_tft.drawString(g_modeText, g_freqDisplayX + 95, g_freqDisplayY + 15);
-  g_tft.drawRect(g_freqDisplayX + 80, g_freqDisplayY + 2, 29, 16, TFT_YELLOW);
-  
-  //BANDW
-  if (g_currentMode == MODE_AM) g_bandwidthText = amBandwidthLabels[g_amBandwidthIndex];
-  if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) g_bandwidthText = ssbBandwidthLabels[g_ssbBandwidthIndex];
-  if (g_currentMode == MODE_FM) g_bandwidthText = fmBandwidthLabels[g_fmBandwidthIndex];
-  g_tft.setTextColor(64799, TFT_BLACK);
-  if (g_bandwidthText == "AUTO") {
-    g_tft.drawString("W AUTO", g_freqDisplayX + 135, g_freqDisplayY + 15);
-  } else g_tft.drawString("W" + g_bandwidthText + "kHz", g_freqDisplayX + 135, g_freqDisplayY + 15);
-  g_tft.drawRect(g_freqDisplayX + 110, g_freqDisplayY + 2, 49, 16, 64799);
-  
-  // STEP
-  g_tft.setTextColor(TFT_SKYBLUE, TFT_BLACK);
-  if (g_currentMode == MODE_FM) {
-    g_tft.drawString(String((g_bands[g_bandIndex].currentStep) * 10) + "kHz", g_freqDisplayX + 220, g_freqDisplayY + 15);
-  } else  g_tft.drawString(String(g_bands[g_bandIndex].currentStep) + "kHz", g_freqDisplayX + 220, g_freqDisplayY + 15);
-  g_tft.drawRect(g_freqDisplayX + 200, g_freqDisplayY + 2, 39, 16, TFT_SKYBLUE);
-
-  // FREQ
-  updateFrequencyDisplay();
+void drawSaver(const UiState &s, bool full) {
+  static uint32_t movedMs, sweptMs;
+  static int x, y, phase;
+  if (s.isSaverBlank) return;
+  uint32_t now = millis();
+  if (full || now - movedMs > 15000) {
+    movedMs = now;
+    tft.fillScreen(UI_BG);
+    x = random(screenWidth(s) - SAVER_W + 1);
+    y = random(screenHeight(s) - SAVER_H + 1);
+    char frequency[16];
+    const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode == MODE_FM ? MODE_FM : MODE_AM, 0);
+    uiDrawFrequency(tft, x + 1, SAVER_W - 2, x + SAVER_W - 4, y + 44, frequency, UI_GREY);
+    uiDrawText(tft, x + SAVER_W - 6, y + 59, unit, UI_FONT_SMALL, UI_DIM, UI_RIGHT);
+    if (s.isBatteryShown) {
+      char text[8];
+      snprintf(text, sizeof(text), "%u%%", s.batteryPercent);
+      uiDrawBattery(tft, x + 4, y + 47, text, s.batteryPercent < 5 ? UI_RED : s.batteryPercent < 15 ? UI_ORANGE : UI_GREY);
+    }
+  }
+  if (now - sweptMs < 5) return;
+  sweptMs = now;
+  const int length = 2 * (SAVER_W + SAVER_H);
+  phase = (phase + 1) % length;
+  for (int i = 0; i < 63; i++) {
+    int shade = 31 - abs(i - 31);
+    int at = (phase + 3 * i) % length;
+    int px = at < SAVER_W ? at : at < SAVER_W + SAVER_H ? SAVER_W - 1 : at < 2 * SAVER_W + SAVER_H ? 2 * SAVER_W + SAVER_H - 1 - at : 0;
+    int py = at < SAVER_W ? 0 : at < SAVER_W + SAVER_H ? at - SAVER_W : at < 2 * SAVER_W + SAVER_H ? SAVER_H - 1 : length - 1 - at;
+    tft.drawPixel(x + px, y + py, tft.alphaBlend(shade * 8, UI_GREY, UI_BG));
+  }
 }
 
-//=======================================================================================
-void drawAgcBox() {
-  //=======================================================================================
-  uint16_t col = TFT_SILVER;
-  if (g_agcMode) col = 64528;
-  g_tft.setTextSize(1);
-  g_tft.setTextColor(col, TFT_BLACK);
-  g_tft.setTextDatum(BC_DATUM);
-  if (g_agcMode > 1) {
-    if (g_attenuatorIndex > 9) g_tft.drawString("ATT" + String(g_attenuatorIndex), g_freqDisplayX + 60, g_freqDisplayY + 15); else g_tft.drawString("ATT " + String(g_attenuatorIndex), g_freqDisplayX + 60, g_freqDisplayY + 15);
-  } else g_tft.drawString(" AGC ", g_freqDisplayX + 60, g_freqDisplayY + 15);
-  g_tft.drawRect(g_freqDisplayX + 40, g_freqDisplayY + 2, 39, 16, col);
+}  // namespace
+
+void displayInit() {
+  tft.init();
+  tft.setRotation(1);
+  tft.fillScreen(UI_BG);
 }
 
-//=======================================================================================
-void drawBfoStepBox() {
-  //=======================================================================================
-  uint16_t col = TFT_SILVER;
-  if ((g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) and g_manualBfoHz) col = TFT_ORANGE;
-  g_tft.setTextSize(1);
-  g_tft.setTextColor(col, TFT_BLACK);
-  g_tft.setTextDatum(BC_DATUM);
-  if (g_isBfoActive) {
-#ifdef USE_CRYSTAL
-    g_tft.drawString(String(g_manualBfoStepHz) + " Hz", g_freqDisplayX + 20, g_freqDisplayY + 15);
+void render(const UiState &s) {
+  static uint32_t shown = 0xFFFFFFFF;
+  // FM and the preset mode move the widgets of the main pages
+  bool isMainPage = s.screen == SCREEN_MAIN || s.screen == SCREEN_SECOND;
+  uint32_t wanted = s.screen | s.layout << 4 | s.dialog << 12 | uint32_t(s.isBatteryShown) << 8 | uint32_t(s.isVertical) << 15 | uint32_t(s.repaintSeq) << 16;
+  if (isMainPage) wanted |= uint32_t(s.mode == MODE_FM) << 10 | uint32_t(s.isFmPresetMode) << 11 | uint32_t(s.isBfoActive) << 9;
+  bool full = wanted != shown;
+  if (full) {
+    MEASURE_RENDER;
+    shown = wanted;
+    memset(drawn, 0, sizeof(drawn));
+    memset(drawnColumn, 0xFF, sizeof(drawnColumn));
+    tft.setRotation(s.isVertical ? 0 : 1);
+    tft.fillScreen(UI_BG);
+  }
+
+  switch (s.screen) {
+    case SCREEN_SPLASH: drawSplash(s, full); break;
+    case SCREEN_MAIN:
+    case SCREEN_SECOND:
+      drawRadio(s, full);
+      drawKeys(s, s.layout, W_KEY);
+      break;
+    case SCREEN_LIST: drawListScreen(s, full); break;
+    case SCREEN_KEYPAD: drawKeypad(s, full); break;
+    case SCREEN_MEMORY: drawMemory(s, full); break;
+    case SCREEN_SETUP: {
+      bool isRowRedrawn = drawSetup(s);
+      if (!s.dialog) break;
+      if (isRowRedrawn) drawn[W_KEY + 8] = drawn[W_KEY + 9] = 0; // the popup lies over the rows
+      drawDialog(s, full || isRowRedrawn);
+      break;
+    }
+    case SCREEN_SCOPE: drawScope(s, full); break;
+    case SCREEN_INFO: drawInfo(s, full); break;
+    case SCREEN_SAVER: drawSaver(s, full); break;
+  }
+}
+
+#ifdef UI_TEST
+void dumpScreen() {
+  uint16_t row[320];
+  Serial.printf("SCREEN %d %d\n", tft.width(), tft.height());
+  for (int32_t line = 0; line < tft.height(); line++) {
+    tft.readRect(0, line, tft.width(), 1, row);
+    // readRect returns byte-swapped words, so the bytes sent are big-endian RGB565.
+    Serial.write((const uint8_t *)row, tft.width() * 2);
+  }
+  Serial.print("\nEND\n");
+}
 #endif
-  } else {
-    g_tft.drawString(" BFO ", g_freqDisplayX + 20, g_freqDisplayY + 15);
-  }
-  g_tft.drawRect(g_freqDisplayX, g_freqDisplayY + 2, 39, 16, col);
-}
-
-//=======================================================================================
-void drawStippledRect(int x, int y, int w, int h, uint16_t color) {
-  //=======================================================================================
-  bool rowPhase = 0;
-  for (int i = x; i < x + w; i++) {
-    for (int j = y; j < y + h; j += 2) {
-      g_tft.drawPixel(i, j + rowPhase, color);
-    }
-    rowPhase = !rowPhase;
-  }
-}
-
-/* Text output library for TFT_eSPI
- *  23.01.2022 Bernard Binns
- */
-
-//=======================================================================================
-void tftTextSetSize(float size) {
-  //=======================================================================================
-  g_textSize = size;
-}
-
-//=======================================================================================
-void tftTextSetColor(uint16_t color, int32_t back) {
-  //=======================================================================================
-  g_textColor = color;
-  g_textBackColor = back;
-}
-
-//=======================================================================================
-void tftTextSetDatum(int datum) {
-  //=======================================================================================
-  g_textAlign = datum;
-}
-
-//=======================================================================================
-void tftTextSetStyle(int style) {
-  //=======================================================================================
-  g_textStyle = style;
-  g_textCharWidth = 8 + (g_textFont * 4) + (2 * !(g_textStyle & 0x02)) + g_textFont;
-}
-
-//=======================================================================================
-void tftTextSetFont(int font) {
-  //=======================================================================================
-  g_textFont = font;
-  g_textCharWidth = 8 + (g_textFont * 4) + (2 * !(g_textStyle & 0x02)) + g_textFont;
-}
-
-//=======================================================================================
-void tftTextSetWindow(int startChar, int maxChars) {
-  //=======================================================================================
-  g_textStartChar = startChar;
-  g_textMaxChars = maxChars;
-}
-
-//=======================================================================================
-void tftTextPrint(String text, int x, int y) {
-  //=======================================================================================
-  int printLength = tftTextLength(text);
-  if (printLength > g_textMaxChars and g_textMaxChars) printLength = g_textMaxChars;
-  if (!printLength) return;
-  uint8_t glyphIndexes[printLength];
-  int textLength = 0;
-
-  for (int i = 0; i < text.length(); i++) {
-    uint8_t c = text[i];
-    if (c < 32 or c > 127) c = 32; // the glyph tables only cover 32..127
-    if (textLength >= g_textStartChar and ((textLength - g_textStartChar) < g_textMaxChars or !g_textMaxChars)) glyphIndexes[textLength - g_textStartChar] = c - 32;
-    textLength++;
-  }
-  textLength -= g_textStartChar;
-  if (textLength > g_textMaxChars and g_textMaxChars) textLength = g_textMaxChars;
-
-  if (textLength) {
-
-    y -= (g_textSize * (12 + (g_textFont * 4)));
-    if (g_textAlign > 0) x -= g_textSize * g_textCharWidth * textLength;
-    if (g_textAlign == 0) x -= g_textSize * g_textCharWidth * textLength / 2;
-
-    for (int i = 0; i < textLength; i++) {
-      for (int column = 0; column < g_textCharWidth; column++) {
-        for (int byteIndex = 0; byteIndex < 2; byteIndex++ ) {
-          
-          unsigned short columnBits;
-          unsigned short previousColumnBits;
-          if (g_textFont) {
-            if (column > 10) {
-              columnBits = 0x00;
-            } else {
-              columnBits = tahoma15x16[(glyphIndexes[i] * 22) + (column * 2) + byteIndex];
-            }
-            if ((g_textStyle & 0x01) and column > 0 and column < 12) previousColumnBits = tahoma15x16[(glyphIndexes[i] * 22) + ((column - 1) * 2) + byteIndex];
-          } else {
-            if (column > 6) {
-              columnBits = 0x00;
-            } else {
-              columnBits = tahoma10x12[(glyphIndexes[i] * 14) + (column * 2) + byteIndex];
-            }
-            if ((g_textStyle & 0x01) and column > 0 and column < 8) previousColumnBits = tahoma10x12[(glyphIndexes[i] * 14) + ((column - 1) * 2) + byteIndex];
-          }
-                
-          for (int bit = 0; bit < (8 - (byteIndex * 4 * (1 - g_textFont))); bit++ ) {
-            bool isPixelOn = (columnBits >> bit) & 0x01;
-            if ((g_textStyle & 0x01) and column > 0 and column < (8 + (4 * g_textFont))) isPixelOn = isPixelOn | ((previousColumnBits >> bit) & 0x01);          
-            for (int sy = 0; sy < g_textSize; sy++) {
-              for (int sx = 0; sx < g_textSize; sx++) {
-              
-                if (isPixelOn) {
-                  g_tft.drawPixel(x + (i * g_textSize * g_textCharWidth) + (column * g_textSize) + sx, y + (byteIndex * g_textSize * 8) + (bit * g_textSize) + sy, g_textColor);
-                } else {
-                  if (g_textBackColor >= 0) g_tft.drawPixel(x + (i * g_textSize * g_textCharWidth) + (column * g_textSize) + sx, y + (byteIndex * g_textSize * 8) + (bit * g_textSize) + sy, g_textBackColor);
-                }
-              
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-//count the characters in a string. returns the number of characters
-//=======================================================================================
-int tftTextLength(String text) {
-  //=======================================================================================
-  return (int) text.length();
-}
-
-//width of a string with the current settings. returns the number of horizontal pixels
-//=======================================================================================
-int tftTextWidth(String text) {
-  //=======================================================================================
-  return (int) (tftTextLength(text) * g_textCharWidth * g_textSize);
-}
-
-//=======================================================================================
-void applyScreenRotation() {
-  //=======================================================================================
-  if (g_isScreenVertical) {
-    g_tft.setRotation(0);
-  } else {
-    g_tft.setRotation(1);
-  }
-  g_touch.setRotation(g_tft.getRotation());
-}
-
-//debug output of data to the screen
-//=======================================================================================
-void printDebugText(String text, int x, int y) {
-  //=======================================================================================
-  tftTextSetFont(TEXT_FONT_10X12);
-  tftTextSetSize(1);
-  tftTextSetColor(TFT_WHITE, TFT_BLACK);
-  tftTextSetDatum(TEXT_ALIGN_LEFT);
-  tftTextSetStyle(TEXT_STYLE_BOLD);
-  tftTextPrint(text, x, y);
-}
-
-//=======================================================================================
-void handleDigitTap() {
-  //=======================================================================================
-// digit selection
-      if ((g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) and ( g_touchX > 139) and (g_touchX < 219) and (g_touchY > 25) and (g_touchY < 60)) {
-        for (int n = 0 ; n <= LAST_DIGIT_INDEX ; n++) {
-          if ((g_touchX > (digitBoxes[n].xOffset) + (digitBoxes[n].xShift)) and (g_touchX < ((digitBoxes[n].xOffset) + (digitBoxes[n].width) + (digitBoxes[n].xShift))) and (g_touchY > (digitBoxes[n].yOffset) and (g_touchY < ((digitBoxes[n].yOffset) + (digitBoxes[n].height) )))) {
-            beep(1, 0);
-            delay(200);
-            if (g_isBfoActive == false) {
-              g_bfoTuneDigitIndex = n;
-              if (g_bfoTuneDigitIndex == 0)  g_bfoTuneStepHz = 1000;
-              if (g_bfoTuneDigitIndex == 1)  g_bfoTuneStepHz = 100;
-              if (g_bfoTuneDigitIndex == 2)  g_bfoTuneStepHz = 10;
-              updateFrequencyDisplay();
-            } else {
-              if (n == 1) g_si5351Step = 10;
-              if (n == 2) g_si5351Step = 1;
-              updateFrequencyDisplay();
-            }
-          }
-        }
-        g_touchX = g_touchY = 0;
-      }
-}
-
-//=======================================================================================
-void handleBatteryTap() {
-  //=======================================================================================
-// battery selection
-      if (( g_touchX > g_volumeBarX + 161) and (g_touchX < g_volumeBarX + 237) and (g_touchY > g_volumeBarY - 1) and (g_touchY < g_volumeBarY + 26)) {
-        beep(1, 0);
-        delay(200);
-        g_isBatteryShownInVolts = !g_isBatteryShownInVolts;
-        g_lastBatteryUpdateMs = 0;
-      }
-}
-
-//=======================================================================================
-void onLightButton() {
-  //=======================================================================================
-            if (g_isBrightnessControlDisabled) {
-              errorBeep();
-            } else {
-              if (g_isBrightnessAdjustActive == false)  {
-                g_isBrightnessAdjustActive = true;
-                if (g_isBfoActive) g_isBfoActive = false;
-                if (g_isFmPresetModeActive) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_ACTIVE);
-                drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_LIGHT, BUTTON_STATE_SELECTED);
-                g_previousBacklightDuty = g_backlightDuty;
-              }
-              else {
-                g_isBrightnessAdjustActive = false;
-                if (g_isFmPresetModeActive) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_SELECTED);
-                drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_LIGHT, BUTTON_STATE_NORMAL);
-              }
-            }
-}
-
-//=======================================================================================
-void applyBrightness() {
-  //=======================================================================================
-    if (g_backlightDuty < g_brightestBacklightDuty) g_backlightDuty = g_brightestBacklightDuty;
-    if (g_backlightDuty > g_dimmestBacklightDuty) g_backlightDuty = g_dimmestBacklightDuty;
-    g_previousBacklightDuty = g_backlightDuty;
-    ledcWrite(PIN_BACKLIGHT, g_backlightDuty);
-}

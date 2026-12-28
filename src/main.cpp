@@ -68,6 +68,7 @@
 //  |-----------------|--------------------------------------------------|
 
 #include "state.h"
+#include "control.h"
 #include "display.h"
 #include "radio.h"
 #include "input.h"
@@ -93,10 +94,8 @@ void setup() {
 
   int16_t si4735Addr = g_si4735.getDeviceI2CAddress(PIN_SI4735_RESET);
   beep(1, 200);
-  g_tft.init();
+  displayInit();
   g_touch.begin();
-  
-  g_tft.setRotation(1);
 
 #ifdef USE_SI5351
   g_si5351wire.output_enable(SI5351_CLOCK_OUTPUT, 1);
@@ -112,60 +111,26 @@ void setup() {
 
   if (!EEPROM.begin(EEPROM_SIZE))
   {
-    g_tft.fillScreen(TFT_BLACK);
-    g_tft.setCursor(0, 0);
-    g_tft.println(F("failed to initialise EEPROM"));
+    g_splash = SPLASH_EEPROM_FAILED;
+    publish();
     Serial.println(F("failed to initialise EEPROM"));
     while (1);
   }
 
-  g_tft.fillScreen(TFT_BLACK);
   delay(500);
-  
-  g_tft.setCursor(7, 50);
-  g_tft.setTextSize(1);// size changed from 2
-  g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-
   Serial.println("     SI4735/32 Radio");
   Serial.println("Version " FW_VERSION " " FW_DATE);
-
-  g_sprite.createSprite(265, 120);
-  g_sprite.fillScreen(COLOR_BACKGROUND);
-  g_sprite.pushImage(0, 0, 265, 120, (uint16_t *)logo);
- g_sprite.pushSprite(27, 35);
-  g_sprite.deleteSprite();
-  
-  g_tft.println("SI4735/32 DSP Radio");
-  g_tft.setCursor(7, 70);
-  g_tft.println(" Version " FW_VERSION);
-  g_tft.setCursor(7, 95);
-  g_tft.println(" " FW_DATE);
-  g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  g_tft.setCursor(7, 120);
-  g_tft.println("QEX Team MOD");
-  g_tft.setTextColor(TFT_CYAN, TFT_BLACK);
-  g_tft.setTextSize(1);
-  g_tft.setCursor(0, 220);
-  g_tft.println("PRESS & HOLD ENCODER TO LOAD DEFAULT SETTINGS");
-  g_tft.setCursor(0, 230);
-  g_tft.println("TAP & HOLD ON DISPLAY TO ROTATE SCREEN");
-  g_tft.setTextSize(1);// size changed from 2
-  g_tft.setCursor(7, 170);
+  publish();
   delay(2000);
-  g_tft.setTextColor(TFT_GREEN, TFT_BLACK);
   if ( si4735Addr == 0 ) {
-    g_tft.setTextColor(TFT_RED, TFT_BLACK);
-    g_tft.print("Si4735/32 not detected");
+    g_splash = SPLASH_DEMO;
     Serial.println("Si4735/32 not detected");
-    g_tft.setCursor(7, 185);
-    g_tft.print("DEMO MODE");
     Serial.println("DEMO MODE");
   } else {
-    g_tft.setTextColor(TFT_GREEN, TFT_BLACK);
-    g_tft.print("Si473X addr :  ");
-    g_tft.println(si4735Addr, HEX);
+    g_splash = SPLASH_CHIP;
+    g_chipAddress = si4735Addr;
   }
-
+  publish();
   delay(1500);
 
   if (EEPROM.read(EEPROM_SETTINGS_OFFSET) != g_settings.layoutMarker || digitalRead(PIN_ENCODER_SWITCH) == LOW) {
@@ -335,6 +300,8 @@ void setup() {
   g_currentFrequency = g_previousFrequency = g_bands[g_bandIndex].currentFreq;
   beep(2, 200);
   g_touchX = g_touchY = 0;
+  if (g_isBatteryShown) readBattery();
+  g_isSplashShown = false;
   showMainPage();
   g_si4735.setSeekFmSpacing(10);
   g_si4735.setSeekFmLimits(g_bands[0].minimumFreq, g_bands[0].maximumFreq);
@@ -347,11 +314,6 @@ void setup() {
 //=======================================================================================
 void loop() {
   //=======================================================================================
-  unsigned long now = millis();
-  if (((g_isMainPageShown == true) or (g_isSecondPageShown == true)) and (g_isBrightnessAdjustActive == false ) and (g_isSquelchButtonActive == false )) drawVolumeBar(g_si4735.getVolume());
-  if ((g_isSecondPageShown == true) and (g_isBrightnessAdjustActive)) drawBrightnessBar(g_backlightDuty);
-  if ((g_isSecondPageShown == true) and (g_isSquelchButtonActive)) drawSquelchBar(g_squelchThreshold);																		   
-
   updateSquelch();
 
   // Pressed will be set true is there is a valid touch on the screen
@@ -364,16 +326,12 @@ void loop() {
     if (g_isFmPresetModeActive or g_isRdsAlwaysOn) updateRds();
     if (g_isRecallTapPending and millis() - g_recallTapMs > 500) {
       g_isRecallTapPending = false;
-      updateFrequencyDisplay();
     }
-    if (g_isScanShown) {
-      if (g_isScanPaused) drawScanSignalReadout(); else advanceScan();
-    }
-    if (g_isFmPresetModeActive) scrollPresetName();
+    if (g_isScanShown and !g_isScanPaused) advanceScan();
     if (g_isMemoryEditActive) updateMemoryLabelEditor();
     endTransientMute();
     saveIfDue();
-//printDebugText(String(),0,230); //debuging
+    publish();
   }
   g_lastActivityMs = millis();
   
@@ -412,11 +370,7 @@ void loop() {
 
       if (g_isVolumeAdjustActive) {
         g_isVolumeAdjustActive = false;
-        updateFrequencyDisplay();
-        if (g_isScanShown) {
-          drawScanIndicators();
-          drawScanSignalReadout();
-        }
+        refreshFrequency();
       }
 
     }// end second layer
@@ -427,10 +381,6 @@ void loop() {
       handleSecondPageRecallTap();
       handleSecondPageButtons(PRESoff);
     } // end g_isSecondPageShown
-
-    if (g_isFourthPageShown) { //===============================================================
-
-    }
   }// end pressed
 
   if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) applyBfo(); // set BFO value in g_si4735
@@ -447,5 +397,6 @@ void loop() {
 
   if (g_attenuatorIndex != g_previousAttenuatorIndex) applyAttenuator();
 
+  publish();
   //=======================================================================================
 }// end loop

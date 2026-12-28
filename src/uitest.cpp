@@ -1,5 +1,6 @@
 #ifdef UI_TEST
-#include "state.h"
+#include "control.h"
+#include "display.h"
 #include "uitest.h"
 
 // The longest gap between two polls is the worst input latency.
@@ -16,20 +17,9 @@ static void printUiStats() {
   maxPassUs = maxRenderUs = 0;
 }
 
-static void dumpScreen() {
-  uint16_t row[320];
-  Serial.printf("SCREEN %d %d\n", g_tft.width(), g_tft.height());
-  for (int32_t line = 0; line < g_tft.height(); line++) {
-    g_tft.readRect(0, line, g_tft.width(), 1, row);
-    // readRect returns byte-swapped words, so the bytes sent are big-endian RGB565.
-    Serial.write((const uint8_t *)row, g_tft.width() * 2);
-  }
-  Serial.print("\nEND\n");
-  lastPollUs = 0; // the dump itself is not input latency
-}
-
 // Serial line commands (see tools/uitest.py):
-// "T x y" one touch, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats.
+// "T x y" one touch, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
+// "R" full repaint.
 bool uiTestPoll(uint16_t *x, uint16_t *y) {
   static char commandLine[32];
   static uint8_t commandLength = 0;
@@ -52,7 +42,11 @@ bool uiTestPoll(uint16_t *x, uint16_t *y) {
       *y = constrain(b, 0, g_touch.height() - 1);
       return true;
     }
-    if (commandLine[0] == 'S') dumpScreen();
+    if (commandLine[0] == 'S') {
+      dumpScreen();
+      lastPollUs = 0; // the dump itself is not input latency
+    }
+    else if (commandLine[0] == 'R') { g_repaintSeq++; publish(); }
     else if (commandLine[0] == 'P') printUiStats();
     else if (sscanf(commandLine, "E %d", &a) == 1) g_encoderSteps += a;
     break;

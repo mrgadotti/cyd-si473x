@@ -20,6 +20,9 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
 - The single sketch is split into modules: `display`, `radio`, `input`, `storage`, `ui_buttons`, `ui_scan`, `ui_memo` and `ui_setup` in `src/`, with headers in `include/`.
 - Remaining non-English text is translated to English.
+- New interface in the style of the Yaesu FT-710: palette, fonts (Lato, Noto Sans), keys with caption and value, filter shape, and key names. The S-meter keeps its style. Several keys moved.
+- Drawing is separate from control: `control.cpp` builds a `UiState` snapshot and `display.cpp` draws it, the only module that uses the display.
+- Key, list and dialog bitmaps and the old fonts are gone.
 - The EEPROM settings marker changed (`CHK_DIGIT` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
 
 ### Fixed
@@ -52,6 +55,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 ### Removed
 
 - The "retro" dial interface, its button, and its band table.
+- The "Digit backlight" option.
 - Russian language support: the Cyrillic fonts, the language option and the Russian texts.
 
 ## Previous versions

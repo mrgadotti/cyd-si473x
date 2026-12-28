@@ -31,7 +31,14 @@ def read_screen(port):
     for (p,) in struct.iter_unpack(">H", data):  # big-endian RGB565
         r, g, b = p >> 11, (p >> 5) & 0x3F, p & 0x1F
         rgb += bytes((r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2))
-    return width, height, bytes(rgb)
+    # The panel read is one channel late: a dumped pixel is (previous blue, own red, own green).
+    fixed = bytearray(len(rgb))
+    fixed[0::3] = rgb[1::3]
+    fixed[1::3] = rgb[2::3]
+    for x in range(width * height):
+        # the last column has no blue source: it repeats its left neighbour's
+        fixed[3 * x + 2] = rgb[3 * x + (0 if x % width == width - 1 else 3)]
+    return width, height, bytes(fixed)
 
 
 def read_stats(port):
@@ -55,8 +62,8 @@ def png(width, height, rgb):
 
 
 def selftest():
-    dump = b"boot noise\nSCREEN 3 1\n" + b"\xf8\x00\x07\xe0\x00\x1f" + b"\nEND\n"
-    assert read_screen(io.BytesIO(dump)) == (3, 1, bytes((255, 0, 0, 0, 255, 0, 0, 0, 255)))
+    dump = b"boot noise\nSCREEN 3 1\n" + b"\x07\xe0\x00\x1f\xf8\x00" + b"\nEND\n"
+    assert read_screen(io.BytesIO(dump)) == (3, 1, bytes((255, 0, 0, 0, 255, 255, 0, 0, 255)))
     assert png(1, 1, b"\0\0\0").startswith(b"\x89PNG")
     assert read_stats(io.BytesIO(b"noise\nPERF heap=1\r\n")) == "PERF heap=1"
     print("selftest OK")
@@ -91,7 +98,7 @@ def main():
 
     import serial
 
-    port = serial.Serial(baudrate=115200, timeout=5)
+    port = serial.Serial(baudrate=115200, timeout=30)  # a full dump takes 13.5 s
     port.port = args.port
     port.dtr = False  # set before opening, so the auto-reset circuit does not reboot the board
     port.rts = False

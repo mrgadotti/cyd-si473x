@@ -1,6 +1,6 @@
 #include "state.h"
 #include "radio.h"
-#include "display.h"
+#include "control.h"
 #include "input.h"
 #include "storage.h"
 #include "ui_buttons.h"
@@ -170,13 +170,10 @@ void updateRds()  {
   if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown))) {
     if ( g_currentFrequency != g_previousFrequency ) {
       g_previousFrequency = g_currentFrequency;
-      g_tft.fillRect(g_freqDisplayX + 70, g_freqDisplayY + 57, 115, 16, TFT_BLACK);  // clear RDS g_rdsStationName
-      g_tft.fillRect(0, g_freqDisplayY + 75, 240, 16, TFT_BLACK);// clear RDS g_rdsMessage
-   //   g_tft.fillRect(0, g_freqDisplayY + 59, 80, 20, TFT_BLACK);// clear RDS g_rdsTime
+      g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = 0;
     }
     if ((g_isRdsEnabled) and  (g_latestSnr >= 9) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive) readRds();
-    else g_tft.fillRect(g_freqDisplayX + 70, g_freqDisplayY + 57, 115, 16, TFT_BLACK); // clear RDS text
-
+    else g_rdsStationName[0] = 0;
   }
 }
 
@@ -212,7 +209,6 @@ void updateSignalQuality() {
     g_previousRssi = g_latestRssi;
     g_rssi = g_latestRssi;
     g_isStereo = g_si4735.getCurrentPilot();
-    showSignalInfo();
     if (g_currentMode != MODE_FM) expireVolumeAdjust(); // AF never timed out on FM
     g_lastRssiUpdateMs = millis();
   }
@@ -231,65 +227,27 @@ void applyStepChange()  {
   if (g_isScanShown == false) {
     configureReceiver();
     applyAgcMode();
-    drawFrequencyPanel();
+    refreshFrequency();
   }
-}
-
-//=======================================================================================
-void showRdsStationName() {
-  //=======================================================================================
-  if ((g_isMainPageShown) or (g_isSecondPageShown)) {
-    g_tft.setCursor(g_freqDisplayX + 80, g_freqDisplayY + 58);
-    g_tft.print(g_rdsStationName);
-  }
-  delay(150);
-}
-
-//=======================================================================================
-void showRdsMessage() {
-//=======================================================================================
-  if ((g_isMainPageShown) or (g_isSecondPageShown)) {
-    g_tft.setCursor(0, g_freqDisplayY + 75); //at the coordinates of "DSP radio"...
-    g_tft.print(g_rdsMessage);
-  }
-  delay(100);
 }
 
 // =====================================
-void showRdsTime() {
-// =======================================
-if ((g_isMainPageShown) or (g_isSecondPageShown)) {
-    g_tft.setTextSize(2);  
-    g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-    g_tft.setTextDatum(BC_DATUM);
-    g_tft.setCursor(2, g_freqDisplayY + 42); 
-    convertRdsTimeToLocal();
-    g_tft.print(g_rdsTime);
-    g_tft.setTextColor(TFT_GREEN, TFT_BLACK);
-    g_tft.setTextDatum(BC_DATUM);
-    g_tft.setCursor(3, g_freqDisplayY + 22);
-    g_tft.print("Time:");
-       delay(100);
-  }
- }
-
-// =====================================
-void convertRdsTimeToLocal() {
+static void convertRdsTimeToLocal(char *rdsTime) {
   // =======================================
-  if (strlen(g_rdsTime) > 10) {
+  if (strlen(rdsTime) > 10) {
     int gmtHour = 0;
     int gmtMinute = 0;
     int gmtHourOffset = 0;
     int gmtMinuteOffset = 0;
-    gmtHour = gmtHour + ((g_rdsTime[0] - 48) * 10);
-    gmtHour = gmtHour + (g_rdsTime[1] - 48);
-    gmtMinute = gmtMinute + ((g_rdsTime[3] - 48) * 10);
-    gmtMinute = gmtMinute + (g_rdsTime[4] - 48);
-    gmtHourOffset = gmtHourOffset + ((g_rdsTime[7] - 48) * 10);
-    gmtHourOffset = gmtHourOffset + (g_rdsTime[8] - 48);
-    gmtMinuteOffset = gmtMinuteOffset + ((g_rdsTime[10] - 48) * 10);
-    gmtMinuteOffset = gmtMinuteOffset + (g_rdsTime[11] - 48);
-    if (g_rdsTime[6] == '-') {
+    gmtHour = gmtHour + ((rdsTime[0] - 48) * 10);
+    gmtHour = gmtHour + (rdsTime[1] - 48);
+    gmtMinute = gmtMinute + ((rdsTime[3] - 48) * 10);
+    gmtMinute = gmtMinute + (rdsTime[4] - 48);
+    gmtHourOffset = gmtHourOffset + ((rdsTime[7] - 48) * 10);
+    gmtHourOffset = gmtHourOffset + (rdsTime[8] - 48);
+    gmtMinuteOffset = gmtMinuteOffset + ((rdsTime[10] - 48) * 10);
+    gmtMinuteOffset = gmtMinuteOffset + (rdsTime[11] - 48);
+    if (rdsTime[6] == '-') {
       gmtHour = gmtHour + gmtHourOffset;
       if (gmtHour > 23) gmtHour = gmtHour - 24;
       gmtMinute = gmtMinute + gmtMinuteOffset;
@@ -302,11 +260,11 @@ void convertRdsTimeToLocal() {
     if (gmtMinute > 59) { gmtMinute = gmtMinute - 60; gmtHour++; }
     if (gmtMinute < 0) { gmtMinute = gmtMinute + 60; gmtHour--; }
     gmtHour = (gmtHour + 24) % 24;
-    g_rdsTime[0] = (trunc(gmtHour / 10)) + 48;
-    g_rdsTime[1] = gmtHour - (trunc(gmtHour / 10) * 10) + 48;
-    g_rdsTime[3] = (trunc(gmtMinute / 10)) + 48;
-    g_rdsTime[4] = gmtMinute - (trunc(gmtMinute / 10) * 10) + 48;
-    g_rdsTime[5] = '\0';
+    rdsTime[0] = (trunc(gmtHour / 10)) + 48;
+    rdsTime[1] = gmtHour - (trunc(gmtHour / 10) * 10) + 48;
+    rdsTime[3] = (trunc(gmtMinute / 10)) + 48;
+    rdsTime[4] = gmtMinute - (trunc(gmtMinute / 10) * 10) + 48;
+    rdsTime[5] = '\0';
   }
 }
 
@@ -316,23 +274,19 @@ void readRds() {
   g_si4735.getRdsStatus();
   if (g_si4735.getRdsReceived()) {
     if (g_si4735.getRdsSync() && g_si4735.getRdsSyncFound() ) {
-      g_rdsStationName = g_si4735.getRdsText0A(); // station name
-      g_rdsMessage = g_si4735.getRdsText2A(); // RDS news text
-      g_rdsTime = g_si4735.getRdsTime(); // time
-      g_tft.setTextSize(2);
-      if (g_isFmPresetModeActive) g_tft.setTextColor(TFT_CYAN, TFT_BLACK); else g_tft.setTextColor(TFT_CYAN, TFT_BLACK);
-      g_tft.setTextDatum(BC_DATUM);
-      if ( g_rdsStationName != NULL )   showRdsStationName();
-     g_tft.setTextSize(1);
-      g_tft.setTextColor(TFT_WHITE, TFT_BLACK);
-      g_tft.setTextDatum(BC_DATUM);
-      
-      if ( g_rdsMessage != NULL )   showRdsMessage();
-
-       g_tft.setTextSize(1);
-      g_tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-      g_tft.setTextDatum(BC_DATUM);
-      if ( g_rdsTime != NULL )   showRdsTime();
+      const char *stationName = g_si4735.getRdsText0A();
+      const char *message = g_si4735.getRdsText2A(); // RDS news text
+      const char *time = g_si4735.getRdsTime();
+      if (stationName != NULL) strlcpy(g_rdsStationName, stationName, sizeof(g_rdsStationName));
+      if (message != NULL) strlcpy(g_rdsMessage, message, sizeof(g_rdsMessage));
+      if (time != NULL) {
+        char localTime[24];
+        strlcpy(localTime, time, sizeof(localTime));
+        convertRdsTimeToLocal(localTime);
+        strlcpy(g_rdsTime, localTime, sizeof(g_rdsTime));
+      }
+      publish();
+      delay(350); // the pace at which RDS has always been polled
     }
   }
 }
@@ -349,7 +303,8 @@ bool shouldStopSeeking() {
 //=======================================================================================
 void showSeekFrequency (uint16_t freq)  {
   //=======================================================================================
-  drawFrequency(float(freq), 0);
+  g_currentFrequency = freq;
+  publish();
 }
 
 //=======================================================================================
@@ -379,7 +334,7 @@ int measureScanSignal(bool isRssi) {
     g_si4735.getCurrentReceivedSignalQuality();
     if (isRssi) result += g_si4735.getCurrentRSSI(); else result += g_si4735.getCurrentSNR();
   }
-  if (isRssi) result = 198 + (g_isScreenVertical * 40) - ((result / g_scanSampleCount) * g_scanRssiPixelsPerDbuv); else result /= g_scanSampleCount;
+  if (isRssi) result = scanBaseY(g_isScreenVertical) - ((result / g_scanSampleCount) * g_scanRssiPixelsPerDbuv); else result /= g_scanSampleCount;
   return (int) result;
 }
 
@@ -430,7 +385,7 @@ void updateSquelch() {
 void handleMainPageRecallTap() {
   //=======================================================================================
 // PRE selection
-      if (g_touchX < (150 + (g_isBfoActive * 80)) and g_touchY > 25 and g_touchY < 60 and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isSquelchAdjustActive) { // LWH - Added "and !g_isSquelchAdjustActive"
+      if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isSquelchAdjustActive) { // LWH - Added "and !g_isSquelchAdjustActive"
         beep(1, 0);
         delay(200);
         if (g_isRecallTapPending) {
@@ -465,12 +420,13 @@ void handleMainPageRecallTap() {
             if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
             applyBand();
           } else g_hasRecallEntry = true;
-          drawFrequencyPanel();
+          refreshFrequency();
+          publish();
           delay(200);
         } else {
           g_isRecallTapPending = true;
           g_recallTapMs = millis();
-          updateFrequencyDisplay();
+          publish();
         }
       }
 }
@@ -478,7 +434,7 @@ void handleMainPageRecallTap() {
 //=======================================================================================
 void handleSecondPageRecallTap() {
   //=======================================================================================
-      if (g_touchX < (150 + (g_isBfoActive * 80)) and g_touchY > 25 and g_touchY < 60 and !g_isVolumeAdjustActive and !g_isFmPresetModeActive) {    // PRE selection
+      if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isFmPresetModeActive) {    // PRE selection
         beep(1, 0);
         delay(200);
         if (g_isRecallTapPending) {
@@ -513,12 +469,13 @@ void handleSecondPageRecallTap() {
             if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
             applyBand();
           } else g_hasRecallEntry = true;
-          drawFrequencyPanel();
+          refreshFrequency();
+          publish();
           delay(400);
         } else {
           g_isRecallTapPending = true;
           g_recallTapMs = millis();
-          updateFrequencyDisplay();
+          publish();
         }
       }
 }
@@ -529,24 +486,21 @@ void onFmButton(boolean wasPresetModeExited) {
             if (!wasPresetModeExited) {
               if (g_currentMode != MODE_FM) {
                 selectBandMode(0, MODE_FM);
-                drawFrequencyPanel();
-                drawSecondPageButtons();
+                refreshFrequency();
               }
               g_isFmPresetModeActive = true;
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_SELECTED);
               g_isPresetBankShown = false;
               loadPresets();
               sortPresets();
               bool hasFmPreset = false;
               for (int i = 0; i <= g_lastPresetIndex; i++) if ((g_presets[i].presetFrequency * 100) >= g_bands[0].minimumFreq and (g_presets[i].presetFrequency * 100) <= g_bands[0].maximumFreq) hasFmPreset = true;
               if (hasFmPreset) {
-                g_tft.fillRect(g_freqDisplayX, g_freqDisplayY + 20 , 239, 65, TFT_DARKCYAN);
                 g_previousPresetIndex = -1;
                 g_previousFrequency = 0;
               } else {
+                publish();
                 delay(200);
                 g_isFmPresetModeActive = false;
-                drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_NORMAL);
               }
             }
 }
@@ -554,9 +508,8 @@ void onFmButton(boolean wasPresetModeExited) {
 //=======================================================================================
 void onSeekUpButton() {
   //=======================================================================================
-              g_isSeeking = true;
-              drawSeekIndicator(0);
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_UP, BUTTON_STATE_SELECTED);
+              g_seek = SEEK_SHOWN_UP;
+              publish();
               if (g_currentMode != MODE_FM) {     // No FM
                 if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
                   if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(9);
@@ -570,12 +523,11 @@ void onSeekUpButton() {
               }
               g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_UP);
               delay(300);
-              g_isSeeking = false;
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_UP, BUTTON_STATE_NORMAL);
+              g_seek = SEEK_NONE;
               g_currentFrequency = g_si4735.getFrequency();
               g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
               g_previousFrequency = g_currentFrequency;
-              drawFrequency(g_currentFrequency, 0);
+              publish();
               delay(300);
               g_encoderSteps = 0; // the turn that stopped the seek must not tune too
 }
@@ -583,9 +535,8 @@ void onSeekUpButton() {
 //=======================================================================================
 void onSeekDownButton() {
   //=======================================================================================
-              g_isSeeking = true;
-              drawSeekIndicator(1);
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_DOWN, BUTTON_STATE_SELECTED);
+              g_seek = SEEK_SHOWN_DOWN;
+              publish();
               if (g_currentMode != MODE_FM) {     // No FM
                 if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
                   if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(9);
@@ -598,12 +549,11 @@ void onSeekDownButton() {
               }
               g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_DOWN);
               delay(300);
-              g_isSeeking = false;
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_DOWN, BUTTON_STATE_NORMAL);
+              g_seek = SEEK_NONE;
               g_currentFrequency = g_si4735.getFrequency();
               g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
               g_previousFrequency = g_currentFrequency;
-              drawFrequency(g_currentFrequency, 0);
+              publish();
               delay(300);
               g_encoderSteps = 0; // the turn that stopped the seek must not tune too
 }
@@ -615,17 +565,13 @@ void onSquelchButton() {
               g_isSquelchButtonActive = true;
               g_isSquelchAdjustActive = true;
               if (g_isBfoActive) g_isBfoActive = false;
-              if (g_isFmPresetModeActive) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_ACTIVE);
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SQUELCH, BUTTON_STATE_SELECTED);
               g_previousSquelchThreshold = g_squelchThreshold;
-              drawFrequencyPanel();
+              refreshFrequency();
             }
             else {
               g_isSquelchButtonActive = false;
               g_isSquelchAdjustActive = false;
-              if (g_isFmPresetModeActive) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_SELECTED);
-              drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SQUELCH, BUTTON_STATE_NORMAL);
-              updateFrequencyDisplay();
+              refreshFrequency();
             }
 }
 
@@ -637,7 +583,7 @@ void applyBfo() {
       g_previousBfoHz = g_bfoHz;
       g_previousManualBfoHz = g_manualBfoHz;
       g_si4735.setSSBBfo(g_bfoHz + g_manualBfoHz);
-      if (g_isBfoActive) updateFrequencyDisplay();
+      if (g_isBfoActive) refreshFrequency();
     }
 }
 
@@ -648,26 +594,7 @@ void tuneToPreset() {
     while ((g_presets[g_presetIndex].presetFrequency * 100) < g_bands[0].minimumFreq or (g_presets[g_presetIndex].presetFrequency * 100) > g_bands[0].maximumFreq) if (++g_presetIndex > g_lastPresetIndex) g_presetIndex = 0;
       
     g_previousPresetIndex = g_presetIndex;
-    g_tft.fillRect(g_freqDisplayX, g_freqDisplayY + 20 , 239, 36, TFT_DARKCYAN);
-    g_tft.setTextSize(1);
-    g_tft.setTextDatum(BL_DATUM);
-    g_tft.setTextColor(TFT_WHITE, TFT_DARKCYAN );
-    g_tft.drawString(String(g_presets[g_presetIndex].presetFrequency, 2) + " MHz ", 1, 33);  // 5 , 83 frequency position on the FM (preset) screen
-    
-    tftTextSetFont(TEXT_FONT_15X16);
-    tftTextSetSize(1);
-    tftTextSetColor(TFT_WHITE, TEXT_TRANSPARENT);
-    tftTextSetDatum(TEXT_ALIGN_CENTER);
-    tftTextSetStyle(TEXT_STYLE_DENSE_BOLD);
-    tftTextSetWindow(0, 18);
-    tftTextPrint(String(g_presets[g_presetIndex].displayName), 120, 50);
-    tftTextSetWindow(0, 0);
-    if (tftTextLength(String(g_presets[g_presetIndex].displayName)) > 18) {
-      g_presetNameScrollOffset = 0;
-      g_presetNameScrollMs = millis() + 3000;
-      g_presetNameScrollDirection = 1;
-    } else g_presetNameScrollDirection = 0;
-    
+
     g_bandIndex = 0;
     g_si4735.setFrequency((g_presets[g_presetIndex].presetFrequency) * 100);
     g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
@@ -680,18 +607,16 @@ void applyVolume() {
     if (g_volume < g_minVolume) g_volume = g_minVolume;
     if (g_volume == g_minVolume) {
       g_isMuted = true;
-      if (g_isMainPageShown) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_MUTE, BUTTON_STATE_ACTIVE);
       g_si4735.setAudioMute(g_muteCommandOn);
     } else {
       if (g_isMuted) {
         g_isMuted = false;
-        if (g_isMainPageShown) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_MUTE, BUTTON_STATE_NORMAL);
         g_si4735.setAudioMute(g_muteCommandOff);
       }
     }
     g_previousVolume = g_volume;
     g_si4735.setVolume(g_volume);
-    updateFrequencyDisplay();
+    refreshFrequency();
 }
 
 //=======================================================================================
@@ -700,7 +625,7 @@ void applySquelch() {
     if (g_squelchThreshold > g_maxSquelchThreshold) g_squelchThreshold = g_maxSquelchThreshold;
     if (g_squelchThreshold < g_minSquelchThreshold) g_squelchThreshold = g_minSquelchThreshold;
     g_previousSquelchThreshold = g_squelchThreshold;
-    updateFrequencyDisplay();
+    refreshFrequency();
 }
 
 //=======================================================================================
@@ -715,5 +640,5 @@ void applyAttenuator() {
 
     g_previousAttenuatorIndex = g_attenuatorIndex;
     g_si4735.setAutomaticGainControl(1, g_attenuatorIndex);
-    updateFrequencyDisplay();
+    refreshFrequency();
 }

@@ -1,12 +1,11 @@
 #include "state.h"
 #include "input.h"
-#include "display.h"
+#include "control.h"
 #include "radio.h"
 #include "storage.h"
 #include "ui_buttons.h"
 #include "ui_scan.h"
 #include "ui_memo.h"
-#include "ui_setup.h"
 #include "uitest.h"
 
 const int MAX_TUNE_STEPS = 8;  // per retune; detents beyond it are dropped so tuning stops with the knob
@@ -55,7 +54,6 @@ void handleEncoderRotation()  {
         movedSteps += direction;
       }
       if (movedSteps != 0) {
-        int oldCursorColumn = g_scanCursorColumn;
         g_scanCursorColumn = newCursorColumn;
         
         //set frequency ========================================================
@@ -84,8 +82,6 @@ void handleEncoderRotation()  {
           g_scanOffsetColumns += g_scanCursorColumn;
           g_scanCursorColumn = 0;
           restartSweep();
-          drawScanGraph();
-          drawScanLabels(true);
           g_scanColumn = 0;
         } else {
           if (trunc(g_scanCursorColumn) > (319 - (portraitShift * 2))) {
@@ -100,15 +96,7 @@ void handleEncoderRotation()  {
             g_scanOffsetColumns += g_scanCursorColumn - 319 + (portraitShift * 2);
             g_scanCursorColumn = 319 - (portraitShift * 2);
             restartSweep();
-            drawScanGraph();
-            drawScanLabels(true);
             g_scanColumn = 0;
-          } else {
-            if (direction != 1) g_scanCursorColumn -= 10;
-            drawScanColumn(oldCursorColumn);
-            if (direction != 1) g_scanCursorColumn += 10;
-            drawScanColumn(g_scanCursorColumn);
-            drawScanLabels(true);
           }
         }
       }
@@ -190,9 +178,6 @@ void handleEncoderRotation()  {
       g_setupPage = g_setupPage + steps;
       if (g_setupPage < 0) g_setupPage = 0;
       if (g_setupPage > g_lastSetupPage) g_setupPage = g_lastSetupPage;
-      drawButton(LAYOUT_SETUP, 0, BUTTON_STATE_NORMAL);
-      drawButton(LAYOUT_SETUP, 1, BUTTON_STATE_NORMAL);
-      drawSetupPage();
       shouldTune = false;
     }
 
@@ -211,8 +196,6 @@ void handleEncoderRotation()  {
         } else {
           if (g_memoryIndex > LAST_MEMORY_SLOT) g_memoryIndex = LAST_MEMORY_SLOT;
         }
-        if (cancelEmptyDelete()) drawButtons(LAYOUT_MEMORY);
-        drawMemoryList();
       }
       shouldTune = false;
     }
@@ -257,11 +240,7 @@ void handleEncoderRotation()  {
       }
       g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
     }
-    if (!g_isFmPresetModeActive and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isBrightnessAdjustActive and !g_isSetupShown and !g_isMemoryScreenShown and !g_isSquelchAdjustActive) updateFrequencyDisplay();  // LWH - added "and g_isSquelchAdjustActive"
-    if (g_isScanShown) {
-      drawScanIndicators();
-      drawScanSignalReadout();
-    }
+    if (!g_isFmPresetModeActive and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isBrightnessAdjustActive and !g_isSetupShown and !g_isMemoryScreenShown and !g_isSquelchAdjustActive) refreshFrequency();  // LWH - added "and g_isSquelchAdjustActive"
   }
 }
 
@@ -293,12 +272,13 @@ void handleEncoderButton()  {
         if (g_isScanShown) {
           g_scanCursorColumn = 159 - (g_isScreenVertical * 40);
           resetSweep();
-          drawScanGraph();
-          drawScanLabels(true);
           g_scanColumn = 0;
         }
         applyScreenRotation();
-        redrawCurrentScreen();
+        if (g_isScanShown and !g_isStepListShown) tuneScanCursor();
+        else refreshFrequency();
+        g_lastBatteryUpdateMs = 0;
+        publish();
         if (g_isScanShown) {
           g_isScanPaused = false;
           applyScanPauseState();
@@ -315,34 +295,21 @@ void handleEncoderButton()  {
           sortPresets();
           if (g_lastPresetIndex < 0) g_isPresetBankShown = false; else g_memoryIndex = 0;
         } else g_memoryIndex = 0;
-        drawButtons(LAYOUT_MEMORY);
-        if (cancelEmptyDelete()) drawButtons(LAYOUT_MEMORY);
-        drawMemoryList();
       //----end
        } else {
       //BFO
         if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
           if (g_isBfoActive) g_isBfoActive = false; else g_isBfoActive = true;
           if (g_isMainPageShown) {
-            if (g_isBfoActive) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_BFO, BUTTON_STATE_SELECTED); else drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_BFO, BUTTON_STATE_NORMAL);
-            drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_STEP, BUTTON_STATE_NORMAL);
           }
           if (g_isVolumeAdjustActive) {
             g_isVolumeAdjustActive = false;
-            if (g_isMainPageShown) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_VOLUME, BUTTON_STATE_NORMAL);
           }
-          g_isBfoTransitionPending = true;
-          updateFrequencyDisplay();
+          refreshFrequency();
           if (g_isScanShown) {
-            drawButton(LAYOUT_SCAN, 2, BUTTON_STATE_NORMAL);
-            if (g_isBfoActive) {
-              if (g_isScanPaused == false) {
-                g_isScanPaused = true;
-                applyScanPauseState();
-              }
-            } else {
-              drawScanIndicators();
-              drawScanSignalReadout();
+            if (g_isBfoActive and g_isScanPaused == false) {
+              g_isScanPaused = true;
+              applyScanPauseState();
             }
           }
         } else errorBeep();
@@ -357,9 +324,8 @@ void handleEncoderButton()  {
           if (digitalRead(PIN_ENCODER_SWITCH) == LOW) {
 // triple press encoder button
             if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
-              g_isSeeking = true;
-              drawSeekIndicator(1);
-              if (g_isSecondPageShown) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_DOWN, BUTTON_STATE_SELECTED);
+              g_seek = SEEK_SHOWN_DOWN;
+              publish();
               if (g_currentMode != MODE_FM) {
                 if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
                   g_si4735.setSeekAmSpacing(1);
@@ -373,21 +339,19 @@ void handleEncoderButton()  {
               }
               g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_DOWN);
               delay(300);
-              g_isSeeking = false;
-              if (g_isSecondPageShown) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_DOWN, BUTTON_STATE_NORMAL);
+              g_seek = SEEK_NONE;
               g_currentFrequency = g_si4735.getFrequency();
               g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
               g_previousFrequency = g_currentFrequency;
-              drawFrequency(g_currentFrequency, 0);
+              publish();
               delay(300);
               g_encoderSteps = 0; // the turn that stopped the seek must not tune too
             }
           } else {
 // double press encoder button
             if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
-              g_isSeeking = true;
-              drawSeekIndicator(0);
-              if (g_isSecondPageShown) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_UP, BUTTON_STATE_SELECTED);
+              g_seek = SEEK_SHOWN_UP;
+              publish();
               if (g_currentMode != MODE_FM) {
                 if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
                   g_si4735.setSeekAmSpacing(1);
@@ -400,12 +364,11 @@ void handleEncoderButton()  {
               }
               g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_UP);
               delay(300);
-              g_isSeeking = false;
-              if (g_isSecondPageShown) drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_SEEK_UP, BUTTON_STATE_NORMAL);
+              g_seek = SEEK_NONE;
               g_currentFrequency = g_si4735.getFrequency();
               g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
               g_previousFrequency = g_currentFrequency;
-              drawFrequency(g_currentFrequency, 0);
+              publish();
               delay(300);
               g_encoderSteps = 0; // the turn that stopped the seek must not tune too
             }
@@ -416,21 +379,18 @@ void handleEncoderButton()  {
           
          if (g_isFmPresetModeActive) {// FM preset selection
             g_isFmPresetModeActive = false;
-            drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_FM, BUTTON_STATE_NORMAL);
-            drawFrequencyPanel();
+            refreshFrequency();
             shouldToggleVolume = false;
          }
 
          if (g_isBrightnessAdjustActive) {
             g_isBrightnessAdjustActive = false;
-            drawButton(LAYOUT_SECOND_PAGE, BUTTON_PAGE2_LIGHT, BUTTON_STATE_NORMAL);
             shouldToggleVolume = false;
          }
 
          if (g_isAttenuatorAdjustActive) {
             g_isAttenuatorAdjustActive = false;
-            updateFrequencyDisplay();
-            if (g_isMainPageShown) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_ATTENUATOR, BUTTON_STATE_NORMAL);
+            refreshFrequency();
             shouldToggleVolume = false;
          }
 
@@ -450,8 +410,7 @@ void handleEncoderButton()  {
                   selectBandMode(tmpBand, g_bandModes[tmpBand]);
                   if (tmpBand) g_si4735.setFrequency(g_presets[g_memoryIndex].presetFrequency); else g_si4735.setFrequency(g_presets[g_memoryIndex].presetFrequency * 100);
                   g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
-                  updateFrequencyDisplay();
-                  drawMemoryList();
+                  refreshFrequency();
                 }
               } else {
                 if (g_memoryBank[g_memoryIndex].freq < 153 or g_memoryBank[g_memoryIndex].freq > 30000) {
@@ -460,7 +419,7 @@ void handleEncoderButton()  {
                   selectBandMode(g_memoryBank[g_memoryIndex].band & 0x1F, g_memoryBank[g_memoryIndex].band / 32);
                   g_si4735.setFrequency(g_memoryBank[g_memoryIndex].freq);
                   g_bands[g_bandIndex].currentFreq = g_memoryBank[g_memoryIndex].freq;
-                  updateFrequencyDisplay();
+                  refreshFrequency();
                 }
               }
               applyAgcMode();
@@ -473,7 +432,7 @@ void handleEncoderButton()  {
             if ((g_isBfoActive) and (g_isSi5351Calibrated == false)) {
               g_isSi5351Calibrated = true;
               g_si5351Calibration = 3276800 - g_si5351Frequency;
-              updateFrequencyDisplay();
+              refreshFrequency();
               shouldToggleVolume = false;
             }
          }
@@ -498,22 +457,15 @@ void handleEncoderButton()  {
           if (g_encoderClickCycle == 3) g_encoderClickCycle = 0;
           // ==========================================================================
           if (g_isMainPageShown) {
-            if (g_isVolumeAdjustActive) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_VOLUME, BUTTON_STATE_SELECTED); else drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_VOLUME, BUTTON_STATE_NORMAL);
           }
           if (g_isBfoActive) {
             g_isBfoActive = false;
-            if (g_isMainPageShown) drawButton(LAYOUT_MAIN_PAGE, BUTTON_MAIN_BFO, BUTTON_STATE_NORMAL);
           }
-          updateFrequencyDisplay();
+          refreshFrequency();
           if (g_isScanShown) {
-            if (g_isVolumeAdjustActive) {
-              if (g_isScanPaused == false) {
-                g_isScanPaused = true;
-                applyScanPauseState();
-              }
-            } else {
-              drawScanIndicators();
-              drawScanSignalReadout();
+            if (g_isVolumeAdjustActive and g_isScanPaused == false) {
+              g_isScanPaused = true;
+              applyScanPauseState();
             }
           }
          }

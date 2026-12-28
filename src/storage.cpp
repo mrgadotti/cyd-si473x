@@ -5,7 +5,7 @@
 void packOptionFlags() {
   //=======================================================================================
   g_optionFlags = 0;
-  g_optionFlags += g_isDigitBacklightEnabled   * 1;
+  // bit 0 is reserved (was the digit backlight)
   g_optionFlags += g_isBatteryShown      * 2;
   g_optionFlags += g_isBeeperEnabled     * 8;
   g_optionFlags += g_isExtendedFmEnabled        * 16;
@@ -24,7 +24,6 @@ void packOptionFlags() {
 //=======================================================================================
 void unpackOptionFlags() {
   //=======================================================================================
-  g_isDigitBacklightEnabled    = bool((g_optionFlags >>  0) & 1);
   g_isBatteryShown       = bool((g_optionFlags >>  1) & 1);
   g_isBeeperEnabled      = bool((g_optionFlags >>  3) & 1);
   g_isExtendedFmEnabled         = bool((g_optionFlags >>  4) & 1);
@@ -213,12 +212,7 @@ void loadPresets() { //loading the preset list --------------------------------
     for (int i = 0; i <= LAST_MEMORY_SLOT; i++) {
       if (g_memoryBank[i].freq >= 153 and g_memoryBank[i].freq <= 30000) {
         if (g_memoryBank[i].band) g_presets[count].presetFrequency = g_memoryBank[i].freq; else g_presets[count].presetFrequency = float(g_memoryBank[i].freq) / 100;
-        static char names[sizeof(g_memoryBank) / sizeof(g_memoryBank[0])][sizeof(g_memoryBank[0].label)];
-        memcpy(names[i], g_memoryBank[i].label, sizeof(names[i]));
-        g_presets[count].displayName = names[i];
-        int j = 19;
-        while (j > 0 and (g_memoryBank[i].label[j] == char(32) or g_memoryBank[i].label[j] == char(0))) j--;
-        g_presets[count].displayName[j + 1] = NULL;
+        g_presets[count].displayName = g_memoryBank[i].label; // space padded: trimmed where it is drawn
         count++;
       }
     }

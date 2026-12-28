@@ -1,0 +1,93 @@
+#pragma once
+
+// Everything the renderer may read: a snapshot taken by publish(), and the scope columns.
+// No pointers into mutable buffers (the char pointers point to string literals).
+
+#include <stdint.h>
+
+enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
+                SCREEN_INFO, SCREEN_SAVER };
+enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_SAVE, DIALOG_REBOOT, DIALOG_REBOOTING };
+enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
+enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
+enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
+
+const int UI_MEMORY_ROWS = 4;  // portrait shows one more than landscape
+
+struct UiMemoryRow {
+  uint16_t    number;        // 0: no row here
+  float       frequency;     // kHz, FM in MHz; 0: empty slot
+  bool        isFm;
+  const char *band;
+  const char *mode;
+  char        name[21];
+};
+
+struct UiSetupRow {
+  const char *name;          // nullptr: no item
+  char        value[6];
+  bool        isChanged;
+};
+
+struct UiState {
+  uint8_t  screen, layout, dialog;
+  bool     isVertical;
+  uint16_t repaintSeq;       // bumped to force a full repaint
+  // keys of the layout: bits are button ids
+  uint32_t blockedKeys, onKeys, encoderKeys;
+  int8_t   pressedKey, selectedKey;
+  // radio
+  float    frequency;        // chip units: 10 kHz on FM, else kHz
+  uint8_t  bandType, mode;
+  bool     isBfoActive, isRecallPending;
+  int      tuneBfoHz;        // SSB dial offset, CW shift included
+  int16_t  manualBfoHz;
+  uint8_t  manualBfoStepHz, tuneDigit;
+  const char *bandName, *modeName, *bandwidthName;
+  uint8_t  agcMode, attenuator, volume, squelch, dimmerPercent, stepKHz10;  // stepKHz10: FM step in 10 kHz, else kHz
+  bool     isFmPresetMode, isStereo;
+  uint8_t  adjust, seek, adjustPercent;
+  uint8_t  rssi, snr, meterRssi;
+  bool     isBatteryShown, isBatteryInVolts;
+  uint16_t batteryCentivolts;
+  uint8_t  batteryPercent;
+  bool     hasRecall;
+  uint16_t recallFrequency;
+  uint8_t  recallBandType, recallMode;
+  char     rdsName[9], rdsText[65], rdsClock[6];
+  char     presetName[21];
+  // keypad
+  float    keypadEntry, keypadFraction;
+  uint16_t keypadDivisor;
+  bool     hasDecimalPoint, isKeypadRejected;
+  // memory list
+  bool     isPresetBank, isMemoryEdit, isMemoryDelete;
+  uint8_t  editCursor;
+  int8_t   tappedRow;
+  UiMemoryRow rows[UI_MEMORY_ROWS];
+  // setup
+  uint8_t  setupPage, lastSetupPage;
+  UiSetupRow setup[4];
+  // scope
+  int      scanOrigin;
+  float    scanStepPerColumn, scanOffsetColumns, scanPixelsPerDbuv;
+  int16_t  scanCursor, scanBandStart, scanBandEnd;
+  int      scanRssi;
+  uint8_t  scanSnr;
+  uint16_t scanRevision;     // the column arrays changed
+  // info screen
+  uint8_t  lnaGain, avcMaxGain, bandIndex, mwStepKHz, swStepKHz, fmStep10KHz;
+  uint16_t antennaCapacitor;
+  bool     isAgcEnabled;
+  const char *preferredModeName, *ssbBandwidthName, *amBandwidthName, *fmBandwidthName;
+  uint16_t eepromSize, eepromFree, settingsSize, settingsOffset, memorySize, memoryOffset;
+  // splash
+  uint8_t  splash, chipAddress;
+  // screen saver
+  bool     isSaverBlank;     // only the display is dark
+};
+
+// Scope columns, shared with the sweep
+extern int16_t g_scanRssiY[320];
+extern uint8_t g_scanSnr[320];
+extern bool g_isScanColumnMarked[320];

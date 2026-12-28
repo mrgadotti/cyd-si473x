@@ -27,11 +27,14 @@ Arduino core 3.3.x through the pioarduino platform.
 | `src/main.cpp` | `setup()` and `loop()` |
 | `include/config.h` | pins, compile-time options, constants, mode, band and button ids |
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
-| `src/display.cpp` | brightness, text, meters, frequency display, screen saver |
+| `src/control.cpp` | builds the `UiState` snapshot from the radio and UI state |
+| `src/display.cpp` | draws every screen from `UiState`; the only user of the display |
+| `src/ui_widgets.cpp` | keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
+| `include/ui_layout.h` | key positions, shared by drawing and touch |
 | `src/radio.cpp` | SI473x control, squelch, AGC, RDS, seek, SSB patch |
 | `src/input.cpp` | encoder, encoder button, beeper |
 | `src/storage.cpp` | EEPROM, options, presets |
-| `src/ui_buttons.cpp` | buttons, layers, lists, frequency keypad |
+| `src/ui_buttons.cpp` | key actions, lists, frequency keypad |
 | `src/ui_scan.cpp` | band scanner |
 | `src/ui_memo.cpp` | memory bank screen |
 | `src/ui_setup.cpp` | setup, info and confirmation screens |
