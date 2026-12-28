@@ -31,6 +31,19 @@ bool readTouch(uint16_t *x, uint16_t *y) {
 }
 
 //=======================================================================================
+void waitForTouchRelease() {
+  //=======================================================================================
+  // one tap must act once: the loop would take a finger still down as another tap
+  const uint32_t RELEASED_MS = 50, GIVE_UP_MS = 2000; // the panel drops out briefly; a stuck one must not lock the radio
+  uint16_t x, y;
+  uint32_t startMs = millis(), lastTouchMs = startMs;
+  while (millis() - lastTouchMs < RELEASED_MS and millis() - startMs < GIVE_UP_MS) {
+    if (g_touch.getTouch(&x, &y)) lastTouchMs = millis();
+    delay(1);
+  }
+}
+
+//=======================================================================================
 void handleEncoderRotation()  {
   //=======================================================================================
   int steps = g_encoderSteps.exchange(0); // detents arriving from now on wait for the next pass

@@ -121,6 +121,7 @@ int pressTouchedButton(uint8_t layout) {
       publishShown();
       delay(200);
       beep(1, 0);
+      waitForTouchRelease();
       g_touchX = g_touchY = 0;
       g_pressedKey = -1; // shown until the next publish()
     }

@@ -238,6 +238,8 @@ void handleSetupScreen() {
         if (g_touchY > SETUP_ROWS_Y and g_touchY < SETUP_ROWS_Y + SETUP_ROWS * 40) {
           beep(1, 0);
           toggleSetupItem(int(g_touchY / 40) - 1);
+          publish();
+          waitForTouchRelease();
         }
        //Check which button is pressed
           int n = pressTouchedButton(LAYOUT_SETUP);
