@@ -6,6 +6,7 @@
 bool isButtonBlocked(uint8_t lay, uint8_t id);
 void handleKeypadKey(int keyval);
 void expireVolumeAdjust();
+void expireSquelchAdjust();
 void showMainPage();
 void showSecondPage();
 int pressTouchedButton(uint8_t lay);

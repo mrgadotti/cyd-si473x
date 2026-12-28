@@ -27,6 +27,18 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Fixed
 
+- The squelch keeps working while the screen saver is shown.
+- After an SW seek the tuning limits follow the GEN band.
+- The attenuator setting is no longer lost after leaving the scope.
+- Memory and preset recall in SSB lands on the stored frequency, with the band's own BFO calibration.
+- Changing band, mode, bandwidth or step no longer unmutes the radio.
+- The SSB settings are applied when switching from FM.
+- Leaving the memory screen by the title ends edit and delete mode, and the tap no longer reaches the second page.
+- FM frequencies such as 64.2 MHz are no longer tuned 10 kHz low.
+- The squelch adjustment ends on another key, or 30 s after the last knob turn.
+- A keypad entry no longer replaces the saved tuning step.
+- Out-of-range saved settings and memory slots fall back to defaults.
+- The RCL double tap restores the SSB tune offset and no longer changes the BFO calibration of the band.
 - The squelch adjustment no longer writes to the backlight PWM.
 - `MuteAud()` tested `AudioMut = true` (an assignment) instead of a comparison.
 - The first SCOPE since boot on a narrow band (60M, 630M) no longer freezes.

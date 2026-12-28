@@ -3,7 +3,9 @@
 #include "state.h"
 
 void clearCwShift();
+void switchBand(uint8_t bandIndex);
 void selectBandMode(uint8_t bandIndex, uint8_t mode);
+void recallStation(uint8_t bandIndex, uint8_t mode, uint16_t frequency);
 void applyBand();
 void configureReceiver();
 void applyBandwidth();
@@ -24,8 +26,7 @@ void updateSquelch();
 void handleMainPageRecallTap();
 void handleSecondPageRecallTap();
 void onFmButton(boolean PRESoff);
-void onSeekUpButton();
-void onSeekDownButton();
+void seekStationAndTune(uint8_t direction, bool isSpacing1KHz);
 void onSquelchButton();
 void applyBfo();
 void tuneToPreset();

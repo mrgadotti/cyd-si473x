@@ -324,53 +324,12 @@ void handleEncoderButton()  {
           if (digitalRead(PIN_ENCODER_SWITCH) == LOW) {
 // triple press encoder button
             if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
-              g_seek = SEEK_SHOWN_DOWN;
-              publish();
-              if (g_currentMode != MODE_FM) {
-                if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-                  g_si4735.setSeekAmSpacing(1);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-                else {
-                  g_bandIndex = 29;// all sw
-                  g_si4735.setSeekAmSpacing(1);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-              }
-              g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_DOWN);
-              delay(300);
-              g_seek = SEEK_NONE;
-              g_currentFrequency = g_si4735.getFrequency();
-              g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
-              g_previousFrequency = g_currentFrequency;
-              publish();
-              delay(300);
-              g_encoderSteps = 0; // the turn that stopped the seek must not tune too
+              seekStationAndTune(SEEK_DOWN, true);
             }
           } else {
 // double press encoder button
             if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isMainPageShown))   {
-              g_seek = SEEK_SHOWN_UP;
-              publish();
-              if (g_currentMode != MODE_FM) {
-                if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-                  g_si4735.setSeekAmSpacing(1);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                } else {
-                  g_bandIndex = 29;// all sw
-                  g_si4735.setSeekAmSpacing(1);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-              }
-              g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_UP);
-              delay(300);
-              g_seek = SEEK_NONE;
-              g_currentFrequency = g_si4735.getFrequency();
-              g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
-              g_previousFrequency = g_currentFrequency;
-              publish();
-              delay(300);
-              g_encoderSteps = 0; // the turn that stopped the seek must not tune too
+              seekStationAndTune(SEEK_UP, true);
             }
           }
         } else {
@@ -407,19 +366,14 @@ void handleEncoderButton()  {
                   errorBeep();
                 } else {
                   beep(1, 0);
-                  selectBandMode(tmpBand, g_bandModes[tmpBand]);
-                  if (tmpBand) g_si4735.setFrequency(g_presets[g_memoryIndex].presetFrequency); else g_si4735.setFrequency(g_presets[g_memoryIndex].presetFrequency * 100);
-                  g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
-                  refreshFrequency();
+                  float frequency = g_presets[g_memoryIndex].presetFrequency;
+                  recallStation(tmpBand, g_bandModes[tmpBand], tmpBand ? frequency : lroundf(frequency * 100));
                 }
               } else {
                 if (g_memoryBank[g_memoryIndex].freq < 153 or g_memoryBank[g_memoryIndex].freq > 30000) {
                   errorBeep();
                 } else {
-                  selectBandMode(g_memoryBank[g_memoryIndex].band & 0x1F, g_memoryBank[g_memoryIndex].band / 32);
-                  g_si4735.setFrequency(g_memoryBank[g_memoryIndex].freq);
-                  g_bands[g_bandIndex].currentFreq = g_memoryBank[g_memoryIndex].freq;
-                  refreshFrequency();
+                  recallStation(g_memoryBank[g_memoryIndex].band & 0x1F, g_memoryBank[g_memoryIndex].band / 32, g_memoryBank[g_memoryIndex].freq);
                 }
               }
               applyAgcMode();
@@ -455,6 +409,7 @@ void handleEncoderButton()  {
           }
           g_encoderClickCycle = g_encoderClickCycle + 1;
           if (g_encoderClickCycle == 3) g_encoderClickCycle = 0;
+          if (!g_isSquelchAdjustActive) g_isSquelchButtonActive = false;
           // ==========================================================================
           if (g_isMainPageShown) {
           }

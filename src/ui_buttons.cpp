@@ -82,6 +82,13 @@ void expireVolumeAdjust()  {
 }
 
 //=======================================================================================
+void expireSquelchAdjust()  {
+  //=======================================================================================
+  if (!g_isSquelchAdjustActive and !g_isSquelchButtonActive) g_squelchAdjustStartMs = millis();
+  else if (millis() - g_squelchAdjustStartMs > SQUELCH_ADJUST_TIMEOUT_BASE_MS * 30) g_isSquelchAdjustActive = g_isSquelchButtonActive = false;
+}
+
+//=======================================================================================
 void showMainPage()   {// Draw of first layer
   //=======================================================================================
   g_isMainPageShown = true;
@@ -107,6 +114,8 @@ int pressTouchedButton(uint8_t layout) {
     if (buttons[n].layout != layout or !buttonRect(buttons[n], g_isScreenVertical).contains(g_touchX, g_touchY)) continue;
     if (!buttons[n].caption[0]) return -1;
     int buttonId = buttons[n].id;
+    // the SQL key toggles the squelch adjustment itself, any other key ends it
+    if (layout != LAYOUT_SECOND_PAGE or buttonId != BUTTON_PAGE2_SQUELCH) g_isSquelchAdjustActive = g_isSquelchButtonActive = false;
     if (!isButtonBlocked(layout, buttonId)) {
       g_pressedKey = buttonId;
       publish();
@@ -446,7 +455,7 @@ void handleFreqKeypad() {
                     clearCwShift();
                     if ((g_keypadEntry >= (g_bands[0].minimumFreq / 100)) and (g_keypadEntry <= (g_bands[0].maximumFreq / 100))) {
                       //FM
-                      g_currentFrequency = g_keypadEntry * 100;
+                      g_currentFrequency = lroundf(g_keypadEntry * 100);
                       g_bandIndex = 0;
                       g_bands[g_bandIndex].currentFreq = g_currentFrequency;
                     } else {
@@ -456,17 +465,6 @@ void handleFreqKeypad() {
                         if (((g_currentFrequency) >= g_bands[q].minimumFreq) and ((g_currentFrequency) <= g_bands[q].maximumFreq)) {
                           g_bandIndex = q;
                           g_currentMode = g_bands[q].preferredMode;
-                          if (((g_bands[g_bandIndex].bandType == MW_BAND_TYPE) or (g_bands[g_bandIndex].bandType == LW_BAND_TYPE)) and ( g_currentMode == MODE_AM)) {
-                            g_mwStepKHz = g_bands[g_bandIndex].currentStep;
-                          }
-
-                          if ((g_bands[g_bandIndex].bandType == SW_BAND_TYPE) and ( g_currentMode == MODE_AM)) {
-                            g_swStepKHz = g_bands[g_bandIndex].currentStep;
-                          }
-
-                          if (g_currentMode == MODE_FM) {
-                            g_fmStep10KHz = g_bands[g_bandIndex].currentStep;
-                          }
                           break;
                         }
                       }
@@ -493,13 +491,6 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
         int n = pressTouchedButton(LAYOUT_SECOND_PAGE);
         if (n >= 0) {
 
-// ==================== Squelch Button Disable =================== LWH
-          if (g_isSquelchAdjustActive and (n != BUTTON_PAGE2_SQUELCH)) {
-            g_isSquelchAdjustActive = false;
-            g_isSquelchButtonActive = false;
-            refreshFrequency();
-          }
-// ===============================================================
           if ((g_isBrightnessAdjustActive) and (n != BUTTON_PAGE2_LIGHT)) {
             g_isBrightnessAdjustActive = false;
           }
@@ -531,8 +522,7 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
           
           if (n == BUTTON_PAGE2_SEEK_UP or n == BUTTON_PAGE2_SEEK_DOWN) {
             if (isButtonBlocked(LAYOUT_SECOND_PAGE, n)) errorBeep();
-            else if (n == BUTTON_PAGE2_SEEK_UP) onSeekUpButton();
-            else onSeekDownButton();
+            else seekStationAndTune(n == BUTTON_PAGE2_SEEK_UP ? SEEK_UP : SEEK_DOWN, g_isSeekAm1KHz);
           }
 
           if (n == BUTTON_PAGE2_INFO) {

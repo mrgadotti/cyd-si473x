@@ -1,6 +1,7 @@
 #include "control.h"
 #include "display.h"
 #include "input.h"
+#include "radio.h"
 #include "ui_buttons.h"
 #include "ui_memo.h"
 #include "ui_scan.h"
@@ -353,6 +354,7 @@ void runScreenSaver() {
     }
     publish();
     if (g_isScanShown and !g_isScanPaused) advanceScan();
+    updateSquelch();
   }
 //activity
   g_isScreenSaverActive = false;

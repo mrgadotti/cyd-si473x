@@ -47,6 +47,9 @@ void handleMemoScreen() {
   //=======================================================================================
        if (HEADER_ZONE.contains(g_touchX, g_touchY)) {
           g_isMemoryScreenShown = false;
+          g_isMemoryEditActive = false;
+          g_isMemoryDeletePending = false;
+          g_touchX = g_touchY = 0; // or the second page sees the same tap
           showSecondPage(); //Draw third layer
           delay(200);
        } else {
@@ -60,20 +63,16 @@ void handleMemoScreen() {
                 errorBeep();
               } else {
                 beep(1, 0);
-                selectBandMode(tmpBand, g_bandModes[tmpBand]);
-                if (tmpBand) g_si4735.setFrequency(g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency); else g_si4735.setFrequency(g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency * 100);
-                g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
-                refreshFrequency();
+                float frequency = g_presets[int(g_touchY / 40) - 3 + g_memoryIndex].presetFrequency;
+                recallStation(tmpBand, g_bandModes[tmpBand], tmpBand ? frequency : lroundf(frequency * 100));
               }
             } else {
               if (g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].freq < 153 or g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].freq > 30000) {
                 errorBeep();
               } else {
                 beep(1, 0);
-                selectBandMode(g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].band & 0x1F, g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].band / 32);
-                g_si4735.setFrequency(g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].freq);
-                g_bands[g_bandIndex].currentFreq = g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex].freq;
-                refreshFrequency();
+                const MemorySlot &slot = g_memoryBank[int(g_touchY / 40) - 3 + g_memoryIndex];
+                recallStation(slot.band & 0x1F, slot.band / 32, slot.freq);
               }
             }
             g_memoryTappedRow = -1;

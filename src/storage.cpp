@@ -162,9 +162,14 @@ void loadMemoryBank() {
     unsigned int blank = 0;
     while (blank < sizeof(g_memoryBank) && EEPROM.read(EEPROM_MEMORY_OFFSET + blank) == 0xFF) blank++;
     if (blank == sizeof(g_memoryBank)) return;
-    for (unsigned int t = 0; t < sizeof(g_memoryBank); t++)
-      *((char*)&g_memoryBank + t) = EEPROM.read(EEPROM_MEMORY_OFFSET + t);
-    for (int i = 0; i <= LAST_MEMORY_SLOT; i++) g_memoryBank[i].label[20] = '\0'; // older saves lack it
+    for (int i = 0; i <= LAST_MEMORY_SLOT; i++) {
+      MemorySlot slot;
+      for (unsigned int t = 0; t < sizeof(slot); t++)
+        *((char*)&slot + t) = EEPROM.read(EEPROM_MEMORY_OFFSET + i * sizeof(slot) + t);
+      if ((slot.band & 0x1F) > LAST_BAND_INDEX or slot.band / 32 > MODE_CW) continue; // keeps the default
+      slot.label[20] = '\0'; // older saves lack it
+      g_memoryBank[i] = slot;
+    }
     Serial.println("Load config done");
   }
 }
@@ -182,11 +187,36 @@ void saveConfig() {
 }
 
 //=======================================================================================
+static void checkSettings(const StoredSettings &defaults)  {
+  //=======================================================================================
+  // values that index tables or drive the hardware
+  StoredSettings &s = g_settings;
+  if (s.bandIndex > LAST_BAND_INDEX) {
+    s.bandIndex = defaults.bandIndex;
+    s.frequency = defaults.frequency;
+    s.currentMode = defaults.currentMode;
+  }
+  if (s.currentMode > MODE_CW) s.currentMode = g_bands[s.bandIndex].preferredMode;
+  if (s.ssbBandwidthIndex > 5) s.ssbBandwidthIndex = defaults.ssbBandwidthIndex;
+  if (s.amBandwidthIndex > 6) s.amBandwidthIndex = defaults.amBandwidthIndex;
+  if (s.fmBandwidthIndex > 4) s.fmBandwidthIndex = defaults.fmBandwidthIndex;
+  auto isAmStep = [](uint8_t step) { return step == 1 or step == 5 or step == 9 or step == 10; };
+  if (!isAmStep(s.mwStepKHz)) s.mwStepKHz = defaults.mwStepKHz;
+  if (!isAmStep(s.swStepKHz)) s.swStepKHz = defaults.swStepKHz;
+  if (s.fmStep10KHz != 1 and s.fmStep10KHz != 10) s.fmStep10KHz = defaults.fmStep10KHz;
+  if (s.attenuatorIndex < g_minAttenuatorIndex or s.attenuatorIndex > g_maxAttenuatorIndexAm) s.attenuatorIndex = defaults.attenuatorIndex;
+  if (s.volume > g_maxVolume) s.volume = defaults.volume;
+  if (s.backlightDuty > g_dimmestBacklightDuty) s.backlightDuty = defaults.backlightDuty;
+}
+
+//=======================================================================================
 void loadConfig() {
   //=======================================================================================
   if (EEPROM.read(EEPROM_SETTINGS_OFFSET + 0) == g_settings.layoutMarker) {
+    const StoredSettings defaults = g_settings;
     for (unsigned int t = 0; t < sizeof(g_settings); t++)
       *((char*)&g_settings + t) = EEPROM.read(EEPROM_SETTINGS_OFFSET + t);
+    checkSettings(defaults);
     Serial.println("Load config done");
   }
 }

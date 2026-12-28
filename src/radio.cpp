@@ -21,13 +21,36 @@ void clearCwShift()  {
 }
 
 //=======================================================================================
+void switchBand(uint8_t bandIndex)  {
+  //=======================================================================================
+  // each band keeps its own BFO values
+  clearCwShift();
+  g_bands[g_bandIndex].lastManualBfoHz = g_manualBfoHz;
+  g_bandIndex = bandIndex;
+  g_manualBfoHz = g_bands[bandIndex].lastManualBfoHz;
+  g_bfoHz = g_bfoTuneOffsetHz = g_bands[bandIndex].lastBfoHz;
+}
+
+//=======================================================================================
 void selectBandMode(uint8_t bandIndex, uint8_t mode)  {
   //=======================================================================================
   if (g_bandIndex == bandIndex and g_currentMode == mode) return;
-  clearCwShift();
-  g_bandIndex = bandIndex;
+  switchBand(bandIndex);
   g_currentMode = mode;
   applyBand();
+}
+
+//=======================================================================================
+void recallStation(uint8_t bandIndex, uint8_t mode, uint16_t frequency)  {
+  //=======================================================================================
+  selectBandMode(bandIndex, mode);
+  // a stored frequency has no tune offset: the band's last one belongs to another frequency
+  g_bfoHz = g_bfoTuneOffsetHz = g_isCwShiftActive ? 700 : 0;
+  g_bands[g_bandIndex].lastBfoHz = g_bfoHz;
+  g_si4735.setFrequency(frequency);
+  g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
+  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB) g_si4735.setSSBBfo(g_bfoHz + g_manualBfoHz);
+  refreshFrequency();
 }
 
 //=======================================================================================
@@ -46,6 +69,8 @@ void applyBand()  {
   configureReceiver();
   applyBandwidth();
   applyAgcMode();
+  // powering up the chip cleared its mute
+  if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn); else updateSquelch();
 }
 
 //=======================================================================================
@@ -81,6 +106,9 @@ void configureReceiver()  {
     if (g_isSsbPatchLoaded)
     {
       g_si4735.setSSB(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep, g_currentMode);
+      // the library ignores this while it thinks it is on FM, so it must follow setSSB()
+      // AUDIOBW, SBCUTFLT, AVC_DIVIDER (0 = SSB), AVCEN, SMUTESEL, DSP_AFCDIS (1 = SSB)
+      g_si4735.setSSBConfig(g_ssbBandwidthIndex, 1, 0, 1, 0, 1);
       //g_si4735.setSSBAutomaticVolumeControl(1);
       //g_si4735.setSsbSoftMuteMaxAttenuation(0); // Disable Soft Mute for SSB
       //g_si4735.setSSBDspAfc(0);
@@ -139,16 +167,6 @@ void loadSsbPatch()  {
   g_si4735.downloadPatch(ssbPatchContent, SSB_PATCH_SIZE);
   g_si4735.setI2CStandardMode(); // goes back to default (100KHz)
 
-  // delay(50);
-  // Parameters
-  // AUDIOBW - SSB Audio bandwidth; 0 = 1.2KHz (default); 1=2.2KHz; 2=3KHz; 3=4KHz; 4=500Hz; 5=1KHz;
-  // SBCUTFLT SSB - side band cutoff filter for band passand low pass filter ( 0 or 1)
-  // AVC_DIVIDER  - set 0 for SSB mode; set 3 for SYNC mode.
-  // AVCEN - SSB Automatic Volume Control (AVC) enable; 0=disable; 1=enable (default).
-  // SMUTESEL - SSB Soft-mute Based on RSSI or SNR (0 or 1).
-  // DSP_AFCDIS - DSP AFC Disable or enable; 0=SYNC MODE, AFC enable; 1=SSB MODE, AFC disable.
-  g_si4735.setSSBConfig(g_ssbBandwidthIndex, 1, 0, 1, 0, 1);
-  delay(25);
   g_isSsbPatchLoaded = true;
 }
 
@@ -157,11 +175,9 @@ void loadSsbPatch()  {
 //=======================================================================================
 void applyAgcMode()  {
   //=======================================================================================
-  g_si4735.getAutomaticGainControl();
-  if (g_si4735.isAgcEnabled()) {
-    if (g_agcMode == 2) g_si4735.setAutomaticGainControl(1, g_attenuatorIndex);
-    if (g_agcMode == 0) g_si4735.setAutomaticGainControl(1, 0); // disabled
-  } else if (g_agcMode == 1) g_si4735.setAutomaticGainControl(0, 0); // enabled
+  if (g_agcMode == 2) g_si4735.setAutomaticGainControl(1, g_attenuatorIndex);
+  if (g_agcMode == 0) g_si4735.setAutomaticGainControl(1, 0); // disabled
+  if (g_agcMode == 1) g_si4735.setAutomaticGainControl(0, 0); // enabled
 }
 
 //=====================================================================
@@ -210,6 +226,7 @@ void updateSignalQuality() {
     g_rssi = g_latestRssi;
     g_isStereo = g_si4735.getCurrentPilot();
     if (g_currentMode != MODE_FM) expireVolumeAdjust(); // AF never timed out on FM
+    expireSquelchAdjust();
     g_lastRssiUpdateMs = millis();
   }
 }
@@ -225,8 +242,7 @@ void applyStepChange()  {
     else g_manualBfoStepHz = 1;
   }
   if (g_isScanShown == false) {
-    configureReceiver();
-    applyAgcMode();
+    applyBand(); // restores what configureReceiver() loses
     refreshFrequency();
   }
 }
@@ -382,102 +398,61 @@ void updateSquelch() {
 }
 
 //=======================================================================================
-void handleMainPageRecallTap() {
+static void handleRecallTap()  {
   //=======================================================================================
-// PRE selection
-      if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isSquelchAdjustActive) { // LWH - Added "and !g_isSquelchAdjustActive"
-        beep(1, 0);
-        delay(200);
-        if (g_isRecallTapPending) {
-          beep(1, 0);
-          g_isRecallTapPending = false;
-          uint16_t  tmpFreq = g_recallFrequency;
-          uint8_t   tmpBand = g_recallBandIndex;
-          uint8_t   tmpMode = g_recallMode;
-          int       tmpBfo  = g_recallBfoHz;
-          uint8_t   tmpStep = g_recallStep;
-          uint8_t   tmpBw   = g_recallBandwidthIndex;
+  // a second tap swaps the current station with the stored one
+  beep(1, 0);
+  delay(200);
+  if (!g_isRecallTapPending) {
+    g_isRecallTapPending = true;
+    g_recallTapMs = millis();
+    publish();
+    return;
+  }
+  beep(1, 0);
+  g_isRecallTapPending = false;
+  uint16_t  tmpFreq = g_recallFrequency;
+  uint8_t   tmpBand = g_recallBandIndex;
+  uint8_t   tmpMode = g_recallMode;
+  int       tmpBfo  = g_recallBfoHz;
+  uint8_t   tmpStep = g_recallStep;
+  uint8_t   tmpBw   = g_recallBandwidthIndex;
 
-          g_recallFrequency = g_si4735.getFrequency();
-          g_recallBandIndex = g_bandIndex;
-          g_recallMode = g_currentMode;
-          if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_recallBfoHz  = g_manualBfoHz; else g_recallBfoHz  = 0;
-          g_recallStep = g_bands[g_bandIndex].currentStep;
-          if (g_currentMode == MODE_AM) g_recallBandwidthIndex = g_amBandwidthIndex; else if (g_currentMode == MODE_FM) g_recallBandwidthIndex = g_fmBandwidthIndex; else g_recallBandwidthIndex = g_ssbBandwidthIndex;
-          
-          if (g_hasRecallEntry) {
-            if (g_bandIndex != tmpBand or g_currentMode != tmpMode) clearCwShift();
-            g_bandIndex = tmpBand;
-            g_si4735.setFrequency(tmpFreq);
-            g_bands[g_bandIndex].currentFreq = tmpFreq;
-            g_currentMode = tmpMode;
-            g_manualBfoHz = tmpBfo;
-            g_bands[g_bandIndex].currentStep = tmpStep;
-            g_si4735.setFrequencyStep(tmpStep);
-            if (((g_bands[g_bandIndex].bandType == MW_BAND_TYPE) or (g_bands[g_bandIndex].bandType == LW_BAND_TYPE)) and ( g_currentMode == MODE_AM)) g_mwStepKHz = tmpStep;
-            if ((g_bands[g_bandIndex].bandType == SW_BAND_TYPE) and ( g_currentMode == MODE_AM)) g_swStepKHz = tmpStep;
-            if (g_currentMode == MODE_FM) g_fmStep10KHz = tmpStep;
-            if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
-            applyBand();
-          } else g_hasRecallEntry = true;
-          refreshFrequency();
-          publish();
-          delay(200);
-        } else {
-          g_isRecallTapPending = true;
-          g_recallTapMs = millis();
-          publish();
-        }
-      }
+  g_recallFrequency = g_si4735.getFrequency();
+  g_recallBandIndex = g_bandIndex;
+  g_recallMode = g_currentMode;
+  // the tune offset without the CW shift; the manual BFO belongs to the band
+  g_recallBfoHz = (g_currentMode == MODE_LSB or g_currentMode == MODE_USB) ? g_bfoHz - (g_isCwShiftActive ? 700 : 0) : 0;
+  g_recallStep = g_bands[g_bandIndex].currentStep;
+  if (g_currentMode == MODE_AM) g_recallBandwidthIndex = g_amBandwidthIndex; else if (g_currentMode == MODE_FM) g_recallBandwidthIndex = g_fmBandwidthIndex; else g_recallBandwidthIndex = g_ssbBandwidthIndex;
+
+  if (g_hasRecallEntry) {
+    if (g_bandIndex != tmpBand or g_currentMode != tmpMode) switchBand(tmpBand);
+    g_currentMode = tmpMode;
+    Band &band = g_bands[g_bandIndex];
+    band.currentFreq = tmpFreq;
+    g_bfoHz = g_bfoTuneOffsetHz = band.lastBfoHz = tmpBfo + (g_isCwShiftActive ? 700 : 0);
+    if ((band.bandType == MW_BAND_TYPE or band.bandType == LW_BAND_TYPE) and g_currentMode == MODE_AM) g_mwStepKHz = tmpStep;
+    if (band.bandType == SW_BAND_TYPE and g_currentMode == MODE_AM) g_swStepKHz = tmpStep;
+    if (g_currentMode == MODE_FM) g_fmStep10KHz = tmpStep;
+    if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
+    applyBand();
+  } else g_hasRecallEntry = true;
+  refreshFrequency();
+  publish();
+  delay(200);
 }
 
 //=======================================================================================
-void handleSecondPageRecallTap() {
+void handleMainPageRecallTap()  {
   //=======================================================================================
-      if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isFmPresetModeActive) {    // PRE selection
-        beep(1, 0);
-        delay(200);
-        if (g_isRecallTapPending) {
-          beep(1, 0);
-          g_isRecallTapPending = false;
-          uint16_t  tmpFreq = g_recallFrequency;
-          uint8_t   tmpBand = g_recallBandIndex;
-          uint8_t   tmpMode = g_recallMode;
-          int       tmpBfo  = g_recallBfoHz;
-          uint8_t   tmpStep = g_recallStep;
-          uint8_t   tmpBw   = g_recallBandwidthIndex;
+  if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive and !g_isSquelchAdjustActive) handleRecallTap();
+}
 
-          g_recallFrequency = g_si4735.getFrequency();
-          g_recallBandIndex = g_bandIndex;
-          g_recallMode = g_currentMode;
-          if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_recallBfoHz  = g_manualBfoHz; else g_recallBfoHz  = 0;
-          g_recallStep = g_bands[g_bandIndex].currentStep;
-          if (g_currentMode == MODE_AM) g_recallBandwidthIndex = g_amBandwidthIndex; else if (g_currentMode == MODE_FM) g_recallBandwidthIndex = g_fmBandwidthIndex; else g_recallBandwidthIndex = g_ssbBandwidthIndex;
-          
-          if (g_hasRecallEntry) {
-            if (g_bandIndex != tmpBand or g_currentMode != tmpMode) clearCwShift();
-            g_bandIndex = tmpBand;
-            g_si4735.setFrequency(tmpFreq);
-            g_bands[g_bandIndex].currentFreq = tmpFreq;
-            g_currentMode = tmpMode;
-            g_manualBfoHz = tmpBfo;
-            g_bands[g_bandIndex].currentStep = tmpStep;
-            g_si4735.setFrequencyStep(tmpStep);
-            if (((g_bands[g_bandIndex].bandType == MW_BAND_TYPE) or (g_bands[g_bandIndex].bandType == LW_BAND_TYPE)) and ( g_currentMode == MODE_AM)) g_mwStepKHz = tmpStep;
-            if ((g_bands[g_bandIndex].bandType == SW_BAND_TYPE) and ( g_currentMode == MODE_AM)) g_swStepKHz = tmpStep;
-            if (g_currentMode == MODE_FM) g_fmStep10KHz = tmpStep;
-            if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
-            applyBand();
-          } else g_hasRecallEntry = true;
-          refreshFrequency();
-          publish();
-          delay(400);
-        } else {
-          g_isRecallTapPending = true;
-          g_recallTapMs = millis();
-          publish();
-        }
-      }
+//=======================================================================================
+void handleSecondPageRecallTap()  {
+  //=======================================================================================
+  if (RECALL_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive and !g_isFmPresetModeActive) handleRecallTap();
 }
 
 //=======================================================================================
@@ -506,56 +481,31 @@ void onFmButton(boolean wasPresetModeExited) {
 }
 
 //=======================================================================================
-void onSeekUpButton() {
+void seekStationAndTune(uint8_t direction, bool isSpacing1KHz)  {
   //=======================================================================================
-              g_seek = SEEK_SHOWN_UP;
-              publish();
-              if (g_currentMode != MODE_FM) {     // No FM
-                if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-                  if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(9);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-                else {
-                  g_bandIndex = 29;// all sw
-                  if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(5);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-              }
-              g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_UP);
-              delay(300);
-              g_seek = SEEK_NONE;
-              g_currentFrequency = g_si4735.getFrequency();
-              g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
-              g_previousFrequency = g_currentFrequency;
-              publish();
-              delay(300);
-              g_encoderSteps = 0; // the turn that stopped the seek must not tune too
-}
-
-//=======================================================================================
-void onSeekDownButton() {
-  //=======================================================================================
-              g_seek = SEEK_SHOWN_DOWN;
-              publish();
-              if (g_currentMode != MODE_FM) {     // No FM
-                if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-                  if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(9);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                } else {
-                  g_bandIndex = 29;// all sw
-                  if (g_isSeekAm1KHz) g_si4735.setSeekAmSpacing(1); else g_si4735.setSeekAmSpacing(5);
-                  g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
-                }
-              }
-              g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking,  SEEK_DOWN);
-              delay(300);
-              g_seek = SEEK_NONE;
-              g_currentFrequency = g_si4735.getFrequency();
-              g_bands[g_bandIndex].currentFreq = g_currentFrequency ;
-              g_previousFrequency = g_currentFrequency;
-              publish();
-              delay(300);
-              g_encoderSteps = 0; // the turn that stopped the seek must not tune too
+  g_seek = direction == SEEK_UP ? SEEK_SHOWN_UP : SEEK_SHOWN_DOWN;
+  publish();
+  if (g_currentMode != MODE_FM) {     // No FM
+    bool isMwOrLw = g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE;
+    if (!isMwOrLw) switchBand(29);// all sw
+    g_si4735.setSeekAmSpacing(isSpacing1KHz ? 1 : isMwOrLw ? 9 : 5);
+    g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
+  }
+  g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking, direction);
+  delay(300);
+  g_seek = SEEK_NONE;
+  g_currentFrequency = g_si4735.getFrequency();
+  g_bands[g_bandIndex].currentFreq = g_currentFrequency;
+  if (g_currentMode != MODE_FM) {
+    // the library still has the limits of the band before the seek
+    g_bfoHz = g_bfoTuneOffsetHz = g_bands[g_bandIndex].lastBfoHz = 0;
+    applyBand();
+    refreshFrequency();
+  }
+  g_previousFrequency = g_currentFrequency;
+  publish();
+  delay(300);
+  g_encoderSteps = 0; // the turn that stopped the seek must not tune too
 }
 
 //=======================================================================================
@@ -596,7 +546,7 @@ void tuneToPreset() {
     g_previousPresetIndex = g_presetIndex;
 
     g_bandIndex = 0;
-    g_si4735.setFrequency((g_presets[g_presetIndex].presetFrequency) * 100);
+    g_si4735.setFrequency(lroundf(g_presets[g_presetIndex].presetFrequency * 100));
     g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
 }
 
