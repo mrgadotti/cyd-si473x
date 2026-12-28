@@ -79,10 +79,8 @@ void saveSettings()  {
   g_settings.volume        = g_volume;
   g_settings.manualBfoStepHz    = g_manualBfoStepHz;
   g_settings.isRdsEnabled               = g_isRdsEnabled;
-  g_settings.si5351Frequency        = g_si5351Frequency;
   g_settings.backlightDuty = g_backlightDuty;
   g_settings.attenuatorIndex    = g_attenuatorIndex;
-  g_settings.si5351Calibration = g_si5351Calibration;
   g_settings.bfoLwHz = g_bands[1].lastManualBfoHz;
   g_settings.bfoMwHz = g_bands[2].lastManualBfoHz;
   g_settings.bfoNdbHz = g_bands[3].lastManualBfoHz;

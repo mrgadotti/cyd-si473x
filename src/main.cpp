@@ -97,18 +97,6 @@ void setup() {
   displayInit();
   g_touch.begin();
 
-#ifdef USE_SI5351
-  g_si5351wire.output_enable(SI5351_CLOCK_OUTPUT, 1);
-  if (g_si5351wire.init(SI5351wire_CRYSTAL_LOAD_8PF, SI5351_CLOCK_OUTPUT, 0) == false)
-  {
-    Serial.println ( "SI5351 not found" );
-  }
-  //g_si5351wire.set_freq(1000000000UL, SI5351_CLOCK_OUTPUT); // used for calibrating 10MHz
-  g_si5351wire.set_correction(0, SI5351wire_PLL_INPUT_XO);
-  //g_si5351wire.set_correction(26613UL, SI5351wire_PLL_INPUT_XO);  // Calibration example with 10 MHz replace 26613UL with your figure.
-  g_si5351wire.set_freq(g_si5351Frequency, SI5351_CLOCK_OUTPUT);
-#endif
-
   if (!EEPROM.begin(EEPROM_SIZE))
   {
     g_splash = SPLASH_EEPROM_FAILED;
@@ -140,8 +128,6 @@ void setup() {
   }
   loadConfig();
   printConfig();
-
-  //Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL); //I2C for SI4735
 
   // Encoder pins
   pinMode(PIN_ENCODER_A , INPUT_PULLUP); //Rotary encoder Freqency/bfo/preset
@@ -177,10 +163,8 @@ void setup() {
   g_volume                =  g_settings.volume;
   g_manualBfoStepHz            =  g_settings.manualBfoStepHz;
   g_isRdsEnabled                       =  g_settings.isRdsEnabled;
-  g_si5351Frequency                =  g_settings.si5351Frequency;
   g_backlightDuty         =  g_settings.backlightDuty;
   g_attenuatorIndex            =  g_settings.attenuatorIndex;
-  g_si5351Calibration         =  g_settings.si5351Calibration;
   g_bands[ 1].lastManualBfoHz      =  g_settings.bfoLwHz;
   g_bands[ 2].lastManualBfoHz      =  g_settings.bfoMwHz;
   g_bands[ 3].lastManualBfoHz      =  g_settings.bfoNdbHz;
@@ -272,20 +256,9 @@ void setup() {
   }
   loadMemoryBank();
 
-#ifdef USE_CRYSTAL
   if (g_bandIndex == 0) g_si4735.setup(PIN_SI4735_RESET, FM_BAND_TYPE); //Start in FM
   else g_si4735.setup(PIN_SI4735_RESET, 1);
   if (g_bandIndex != 0) g_si4735.setAM(); // Start in AM
-#endif
-
-#ifdef USE_SI5351
-  g_si5351wire.set_freq(g_si5351Frequency, SI5351_CLOCK_OUTPUT);
-  g_si4735.setRefClock(32768);
-  g_si4735.setRefClockPrescaler(1);   // will work with 32768 Hz
-  if (g_bandIndex == 0)  g_si4735.setup(PIN_SI4735_RESET, -1, POWER_UP_FM, SI473X_ANALOG_AUDIO, XOSCEN_RCLK); // Start in FM
-  else g_si4735.setup(PIN_SI4735_RESET, -1, POWER_UP_AM, SI473X_ANALOG_AUDIO, XOSCEN_RCLK); // Start in AM
-  if (g_bandIndex != 0) g_si4735.setAM();
-#endif
 
   if (!g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, g_backlightDuty);
   g_bfoTuneStepHz = 1000;//hz

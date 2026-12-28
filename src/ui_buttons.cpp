@@ -347,9 +347,7 @@ void handleStepList() {
 //=======================================================================================
 void handleBandList() {
   //=======================================================================================
-#ifdef USE_CRYSTAL
         g_bands[g_bandIndex].lastManualBfoHz = g_manualBfoHz;
-#endif
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isBandListShown = false;
@@ -369,9 +367,7 @@ void handleBandList() {
             g_bfoHz = g_bands[g_bandIndex].lastBfoHz;
             g_bfoTuneOffsetHz = g_bfoHz;
             g_currentMode = g_bands[g_bandIndex].preferredMode;
-#ifdef USE_CRYSTAL
             g_manualBfoHz = g_bands[g_bandIndex].lastManualBfoHz;
-#endif
             g_isSsbPatchLoaded = false;
             applyBand();
             showMainPage(); //Draw first layer
@@ -382,9 +378,7 @@ void handleBandList() {
 //=======================================================================================
 void handleHamList() {
   //=======================================================================================
-#ifdef USE_CRYSTAL
         g_bands[g_bandIndex].lastManualBfoHz = g_manualBfoHz;
-#endif
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isHamBandListShown = false;
@@ -402,9 +396,7 @@ void handleHamList() {
               g_si4735.setAM();
               delay(50);
             }
-#ifdef USE_CRYSTAL
             g_manualBfoHz = g_bands[g_bandIndex].lastManualBfoHz;
-#endif
             g_bfoHz = g_bands[g_bandIndex].lastBfoHz;
             g_bfoTuneOffsetHz = g_bfoHz;
             g_currentMode = g_bands[g_bandIndex].preferredMode;
@@ -417,9 +409,7 @@ void handleHamList() {
 //=======================================================================================
 void handleFreqKeypad() {
   //=======================================================================================
-#ifdef USE_CRYSTAL
         g_bands[g_bandIndex].lastManualBfoHz = g_manualBfoHz;
-#endif
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isKeypadShown = false;
@@ -473,9 +463,7 @@ void handleFreqKeypad() {
                       g_bfoTuneOffsetHz = g_bfoHz = g_bands[g_bandIndex].lastBfoHz = 0;
                     }
                 }
-#ifdef USE_CRYSTAL
               g_manualBfoHz = g_bands[g_bandIndex].lastManualBfoHz;
-#endif
               applyBand();
               showMainPage();
             } //   End   n=11 Send button
@@ -545,10 +533,6 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
           }
 
 // ==================== Removed the CHIP function =============== LWH
-//          if (n == B_CHIP) {  
-//            showFirmwareInformation();
-//            showSecondPage();
-//          }
 // ==================== Replaced it with the Squelch function ============= LWH
           if (n == BUTTON_PAGE2_SQUELCH) onSquelchButton();
 // ========================================================================

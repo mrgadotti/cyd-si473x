@@ -55,10 +55,10 @@ struct StoredSettings {
   uint8_t  volume;
   uint8_t  manualBfoStepHz;
   uint8_t  isRdsEnabled;
-  unsigned long si5351Frequency;
+  unsigned long reserved1;  // reserved: was si5351Frequency, kept for the EEPROM layout
   uint16_t backlightDuty;
   uint8_t  attenuatorIndex;
-  unsigned long si5351Calibration;
+  unsigned long reserved2;  // reserved: was si5351Calibration, kept for the EEPROM layout
   int  bfoLwHz;
   int  bfoMwHz;
   int  bfoNdbHz;
@@ -137,7 +137,6 @@ extern bool g_isVolumeAdjustActive;
 extern bool g_isTransientMuteActive;
 extern bool g_isMuted;
 extern bool g_isAttenuatorAdjustActive;
-extern bool g_isSquelchOnRssi;
 extern bool g_isSquelchAdjustActive;
 extern uint32_t g_squelchAdjustStartMs;
 extern int g_previousSquelchThreshold;
@@ -231,18 +230,15 @@ extern bool g_pendingSeekAm1KHz;
 extern uint32_t g_lastActivityMs;
 extern bool g_isScreenSaverActive;
 extern bool g_isScreenTouched;
-extern bool g_isDialogTouched;
 extern bool g_muteCommandOn;
 extern bool g_muteCommandOff;
 extern bool g_isRdsEnabled;
 extern bool g_isBrightnessAdjustActive;
 extern bool g_isCwShiftActive;
-extern bool g_isSi5351Calibrated;
 extern int g_bfoHz;
 extern int g_manualBfoHz;
 extern int g_previousBfoHz;
 extern int g_previousManualBfoHz;
-extern int g_previousRssi;
 extern int g_latestRssi;
 extern int g_latestSnr;
 extern uint8_t g_agcMode;
@@ -291,7 +287,6 @@ extern uint16_t g_backlightDuty;
 extern uint16_t g_previousBacklightDuty;
 extern uint16_t g_brightestBacklightDuty;
 extern uint16_t g_dimmestBacklightDuty;
-extern uint8_t g_si5351Step;
 extern float g_keypadEntry;
 extern float g_currentFrequency;
 extern float g_keypadFraction;
@@ -301,8 +296,6 @@ extern const char *const ssbBandwidthLabels[];
 extern const char *const amBandwidthLabels[];
 extern const char *const fmBandwidthLabels[];
 extern const char *const modeLabels[];
-extern unsigned long g_si5351Frequency;
-extern unsigned long g_si5351Calibration;
 extern Band g_bands[];
 extern const int LAST_BAND_INDEX;
 extern uint8_t g_bandModes[];
@@ -315,9 +308,6 @@ extern uint8_t g_rssi;
 extern Rotary g_encoder;
 extern CydTouch g_touch;
 extern DemoSI4735 g_si4735;
-#ifdef USE_SI5351
-extern Si5351wire g_si5351wire;
-#endif
 extern const StationPreset stationPresets[];
 extern const DefaultMemory defaultMemories[];
 
@@ -339,7 +329,6 @@ extern int8_t g_memoryTappedRow;  // -1: none
 extern bool g_isKeypadRejected;
 extern float g_saverFrequency;
 extern uint16_t g_repaintSeq;
-extern uint16_t g_scanRevision;
 extern char g_rdsStationName[9];
 extern char g_rdsMessage[65];
 extern char g_rdsTime[6];         // local hh:mm

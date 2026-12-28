@@ -241,7 +241,6 @@ static void fillScan(UiState &s) {
   s.scanCursor = int(g_scanCursorColumn);
   s.scanBandStart = g_scanBandStartColumn;
   s.scanBandEnd = g_scanBandEndColumn;
-  s.scanRevision = g_scanRevision;
   if (g_isScanPaused) {
     s.scanRssi = g_latestRssi;
     s.scanSnr = g_latestSnr;
@@ -390,9 +389,6 @@ void handleDigitTap() {
       if (g_bfoTuneDigitIndex == 0)  g_bfoTuneStepHz = 1000;
       if (g_bfoTuneDigitIndex == 1)  g_bfoTuneStepHz = 100;
       if (g_bfoTuneDigitIndex == 2)  g_bfoTuneStepHz = 10;
-    } else {
-      if (n == 1) g_si5351Step = 10;
-      if (n == 2) g_si5351Step = 1;
     }
     refreshFrequency();
     publish();

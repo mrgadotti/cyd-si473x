@@ -54,7 +54,6 @@ void updateScanBandEdges() {
 void restartSweep() { // after the view moved: the samples are kept
   //=======================================================================================
   g_isScanFirstSweep = true;
-  g_scanRevision++;
   for (int i = 0; i < 320; i++) g_isScanColumnMarked[i] = false;
   updateScanBandEdges();
 }
@@ -100,7 +99,6 @@ void advanceScan() {
   } else {
     if (g_scanColumn == g_lastScanColumn) g_scanRssiY[g_scanColumn] = (g_scanRssiY[g_scanColumn] + measureScanSignal(true)) / 2; else g_scanRssiY[g_scanColumn] = measureScanSignal(true);
     if (g_scanColumn == g_lastScanColumn) g_scanSnr[g_scanColumn] = (g_scanSnr[g_scanColumn] + measureScanSignal(false)) / 2; else g_scanSnr[g_scanColumn] = measureScanSignal(false);
-    g_scanRevision++;
     if (g_scanSnr[g_scanColumn] >= g_scanMarkSnrThreshold and g_scanColumn > g_scanBandStartColumn and g_scanColumn < g_scanBandEndColumn) g_isScanColumnMarked[g_scanColumn] = true;
     if (g_scanStepPerColumn < 1) {
       for (int i = 1; i < 1 / g_scanStepPerColumn; i++) {
@@ -213,7 +211,6 @@ void handleScanScreen() {
                 if ((g_scanRssiPixelsPerDbuv * scaleFactor) > 10) scaleFactor = 10 / g_scanRssiPixelsPerDbuv;
                 g_scanRssiPixelsPerDbuv *= scaleFactor;
                 for (int i = 0; i < (320 - (portraitShift * 2)); i++) g_scanRssiY[i] = scanBaseY(g_isScreenVertical) - ((scanBaseY(g_isScreenVertical) - g_scanRssiY[i]) * scaleFactor);
-                g_scanRevision++;
               }
             }
           }

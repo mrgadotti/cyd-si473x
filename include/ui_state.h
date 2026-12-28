@@ -74,7 +74,6 @@ struct UiState {
   int16_t  scanCursor, scanBandStart, scanBandEnd;
   int      scanRssi;
   uint8_t  scanSnr;
-  uint16_t scanRevision;     // the column arrays changed
   // info screen
   uint8_t  lnaGain, avcMaxGain, bandIndex, mwStepKHz, swStepKHz, fmStep10KHz;
   uint16_t antennaCapacitor;

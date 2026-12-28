@@ -66,6 +66,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Removed
 
+- SI5351 clock support: the code, its `USE_SI5351` switch and the BFO calibration step. The two EEPROM fields it used are kept as reserved bytes, so the stored layout is unchanged.
+- Unused code: the SNR squelch branch, unused globals, defines and functions, commented-out code and empty branches.
 - The "retro" dial interface, its button, and its band table.
 - The "Digit backlight" option.
 - Russian language support: the Cyrillic fonts, the language option and the Russian texts.

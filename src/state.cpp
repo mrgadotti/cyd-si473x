@@ -26,7 +26,6 @@ bool g_isMuted       = false;
 bool g_isAttenuatorAdjustActive     = false;
 
 // =============== Squelch Functionality ============ LWH
-bool g_isSquelchOnRssi = true; // When true, the squelch uses RSSI, when false the squelch uses SNR
 bool g_isSquelchAdjustActive = false;
 uint32_t g_squelchAdjustStartMs       = millis();
 int g_previousSquelchThreshold;
@@ -139,19 +138,16 @@ uint32_t g_lastActivityMs = millis();
 bool g_isScreenSaverActive = false;
 //===========================================
 bool g_isScreenTouched;
-bool g_isDialogTouched;
 bool g_muteCommandOn  = true;
 bool g_muteCommandOff = false;
 bool g_isRdsEnabled          = true; // RDS on / off
 bool g_isBrightnessAdjustActive       = false;
 bool g_isCwShiftActive      = false;
-bool g_isSi5351Calibrated = false;
 
 int g_bfoHz;
 int g_manualBfoHz;
 int g_previousBfoHz     = 0;
 int g_previousManualBfoHz = 0;
-int g_previousRssi;
 int g_latestRssi;
 int g_latestSnr;
 uint8_t g_agcMode;
@@ -172,7 +168,6 @@ int8_t g_memoryTappedRow = -1;
 bool g_isKeypadRejected;
 float g_saverFrequency;
 uint16_t g_repaintSeq;
-uint16_t g_scanRevision;
 char g_rdsStationName[9];
 char g_rdsMessage[65];
 char g_rdsTime[6];
@@ -224,7 +219,6 @@ uint16_t g_backlightDuty;
 uint16_t g_previousBacklightDuty = 65535;
 uint16_t g_brightestBacklightDuty     = 16;
 uint16_t g_dimmestBacklightDuty     = 256;
-uint8_t g_si5351Step      = 10;
 
 float g_keypadEntry       = 0;
 float g_currentFrequency     = 0;
@@ -243,8 +237,6 @@ const char *const modeLabels[] = {"FM", "LSB", "USB", "AM", "CW-U"};
 
 
 
-unsigned long g_si5351Frequency = 3276800;
-unsigned long g_si5351Calibration;
 
 
 
@@ -305,10 +297,10 @@ StoredSettings g_settings = {
   45,  //volume
   25,  //manualBfoStepHz
   1,  //isRdsEnabled
-  3276800,  //si5351Frequency
+  3276800,  //reserved1 (was si5351Frequency; kept so the EEPROM bytes do not change)
   0,  //backlightDuty
   1,  //attenuatorIndex
-  0,  //si5351Calibration
+  0,  //reserved2 (was si5351Calibration)
   0,  //bfoLwHz
   0,  //bfoMwHz
   0,  //bfoNdbHz
@@ -364,9 +356,5 @@ Rotary g_encoder = Rotary(PIN_ENCODER_A, PIN_ENCODER_B);
 
 CydTouch g_touch;
 DemoSI4735 g_si4735;
-
-#ifdef USE_SI5351
-Si5351wire g_si5351wire;
-#endif
 
 //=======================================================================================

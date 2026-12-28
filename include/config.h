@@ -22,16 +22,6 @@
 #define PIN_BACKLIGHT      21
 // =================================================
 
-// ==================Oscillator=====================
-#define USE_CRYSTAL
-//#define USE_SI5351
-// =================================================
-
-#ifdef USE_SI5351
-//#include <si5351wire.h>
-#endif
-
-
 //layers
 #define LAYOUT_MAIN_PAGE   	0
 #define LAYOUT_SECOND_PAGE   	1
@@ -54,13 +44,9 @@
 #define SW_BAND_TYPE 2
 #define LW_BAND_TYPE 3
 
-#define MIN_UPDATE_INTERVAL_MS             100
 #define RSSI_UPDATE_INTERVAL_MS        150
 #define TRANSIENT_MUTE_MS        0  // Noise surpression SSB in mSec. 0 mSec = off //Was 0 (LWH)
-#define MIN_RDS_INTERVAL_MS           5
-#define DEFAULT_VOLUME                15   // change it for your favorite start sound volume
 #define VOLUME_ADJUST_TIMEOUT_BASE_MS     1000
-#define SI5351_CLOCK_OUTPUT                    SI5351wire_CLK0
 
 #define MODE_FM          0
 #define MODE_LSB         1
@@ -97,35 +83,8 @@
 #define BUTTON_PAGE2_BACK     11
 //======================================================= THE Band Definitions     ============================
 #define BAND_FM     0
-#define BAND_LW     1
 #define BAND_MW     2
-#define BAND_NDB    3
-#define BAND_630M   4
-#define BAND_160M   5
-#define BAND_120M   6
-#define BAND_90M    7
-#define BAND_80M    8
-#define BAND_75M    9
-#define BAND_60M    10
-#define BAND_49M    11
 #define BAND_40M    12
-#define BAND_41M    13
-#define BAND_31M    14
-#define BAND_30M    15
-#define BAND_25M    16
-#define BAND_22M    17
-#define BAND_20M    18
-#define BAND_19M    19
-#define BAND_16M    20
-#define BAND_17M    21
-#define BAND_14M    22
-#define BAND_15M    23
-#define BAND_13M    24
-#define BAND_12M    25
-#define BAND_11M    26
-#define BAND_CB     27
-#define BAND_10M    28
-#define BAND_SW     29
 //======================================================= End THE Band Definitions     ========================
 
 #define EEPROM_LAYOUT_MARKER          'A' // EEPROM layout marker: change it when StoredSettings changes

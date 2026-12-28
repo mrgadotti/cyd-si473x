@@ -24,7 +24,7 @@ void showStatusScreen() {
   publish();
 
   while (g_touchX == 0 and millis() - g_lastActivityMs < 120000) {
-    g_isDialogTouched = readTouch(&g_touchX, &g_touchY);
+    readTouch(&g_touchX, &g_touchY);
   }
   g_touchX = g_touchY = 0;
   beep(1, 0);
@@ -220,7 +220,7 @@ int askConfirmation(uint8_t dialog) {
   publish();
   int answer = -1;
   while (answer < 0 and millis() - g_lastActivityMs < 120000) {
-    g_isDialogTouched = readTouch(&g_touchX, &g_touchY);
+    readTouch(&g_touchX, &g_touchY);
     answer = pressTouchedButton(LAYOUT_CONFIRM);
   }
   if (answer >= 0) {

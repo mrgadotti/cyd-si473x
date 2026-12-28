@@ -104,21 +104,11 @@ void handleEncoderRotation()  {
     }
 
     if (g_isBfoActive)  {
-#ifdef USE_SI5351
-      g_manualBfoHz = 0;
-      g_si5351Frequency = g_si5351Frequency + steps * g_si5351Step;
-      g_isSi5351Calibrated = false;
-      g_si5351wire.set_freq(g_si5351Frequency, SI5351_CLOCK_OUTPUT);
-      shouldTune = false;
-#endif
-
-#ifdef USE_CRYSTAL
       for (int i = 0; i != steps; i += direction) {
         int nextHz = g_manualBfoHz + direction * g_manualBfoStepHz;
         if (nextHz <= 999 and nextHz >= -999) g_manualBfoHz = nextHz;
       }
       shouldTune = false;
-#endif
     }
 
     if (g_isFmPresetModeActive and !g_isBrightnessAdjustActive) {     // FM preset
@@ -148,11 +138,7 @@ void handleEncoderRotation()  {
       g_lastSquelchOpenMs = 0;
       shouldTune = false;
       g_si4735.getCurrentReceivedSignalQuality();
-      if (g_isSquelchOnRssi) {
-        g_squelchSignalLevel = g_latestRssi;
-      } else {
-        g_squelchSignalLevel = g_latestSnr;
-      }
+      g_squelchSignalLevel = g_latestRssi;
       if (g_squelchSignalLevel >= g_squelchThreshold){
         if (g_isScanPaused == true) {
           g_si4735.setAudioMute(g_muteCommandOff); 
@@ -206,12 +192,7 @@ void handleEncoderRotation()  {
 // ======================= Manage Squelch ========================= LWH
      if (!g_isMuted) {
       g_si4735.getCurrentReceivedSignalQuality();
-      if (g_isSquelchOnRssi){
-        g_squelchSignalLevel = g_si4735.getCurrentRSSI();
-      } else {
-        g_squelchSignalLevel = g_si4735.getCurrentSNR();
-										   
-      }
+      g_squelchSignalLevel = g_si4735.getCurrentRSSI();
       if (g_squelchSignalLevel >= g_squelchThreshold){
         if (g_isScanPaused == true) {
           g_si4735.setAudioMute(g_muteCommandOff); 
@@ -300,8 +281,6 @@ void handleEncoderButton()  {
       //BFO
         if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
           if (g_isBfoActive) g_isBfoActive = false; else g_isBfoActive = true;
-          if (g_isMainPageShown) {
-          }
           if (g_isVolumeAdjustActive) {
             g_isVolumeAdjustActive = false;
           }
@@ -381,16 +360,6 @@ void handleEncoderButton()  {
             shouldToggleVolume = false;
          }
 
-#ifdef USE_SI5351
-         if (g_isMainPageShown) {
-            if ((g_isBfoActive) and (g_isSi5351Calibrated == false)) {
-              g_isSi5351Calibrated = true;
-              g_si5351Calibration = 3276800 - g_si5351Frequency;
-              refreshFrequency();
-              shouldToggleVolume = false;
-            }
-         }
-#endif
          if (shouldToggleVolume) {
           // ================== Toggle between the volume control and the squelch control ========== LWH
           if (g_encoderClickCycle == 0) {
@@ -411,8 +380,6 @@ void handleEncoderButton()  {
           if (g_encoderClickCycle == 3) g_encoderClickCycle = 0;
           if (!g_isSquelchAdjustActive) g_isSquelchButtonActive = false;
           // ==========================================================================
-          if (g_isMainPageShown) {
-          }
           if (g_isBfoActive) {
             g_isBfoActive = false;
           }

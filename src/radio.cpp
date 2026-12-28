@@ -4,10 +4,9 @@
 #include "input.h"
 #include "storage.h"
 #include "ui_buttons.h"
-//#include "patch_init.h"    // SSB patch for whole SSBRX initialization string
 #include "patch_full.h"    // SSB patch for whole SSBRX full download
 
-const uint16_t SSB_PATCH_SIZE = sizeof ssbPatchContent; // see ssbPatchContent in patch_full.h or patch_init.h
+const uint16_t SSB_PATCH_SIZE = sizeof ssbPatchContent; // see ssbPatchContent in patch_full.h
 
 //=======================================================================================
 void clearCwShift()  {
@@ -109,13 +108,6 @@ void configureReceiver()  {
       // the library ignores this while it thinks it is on FM, so it must follow setSSB()
       // AUDIOBW, SBCUTFLT, AVC_DIVIDER (0 = SSB), AVCEN, SMUTESEL, DSP_AFCDIS (1 = SSB)
       g_si4735.setSSBConfig(g_ssbBandwidthIndex, 1, 0, 1, 0, 1);
-      //g_si4735.setSSBAutomaticVolumeControl(1);
-      //g_si4735.setSsbSoftMuteMaxAttenuation(0); // Disable Soft Mute for SSB
-      //g_si4735.setSSBDspAfc(0);
-      //g_si4735.setSSBAvcDivider(3);
-      //g_si4735.setSsbSoftMuteMaxAttenuation(8); // Disable Soft Mute for SSB
-      //g_si4735.setSBBSidebandCutoffFilter(0);
-      //g_si4735.setSSBBfo(g_bfoHz);
       g_si4735.setSSBBfo(g_bfoHz + g_manualBfoHz);
       int ssbStepKHz = 1; // SSB ONLY 1KHz stepsize
       g_si4735.setFrequencyStep(ssbStepKHz);
@@ -124,8 +116,6 @@ void configureReceiver()  {
     else
     {
       g_si4735.setAM(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep);
-      //g_si4735.setAutomaticGainControl(1, 0);
-      //g_si4735.setAmSoftMuteMaxAttenuation(0); // // Disable Soft Mute for AM
       g_isBfoActive = false;
     }
   }
@@ -163,7 +153,6 @@ void loadSsbPatch()  {
   g_si4735.patchPowerUp();
   delay(50);
   g_si4735.setI2CFastMode(); // Recommended
-  //g_si4735.setI2CFastModeCustom(500000); // It is a test and may crash.
   g_si4735.downloadPatch(ssbPatchContent, SSB_PATCH_SIZE);
   g_si4735.setI2CStandardMode(); // goes back to default (100KHz)
 
@@ -202,13 +191,7 @@ void updateSignalQuality() {
     g_latestRssi = g_si4735.getCurrentRSSI();
     g_latestSnr = g_si4735.getCurrentSNR();
    // ======================= Manage Squelch ========================= LWH
-    if (g_isSquelchOnRssi) {
-      g_squelchSignalLevel = g_latestRssi;
-					
-    } else {
-      g_squelchSignalLevel = g_latestSnr;
-													 
-    }
+    g_squelchSignalLevel = g_latestRssi;
     if (!g_isMuted) {
       if (g_squelchSignalLevel >= g_squelchThreshold){
         if (g_isScanPaused == true) {
@@ -222,7 +205,6 @@ void updateSignalQuality() {
       }
    }
    // ================================================================   
-    g_previousRssi = g_latestRssi;
     g_rssi = g_latestRssi;
     g_isStereo = g_si4735.getCurrentPilot();
     if (g_currentMode != MODE_FM) expireVolumeAdjust(); // AF never timed out on FM
@@ -377,11 +359,7 @@ void updateSquelch() {
  
    if (!g_isMuted) {
     g_si4735.getCurrentReceivedSignalQuality();
-    if (g_isSquelchOnRssi){
-      g_squelchSignalLevel = g_si4735.getCurrentRSSI();
-    } else {
-      g_squelchSignalLevel = g_si4735.getCurrentSNR();
-    }
+    g_squelchSignalLevel = g_si4735.getCurrentRSSI();
     if (g_squelchSignalLevel >= g_squelchThreshold){
       if (g_isScanPaused == true) {
         g_si4735.setAudioMute(g_muteCommandOff); 
