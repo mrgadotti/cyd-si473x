@@ -20,27 +20,29 @@ uint32_t sampleCount;  // ever taken; sample i is at i % HISTORY
 
 // ---------------------------------------------------------------------------------------- meter geometry
 
-const int METER_W = 164, METER_H = 74;
-const int CENTRE_X = 82, CENTRE_Y = 172;  // of the arcs, far below the panel
-const int S_RADIUS = 148;
-// degrees as LVGL counts them; a quarter degree per pixel of the main page's bar, so S0..S9 takes 27 and the dB 24
-const int FIRST_ANGLE = 244, S9_ANGLE = FIRST_ANGLE + 27, LAST_ANGLE = FIRST_ANGLE + 51;
+const int METER_H = 74;  // the panel is as wide as the screen and clips the needle
+const int APEX_Y = 28;   // top of the arc
+// as large as the "+60" label allows
+int sRadius(bool vertical) { return vertical ? 168 : 240; }
+// degrees as LVGL counts them; a third of a degree per pixel of the main page's bar, so S0..S9 takes 36 and the dB 32
+const int FIRST_ANGLE = 236, S9_ANGLE = FIRST_ANGLE + 36, LAST_ANGLE = FIRST_ANGLE + 68;
 
 struct {
   lv_obj_t *needle, *mode, *name, *frequency, *mark, *unit, *recall, *value[4], *filter, *filterLabel;
   lv_obj_t *rssi, *snr, *span, *speed, *hold, *chart, *top, *from, *middle, *keys;
   lv_chart_series_t *rssiSeries, *snrSeries;
   lv_point_precise_t points[2];
+  int centreX, radius;  // of the meter arcs
   float needlePixels;
   uint32_t plotted;
   int plottedSpan;
 } w;
 uint32_t heldAt;  // end of the graph while held; survives a rebuild
 
-void scaleArc(lv_obj_t *panel, int radius, int from, int to, int ticks, const char *const *text, uint16_t color) {
+void scaleArc(lv_obj_t *panel, int from, int to, int ticks, const char *const *text, uint16_t color) {
   lv_obj_t *scale = lv_scale_create(panel);
-  lv_obj_set_pos(scale, CENTRE_X - radius, CENTRE_Y - radius);
-  lv_obj_set_size(scale, 2 * radius, 2 * radius);
+  lv_obj_set_pos(scale, w.centreX - w.radius, APEX_Y);
+  lv_obj_set_size(scale, 2 * w.radius, 2 * w.radius);
   lv_scale_set_mode(scale, LV_SCALE_MODE_ROUND_OUTER);
   lv_scale_set_rotation(scale, from);
   lv_scale_set_angle_range(scale, to - from);
@@ -50,41 +52,43 @@ void scaleArc(lv_obj_t *panel, int radius, int from, int to, int ticks, const ch
   lv_scale_set_label_show(scale, true);
   lv_scale_set_text_src(scale, const_cast<const char **>(text));
   lv_obj_set_style_arc_color(scale, uiColor(color), LV_PART_MAIN);
-  lv_obj_set_style_arc_width(scale, 2, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(scale, 3, LV_PART_MAIN);
   lv_obj_set_style_line_color(scale, uiColor(color), LV_PART_INDICATOR);
-  lv_obj_set_style_line_width(scale, 1, LV_PART_INDICATOR);
-  lv_obj_set_style_length(scale, 4, LV_PART_INDICATOR);
-  lv_obj_set_style_text_font(scale, &uiFontSmall, LV_PART_INDICATOR);
+  lv_obj_set_style_line_width(scale, 2, LV_PART_INDICATOR);
+  lv_obj_set_style_length(scale, 7, LV_PART_INDICATOR);
+  lv_obj_set_style_text_font(scale, &uiFontKey, LV_PART_INDICATOR);
   lv_obj_set_style_text_color(scale, uiColor(color), LV_PART_INDICATOR);
   lv_obj_set_style_pad_radial(scale, -1, LV_PART_INDICATOR);
 }
 
-void buildMeter(lv_obj_t *parent, int x) {
+// The face has the S scale only; the readings are under it, in the colours of their traces on the graph
+void buildMeter(lv_obj_t *parent, int width, bool vertical) {
   static const char *const S_TEXT[] = {"", "1", "", "3", "", "5", "", "7", "", "9", nullptr};
   static const char *const DB_TEXT[] = {"", "", "+20", "", "+40", "", "+60", nullptr};
-  lv_obj_t *panel = uiBox(parent, x, 0, METER_W, METER_H);
-  scaleArc(panel, S_RADIUS, S9_ANGLE, LAST_ANGLE, 7, DB_TEXT, UI_DX_BLUE);
-  scaleArc(panel, S_RADIUS, FIRST_ANGLE, S9_ANGLE, 10, S_TEXT, UI_WHITE);
-  uiLabel(panel, uiFontKey, UI_WHITE, 1, 15, 14, UI_LEFT, "S");
-  uiLabel(panel, uiFontSmall, UI_DX_BLUE, METER_W - 18, 11, 18, UI_LEFT, "dB");
-  // the readings, in the colours of their traces on the graph
-  uiLabel(panel, uiFontSmall, UI_GREY, 2, 55, 30, UI_LEFT, "RSSI");
-  uiLabel(panel, uiFontSmall, UI_GREY, METER_W - 32, 55, 30, UI_RIGHT, "SNR");
-  w.rssi = uiLabel(panel, uiFontKey, UI_DX_CYAN, 2, METER_H - 2, 90);
-  w.snr = uiLabel(panel, uiFontKey, UI_ORANGE, METER_W - 70, METER_H - 2, 68, UI_RIGHT);
+  w.centreX = width / 2;
+  w.radius = sRadius(vertical);
+  lv_obj_t *panel = uiBox(parent, 0, 0, width, METER_H);
+  scaleArc(panel, S9_ANGLE, LAST_ANGLE, 7, DB_TEXT, UI_DX_BLUE);
+  scaleArc(panel, FIRST_ANGLE, S9_ANGLE, 10, S_TEXT, UI_WHITE);
+  // left of the first tick
+  uiLabel(panel, uiFontLarge, UI_WHITE, 2, vertical ? 50 : 60, 18, UI_LEFT, "S");
+  uiLabel(panel, uiFontKey, UI_DX_BLUE, width - 25, 17, 24, UI_RIGHT, "dB");
   w.needle = lv_line_create(panel);
   lv_obj_set_style_line_color(w.needle, uiColor(UI_DX_RED), 0);
   lv_obj_set_style_line_width(w.needle, 2, 0);
+  uiLabel(parent, uiFontSmall, UI_GREY, 2, 89, 30, UI_LEFT, "RSSI");
+  uiLabel(parent, uiFontSmall, UI_GREY, width - 102, 89, 30, UI_RIGHT, "SNR");
+  w.rssi = uiLabel(parent, uiFontKey, UI_DX_CYAN, 36, 89, 90);
+  w.snr = uiLabel(parent, uiFontKey, UI_ORANGE, width - 70, 89, 68, UI_RIGHT);
 }
 
 void setNeedle(float barPixels) {
-  float angle = (FIRST_ANGLE + barPixels / 4) * DEG_TO_RAD;
-  const int INNER = S_RADIUS - 22, OUTER = S_RADIUS + 9;
+  float angle = (FIRST_ANGLE + barPixels / 3) * DEG_TO_RAD;
   lv_point_precise_t points[2];
-  const int radius[2] = {INNER, OUTER};
+  const int radius[2] = {w.radius - 60, w.radius + 10};
   for (int i = 0; i < 2; i++) {
-    points[i].x = lv_value_precise_t(lroundf(CENTRE_X + radius[i] * cosf(angle)));
-    points[i].y = lv_value_precise_t(lroundf(CENTRE_Y + radius[i] * sinf(angle)));
+    points[i].x = lv_value_precise_t(lroundf(w.centreX + radius[i] * cosf(angle)));
+    points[i].y = lv_value_precise_t(lroundf(APEX_Y + w.radius + radius[i] * sinf(angle)));
   }
   if (!memcmp(points, w.points, sizeof(points))) return;
   memcpy(w.points, points, sizeof(points));
@@ -166,9 +170,9 @@ void buildSoftKeys(lv_obj_t *parent, const UiState &s) {
 }
 
 lv_obj_t *statusBox(lv_obj_t *parent, int x, int y, int width, const char *caption) {
-  lv_obj_t *box = uiRect(parent, x, y, width, 40, UI_DX_BOX);
-  uiLabel(box, uiFontSmall, UI_DX_RED, 0, 14, width, UI_CENTER, caption);
-  return uiLabel(box, uiFontKey, UI_WHITE, 0, 33, width, UI_CENTER);
+  lv_obj_t *box = uiRect(parent, x, y, width, 30, UI_DX_BOX);
+  uiLabel(box, uiFontSmall, UI_DX_RED, 0, 11, width, UI_CENTER, caption);
+  return uiLabel(box, uiFontKey, UI_WHITE, 0, 27, width, UI_CENTER);
 }
 
 }  // namespace
@@ -188,28 +192,30 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical;
   int width = v ? 240 : 320;
   w = {};
-  buildMeter(p, v ? 38 : 0);
+  buildMeter(p, width, v);
 
-  int tagY = v ? 78 : 2;
-  lv_label_set_text(uiBadge(p, v ? 2 : 168, tagY, 48, 17, UI_BADGE_GREY), "VFO-A");
-  w.mode = uiBadge(p, v ? 54 : 220, tagY, 44, 17, UI_DX_RED);
-  w.name = uiLabel(p, uiFontSmall, UI_GREY, v ? 102 : 268, tagY + 13, v ? 136 : 50, UI_RIGHT);
-  w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 164, v ? 122 : 49, v ? 234 : 154, UI_RIGHT);
-  w.mark = uiRect(p, 0, v ? 124 : 51, 16, 2, UI_ORANGE);
-  w.recall = uiLabel(p, uiFontKey, UI_GREY, v ? 2 : 166, v ? 142 : 71, v ? 196 : 114, UI_RIGHT);
-  w.unit = uiLabel(p, uiFontSmall, UI_GREY, width - 34, v ? 141 : 70, 32, UI_RIGHT);
+  lv_label_set_text(uiBadge(p, 2, 94, 48, 17, UI_BADGE_GREY), "VFO-A");
+  w.mode = uiBadge(p, 54, 94, 44, 17, UI_DX_RED);
+  w.name = uiLabel(p, uiFontSmall, UI_GREY, v ? 102 : 120, v ? 107 : 89, v ? 136 : 80, v ? UI_RIGHT : UI_CENTER);
+  w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 128, v ? 140 : 119, v ? 234 : 158, UI_RIGHT);
+  w.mark = uiRect(p, 0, v ? 142 : 121, 16, 2, UI_ORANGE);
+  w.recall = uiLabel(p, v ? uiFontKey : uiFontSmall, UI_GREY, 2, v ? 157 : 121, v ? 196 : 124, v ? UI_RIGHT : UI_LEFT);
+  w.unit = uiLabel(p, uiFontSmall, UI_GREY, width - (v ? 34 : 32), v ? 157 : 119, 32, v ? UI_RIGHT : UI_LEFT);
 
   static const char *const CAPTIONS[] = {"ATT", "AGC", "WIDTH", "STEP"};
-  int boxY = v ? 146 : 76, boxW = v ? 60 : 50;
+  int boxY = v ? 160 : 124, boxW = v ? 60 : 50;
   for (int i = 0; i < 4; i++) w.value[i] = statusBox(p, i * boxW, boxY, boxW - 1, CAPTIONS[i]);
-  w.filter = uiFilter(p, v ? 40 : 202, v ? 188 : 76, v ? 160 : 118, 30);
-  w.filterLabel = uiLabel(p, uiFontGlcd, UI_DX_BLUE, v ? 40 : 202, v ? 216 : 108, v ? 160 : 118, UI_CENTER);
+  w.filter = uiFilter(p, v ? 40 : 202, v ? 191 : 124, v ? 160 : 118, 30);
+  w.filterLabel = uiLabel(p, uiFontGlcd, UI_DX_BLUE, v ? 40 : 202, v ? 221 : 154, v ? 160 : 118, UI_CENTER);
 
-  int infoY = v ? 232 : 129;
+  int chartY = v ? 238 : 156, chartH = v ? 39 : 41;
+  // in landscape these share the row of the time axis, whose first label tells the span
+  int infoY = v ? 234 : chartY + chartH + 9;
   w.span = uiLabel(p, uiFontSmall, UI_DX_BLUE, 2, infoY, 100);
-  w.speed = uiLabel(p, uiFontSmall, UI_DX_BLUE, v ? 110 : 140, infoY, 60);
-  w.hold = uiLabel(p, uiFontSmall, UI_DX_RED, v ? 196 : 278, infoY, 40);
-  buildChart(p, v ? 238 : 134, width, v ? 39 : 62);
+  uiSetShown(w.span, v);
+  w.speed = uiLabel(p, uiFontSmall, UI_DX_BLUE, v ? 110 : 70, infoY, 60);
+  w.hold = uiLabel(p, uiFontSmall, UI_DX_RED, v ? 196 : 216, infoY, 40);
+  buildChart(p, chartY, width, chartH);
   buildSoftKeys(p, s);
   w.plottedSpan = -1;
   w.needlePixels = -1;
@@ -230,7 +236,7 @@ void newScreenUpdate(const UiState &s) {
   uiSetShown(w.mark, isSsbMode(s.mode));
   if (isSsbMode(s.mode)) {
     int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
-    int x = v ? 236 : 318, length = strlen(frequency);
+    int x = v ? 236 : 286, length = strlen(frequency);
     for (int i = 0; i <= fromRight && i < length; i++)
       x -= lv_font_get_glyph_width(&uiFontFreqNew, frequency[length - 1 - i], 0);
     if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);

@@ -642,7 +642,7 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
     // a 1 px black frame around each row
     lv_obj_set_style_border_width(w.rows[r], 1, 0);
     lv_obj_set_style_border_color(w.rows[r], uiColor(UI_BG), 0);
-    w.name[r] = uiLabel(w.rows[r], uiFontKey, UI_WHITE, 7, 25, width - 90);
+    w.name[r] = uiLabel(w.rows[r], uiFontKey, UI_WHITE, 7, 25, width - 60);  // long names run under the short values
     w.number[r] = uiLabel(w.rows[r], uiFontKey, UI_ORANGE, width - 90, 25, 80, UI_RIGHT);
   }
 }
@@ -878,13 +878,13 @@ void buildInfo(lv_obj_t *p, const UiState &s) {
   add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
   add("EEPROM", "%u B", s.eepromSize);
   add("Free", "%u B", s.eepromFree);
-  add("Settings", "%u@%u", s.settingsSize, s.settingsOffset);
-  add("Memories", "%u@%u", s.memorySize, s.memoryOffset);
-  int offset = s.isVertical ? 54 : 72;
+  add("Settings", "%u at %u", s.settingsSize, s.settingsOffset);
+  add("Memories", "%u at %u", s.memorySize, s.memoryOffset);
+  int offset = s.isVertical ? 52 : 72;
   for (int column = 0; column < 2; column++) {
     int x = column ? width / 2 + 2 : 3;
     lv_label_set_text(textColumn(p, UI_ORANGE, x, 38, offset, 120), captions[column]);
-    lv_label_set_text(textColumn(p, UI_WHITE, x + offset, 38, width / 2 - offset - 4, 120), values[column]);
+    lv_label_set_text(textColumn(p, UI_WHITE, x + offset, 38, width / 2 - offset - 2, 120), values[column]);
   }
   logoImage(p, (width - LOGO_WIDTH) / 2, s.isVertical ? 200 : 159);
 }

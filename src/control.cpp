@@ -422,7 +422,9 @@ void runScreenSaver() {
   }
 //activity
   g_isScreenSaverActive = false;
+  if (g_isScreenTouched) ignoreTouchUntilReleased();  // the touch that woke the screen must not also press
   g_isScreenTouched = false;
+  g_touchX = g_touchY = 0;
   g_encoderSteps = 0;  // the turn that woke the screen must not also tune
   if (g_isBacklightOffOnIdle) {
     if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 0); else ledcWrite(PIN_BACKLIGHT, g_backlightDuty);

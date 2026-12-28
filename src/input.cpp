@@ -28,6 +28,17 @@ void IRAM_ATTR handleEncoderInterrupt() {
   }
 }
 
+const uint32_t RELEASED_MS = 50;  // the panel drops out briefly
+static bool isTouchIgnored;
+static uint32_t ignoredTouchMs;
+
+//=======================================================================================
+void ignoreTouchUntilReleased() {
+  //=======================================================================================
+  isTouchIgnored = true;
+  ignoredTouchMs = millis();
+}
+
 //=======================================================================================
 bool readTouch(uint16_t *x, uint16_t *y) {
   //=======================================================================================
@@ -36,6 +47,12 @@ bool readTouch(uint16_t *x, uint16_t *y) {
 #ifdef UI_TEST
   if (uiTestPoll(x, y, isReady)) return true;
 #endif
+  if (isTouchIgnored) {
+    uint16_t ignoredX, ignoredY;
+    if (g_touch.getTouch(&ignoredX, &ignoredY)) ignoredTouchMs = millis();
+    else if (millis() - ignoredTouchMs >= RELEASED_MS) isTouchIgnored = false;
+    return false;
+  }
   return isReady and g_touch.getTouch(x, y);
 }
 
@@ -43,7 +60,7 @@ bool readTouch(uint16_t *x, uint16_t *y) {
 void waitForTouchRelease() {
   //=======================================================================================
   // one tap must act once: the loop would take a finger still down as another tap
-  const uint32_t RELEASED_MS = 50, GIVE_UP_MS = 2000; // the panel drops out briefly; a stuck one must not lock the radio
+  const uint32_t GIVE_UP_MS = 2000; // a stuck panel must not lock the radio
   uint16_t x, y;
   uint32_t startMs = millis(), lastTouchMs = startMs;
   while (millis() - lastTouchMs < RELEASED_MS and millis() - startMs < GIVE_UP_MS) {

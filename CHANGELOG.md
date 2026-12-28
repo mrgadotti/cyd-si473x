@@ -42,6 +42,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Fixed
 
+- The touch that wakes the screen saver no longer also presses the key under the finger.
 - FM and RDS keys are active on FM only.
 - Switching from FM to SW no longer sets the antenna capacitor to 256 instead of 1.
 - The firmware's seek thresholds and the FM seek limits (64 MHz option included) survive a band or mode change.
