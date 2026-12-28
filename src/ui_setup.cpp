@@ -1,5 +1,6 @@
 #include "state.h"
 #include "ui_setup.h"
+#include "chip_settings.h"
 #include "control.h"
 #include "input.h"
 #include "storage.h"
@@ -12,7 +13,7 @@ void showStatusScreen() {
   g_si4735.getCurrentReceivedSignalQuality();
   g_info.rssi = g_si4735.getCurrentRSSI();
   g_info.snr = g_si4735.getCurrentSNR();
-  g_info.isStereo = g_si4735.getCurrentPilot();
+  g_info.isStereo = g_si4735.getCurrentPilot() and !chipOption(CS_MONO);
   g_si4735.getAutomaticGainControl();
   g_info.lnaGain = g_si4735.getAgcGainIndex();
   g_info.volume = g_si4735.getVolume();
@@ -128,6 +129,7 @@ void resetSetupToDefaults() {
     
     g_pendingLoadDefaultMemories = false;
     g_pendingFactoryReset = false;
+    resetChipSettings();
   }
 }
 
@@ -211,7 +213,7 @@ void toggleSetupItem(int row) {
           break;
       }
       break;
-    case 5:
+    case RESET_SETUP_PAGE:
       switch (row) {
         case 1:
           g_pendingLoadDefaultMemories = !g_pendingLoadDefaultMemories;
@@ -223,6 +225,11 @@ void toggleSetupItem(int row) {
           break;
       }
       break;
+    default: {
+      int id = CHIP_PAGES[g_setupPage - CHIP_FIRST_PAGE][row];
+      if (id >= 0) changeChipSetting(id); // applies at once, saved with the other settings
+      break;
+    }
   }
 }
 
@@ -315,6 +322,8 @@ void handleSetupScreen() {
        //Check which button is pressed
           int n = pressTouchedButton(LAYOUT_SETUP);
           if (n >= 0) {
+            if (n != 2) g_selectedSetting = -1;
+
             if (n == 0) { //PREV
               if (!g_setupPage) {
                 errorBeep();
@@ -351,6 +360,7 @@ void openSetupScreen() {
   //=======================================================================================
             g_isSetupShown = true;
             g_setupPage = 0;
+            g_selectedSetting = -1;
             
             g_pendingExtendedFm = g_isExtendedFmEnabled;
             g_pendingBeeper = g_isBeeperEnabled;

@@ -1,5 +1,6 @@
 #include "state.h"
 #include "ui_buttons.h"
+#include "chip_settings.h"
 #include "control.h"
 #include "radio.h"
 #include "input.h"
@@ -18,7 +19,7 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
       return buttonId == BUTTON_MAIN_MODE and g_currentMode == MODE_FM;
     case LAYOUT_SECOND_PAGE:
       if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsbMode;
-      if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS) return g_currentMode != MODE_FM;
+      if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS or buttonId == BUTTON_PAGE2_MONO) return g_currentMode != MODE_FM;
       return buttonId == BUTTON_PAGE2_LIGHT and g_isBrightnessControlDisabled;
     case LAYOUT_KEYPAD: // "." only fits an FM entry
       return buttonId == 9 and (g_hasDecimalPoint or g_keypadEntry < (g_bands[0].minimumFreq / 10) or g_keypadEntry > (g_bands[0].maximumFreq / 10));
@@ -508,7 +509,7 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
             refreshFrequency();
           }
 
-          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT) {
+          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT and n != BUTTON_PAGE2_MONO) {
             g_isFmPresetModeActive = false; // Preset stopped after other button is pressed
             refreshFrequency();
             wasPresetModeExited = true;
@@ -521,6 +522,8 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
 
 //check button
           if (n == BUTTON_PAGE2_FM) onFmButton(wasPresetModeExited); //============================== FM button
+
+          if (n == BUTTON_PAGE2_MONO) changeChipSetting(CS_MONO);
 
           if (n == BUTTON_PAGE2_MEMORY) openMemoScreen();
 

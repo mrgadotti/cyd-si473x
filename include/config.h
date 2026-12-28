@@ -86,6 +86,7 @@
 #define BUTTON_PAGE2_SETUP     7
 #define BUTTON_PAGE2_SQUELCH   8  // LWH - was B_CHIP
 #define BUTTON_PAGE2_SCAN      9
+#define BUTTON_PAGE2_MONO      10
 #define BUTTON_PAGE2_BACK     11
 //======================================================= THE Band Definitions     ============================
 #define BAND_FM     0
@@ -100,4 +101,5 @@
 #define RDS_PACE_MS 350 // between RDS reads that brought data, the pace they have always had
 
 #define EEPROM_TOUCH_OFFSET        200 // TouchCalibration, in the gap between the settings and the memory bank
+#define EEPROM_CHIP_OFFSET         212 // ChipSettings, after the touch calibration
 #define EEPROM_MEMORY_OFFSET       248

@@ -95,7 +95,7 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
   }
   if (layout == LAYOUT_SECOND_PAGE) {
-    if (id == BUTTON_PAGE2_RDS) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
+    if (id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_MONO) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_FM) strcpy(value, s.isFmPresetMode ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_SQUELCH) snprintf(value, sizeof(value), "%u", s.squelch);
     if (id == BUTTON_PAGE2_LIGHT) snprintf(value, sizeof(value), "%u%%", s.dimmerPercent);
@@ -517,24 +517,29 @@ void drawMemory(const UiState &s, bool full) {
 
 // True if a row changed
 bool drawSetup(const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "RESET"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "SEEK STEP", "RESET"};
   int width = screenWidth(s);
   bool isChanged = false;
-  if (stale(W_TITLE, "%u|%u", s.setupPage, s.lastSetupPage)) {
-    char title[20];
-    snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
+  char title[24];
+  snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
+  // a capacitor is being peaked: the signal is the thing to watch
+  for (const UiSetupRow &row : s.setup)
+    if (row.isSelected) snprintf(title, sizeof(title), "RSSI %u  SNR %u", s.rssi, s.snr);
+  if (stale(W_TITLE, "%s", title)) {
     uiDrawTitleBar(tft, 0, 0, width, 20, title);
   }
   for (int r = 0; r < SETUP_ROWS; r++) {
     const UiSetupRow &row = s.setup[r];
     int y = SETUP_ROWS_Y + r * 40;
-    if (!stale(W_ROW + r, "%s|%s|%d", row.name ? row.name : "", row.value, row.isChanged)) continue;
+    if (!stale(W_ROW + r, "%s|%s|%d|%d|%d", row.name ? row.name : "", row.value, row.isChanged, row.isDimmed, row.isSelected))
+      continue;
     isChanged = true;
     tft.fillRect(0, y, width, 40, UI_BG);
     if (!row.name) continue;
-    tft.fillRect(1, y + 1, width - 2, 38, UI_KEY_MID);
-    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, UI_WHITE, UI_LEFT, UI_KEY_MID);
-    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, UI_ORANGE, UI_RIGHT, UI_KEY_MID);
+    uint16_t back = row.isSelected ? UI_ROW_SEL : UI_KEY_MID;
+    tft.fillRect(1, y + 1, width - 2, 38, back);
+    uiDrawText(tft, 8, y + 26, row.name, UI_FONT_KEY, row.isDimmed ? UI_DIM : UI_WHITE, UI_LEFT, back);
+    uiDrawText(tft, width - 9, y + 26, row.value, UI_FONT_KEY, row.isDimmed ? UI_DIM : UI_ORANGE, UI_RIGHT, back);
     if (row.isChanged) {
       tft.drawRect(1, y + 1, width - 2, 38, UI_ORANGE);
       tft.drawRect(2, y + 2, width - 4, 36, UI_ORANGE);

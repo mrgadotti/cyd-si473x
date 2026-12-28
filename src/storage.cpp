@@ -1,5 +1,6 @@
 #include "state.h"
 #include "storage.h"
+#include "chip_settings.h"
 
 //=======================================================================================
 void packOptionFlags() {
@@ -128,6 +129,7 @@ void saveSettings()  {
     }
   }
 
+  storeChipSettings();
   EEPROM.commit(); // writes flash only if something changed
 }
 

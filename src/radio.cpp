@@ -1,5 +1,6 @@
 #include "state.h"
 #include "radio.h"
+#include "chip_settings.h"
 #include "control.h"
 #include "input.h"
 #include "storage.h"
@@ -68,6 +69,7 @@ void applyBand()  {
   configureReceiver();
   applyBandwidth();
   applyAgcMode();
+  applyChipSettings();
   // powering up the chip cleared its mute
   if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn); else updateSquelch();
 }
@@ -90,7 +92,6 @@ void configureReceiver()  {
     // turning extended FM off raises the limit above a frequency already stored
     if (g_bands[g_bandIndex].currentFreq < g_bands[g_bandIndex].minimumFreq) g_bands[g_bandIndex].currentFreq = g_bands[g_bandIndex].minimumFreq;
     g_si4735.setFM(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep);
-    g_si4735.setFMDeEmphasis(1);
     g_isSsbPatchLoaded = false;
     g_si4735.RdsInit();
     g_si4735.setRdsConfig(1, 2, 2, 2, 2);
@@ -137,7 +138,7 @@ void applyBandwidth()  {
   }
   if (g_currentMode == MODE_AM)
   {
-    g_si4735.setBandwidth(g_amBandwidthIndex, 0);
+    g_si4735.setBandwidth(g_amBandwidthIndex, chipOption(CS_LINE_FILTER));
   }
   if (g_currentMode == MODE_FM)
   {
@@ -474,7 +475,8 @@ void seekStationAndTune(uint8_t direction, bool isSpacing1KHz)  {
   if (g_currentMode != MODE_FM) {     // No FM
     bool isMwOrLw = g_bands[g_bandIndex].bandType == MW_BAND_TYPE || g_bands[g_bandIndex].bandType == LW_BAND_TYPE;
     if (!isMwOrLw) switchBand(29);// all sw
-    g_si4735.setSeekAmSpacing(isSpacing1KHz ? 1 : isMwOrLw ? 9 : 5);
+    int mwSpacing = g_bands[g_bandIndex].bandType == MW_BAND_TYPE ? chipOption(CS_MW_SPACING) : 9; // LW stays 9
+    g_si4735.setSeekAmSpacing(isSpacing1KHz ? 1 : isMwOrLw ? mwSpacing : 5);
     g_si4735.setSeekAmLimits(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq);
   }
   g_si4735.seekStationProgress(showSeekFrequency, shouldStopSeeking, direction);

@@ -26,8 +26,8 @@ struct UiMemoryRow {
 
 struct UiSetupRow {
   const char *name;          // nullptr: no item
-  char        value[6];
-  bool        isChanged;
+  char        value[8];
+  bool        isChanged, isDimmed, isSelected;
 };
 
 struct UiState {

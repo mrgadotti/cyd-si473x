@@ -42,6 +42,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
   Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the default
   settings, and the memory bank is kept.
 - **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
+- **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
+  index 0 is always the default, and a chip power up clears every property: `applyBand()` calls `applyChipSettings()`.
 - **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
   tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
 - **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. Traps:

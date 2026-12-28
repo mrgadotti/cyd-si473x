@@ -58,7 +58,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_MEMORY, SCREEN_SETUP = 5, 6  # UiScreen in include/ui_state.h
-RESET_PAGE = 5                      # the last SETUP page: factory reset and default memories
+RESET_PAGE = 9                      # the last SETUP page: factory reset and default memories
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
 SETUP_PREV, SETUP_BACK, SETUP_RESET = ((0, 200), (0, 240)), ((240, 200), (160, 280)), ((160, 200), (160, 240))

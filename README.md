@@ -16,6 +16,10 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 | ![Band list](docs/screens/band.png) | ![Frequency keypad](docs/screens/keypad.png) | ![Memory list](docs/screens/memory.png) |
 | **SETUP** | **Portrait** | |
 | ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | |
+| **SETUP 6 TUNING** | **SETUP 7 AUDIO** | **SETUP 8 SEEK** |
+| ![Tuning page](docs/screens/setup-tuning.png) | ![Audio page](docs/screens/setup-audio.png) | ![Seek page](docs/screens/setup-seek.png) |
+| **SETUP 9 SEEK STEP** | | |
+| ![Seek step page](docs/screens/setup-seekstep.png) | | |
 
 ## Features
 
@@ -29,6 +33,8 @@ Captured from the board in demo mode (no Si473x connected, simulated signal).
 - Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
 
 ## Build and upload
+
+Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs/INSTALL.md).
 
     pio run -e cyd                   # firmware (default environment)
     pio run -e cyd -t upload
@@ -76,6 +82,8 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 - At boot, a stored marker that differs from `EEPROM_LAYOUT_MARKER` (an older build) writes the default settings. The
   memory bank is kept.
 - Holding the encoder switch at power-up also writes the defaults.
+- The chip options (SETUP pages 6 to 9, MONO) have their own EEPROM block (`ChipSettings`), so older settings stay
+  valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
 - Changed settings are saved at most every 5 s.
 
@@ -83,7 +91,7 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 
 | Gesture | Action |
 |---------|--------|
-| Turn | Tunes, or changes the active adjustment: volume, squelch, attenuator, dimmer, manual BFO, FM preset, setup page or memory row |
+| Turn | Tunes, or changes the active adjustment: volume, squelch, attenuator, dimmer, manual BFO, FM preset, setup page, memory row, or the selected antenna capacitor |
 | Short press | Ends an active FM preset, dimmer or attenuator adjustment. Otherwise cycles volume, squelch and off. On the memory screen, recalls the entry |
 | Double press | Seek up, on the main pages, not in SSB or CW |
 | Triple press | Seek down, same conditions |
@@ -95,6 +103,8 @@ Presses count as one gesture while each follows the last within 400 ms. Source: 
 ## SETUP options
 
 PREV and NEXT change the page, a tap on an option toggles it, RESET loads the defaults after a YES, and BACK saves.
+Pages 6 to 9 set the Si473x itself: a change applies at once and is saved without BACK. A greyed option has no effect in
+the current band and mode, but can still be set. `DEF` leaves the firmware's usual value.
 
 | Page | Options |
 |------|---------|
@@ -103,9 +113,17 @@ PREV and NEXT change the page, a tap on an option toggles it, RESET loads the de
 | 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
 | 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
 | 5 | Calibrate touch, Battery show, Beeper On, Dimmer disabled |
-| 6 | Default memories, Reset to factory |
+| 6 TUNING | Ant. cap MW/LW and SW (AM, SSB), AVC max gain (AM, SSB), AM line filter (AM) |
+| 7 AUDIO | AM soft mute and its SNR threshold (AM, SSB), FM soft mute, FM de-emphasis 50/75 us |
+| 8 SEEK | SNR and RSSI thresholds of the FM and AM seek |
+| 9 SEEK STEP | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz |
+| 10 | Default memories, Reset to factory |
 
-Source: `fillSetupRows()` in `src/control.cpp`.
+To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
+meanwhile. Tap the row again to give the encoder back to the pages. The **MONO** key on the second page forces mono on
+FM.
+
+Source: `fillSetupRows()` in `src/control.cpp`, the chip options in `src/chip_settings.cpp`.
 
 ## Source layout
 
@@ -120,6 +138,7 @@ Source: `fillSetupRows()` in `src/control.cpp`.
 | `src/display_task.cpp` | the display task and its mailbox (declared in `display.h`) |
 | `src/ui_widgets.cpp` | text, keys, meter, frequency, lists and scope drawing; colours in `include/ui_theme.h` |
 | `include/ui_layout.h` | key positions, shared by drawing and touch |
+| `src/chip_settings.cpp` | Si473x options: values, EEPROM block, applying them |
 | `src/radio.cpp` | Si473x control, squelch, AGC, RDS, seek, SSB patch (`include/patch_full.h`) |
 | `src/input.cpp` | touch and encoder input, encoder button gestures, beeper |
 | `include/CydTouch.h` | resistive touch on its own SPI bus, calibration |
@@ -183,6 +202,15 @@ The script needs pyserial. Commands run in order:
 - `selftest`: checks the script itself, no board needed.
 
 ## Credits and licences
+
+This project is licensed under the GNU General Public License v3.0: see [LICENSE](LICENSE).
+
+The licence does **not** cover:
+
+- the SSB patch in `include/patch_full.h`;
+- the schematic `docs/cyd-si4732-schematic.png`, which belongs to its author (see [docs/README.md](docs/README.md)).
+
+Third-party parts keep their own licences, listed below. The upstream sketch this port comes from states no licence.
 
 - [PU2CLR SI4735 Library for Arduino](https://github.com/pu2clr/SI4735), by Ricardo Caratti. The sketch is based on it.
 - [SI4735-Radio-ESP32 touchscreen firmware](https://github.com/pe0mgb/SI4735-Radio-ESP32-Touchscreen-Arduino), by Gert Baak (PE0MGB).

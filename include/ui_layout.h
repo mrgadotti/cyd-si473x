@@ -46,7 +46,7 @@ const ButtonDef buttons[] = {
   {7,   LAYOUT_SECOND_PAGE, "SETUP",  160,  144,  240,  152},
   {8,   LAYOUT_SECOND_PAGE, "SQL",    160,  188,  160,  108},
   {9,   LAYOUT_SECOND_PAGE, "SCOPE",   80,  144,   80,  152},
-  {10,  LAYOUT_SECOND_PAGE, "",        80,  232,   80,  196},
+  {10,  LAYOUT_SECOND_PAGE, "MONO",      80,  232,   80,  196},
   {11,  LAYOUT_SECOND_PAGE, "BACK",   160,  276,  240,  196},
 
   {3,   LAYOUT_HAM_BANDS,   "NDB",      0,   80,   40,   80},

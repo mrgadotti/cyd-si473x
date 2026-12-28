@@ -1,5 +1,6 @@
 #include "state.h"
 #include "input.h"
+#include "chip_settings.h"
 #include "control.h"
 #include "radio.h"
 #include "storage.h"
@@ -180,9 +181,8 @@ void handleEncoderRotation()  {
     }
 
     if (g_isSetupShown) {
-      g_setupPage = g_setupPage + steps;
-      if (g_setupPage < 0) g_setupPage = 0;
-      if (g_setupPage > g_lastSetupPage) g_setupPage = g_lastSetupPage;
+      if (g_selectedSetting >= 0) turnChipCapacitor(steps);
+      else g_setupPage = constrain(g_setupPage + steps, 0, int(g_lastSetupPage));
       shouldTune = false;
     }
 

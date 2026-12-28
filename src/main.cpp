@@ -68,6 +68,7 @@
 //  |-----------------|--------------------------------------------------|
 
 #include "state.h"
+#include "chip_settings.h"
 #include "control.h"
 #include "display.h"
 #include "radio.h"
@@ -125,11 +126,13 @@ void setup() {
     errorBeep();
     Serial.println(F("Writing defaults...."));
     saveConfig();
+    eraseChipSettings();
   }
   // a bad calibration must have a way out that needs no touch
   if (digitalRead(PIN_ENCODER_SWITCH) == LOW) eraseTouchCalibration();
   loadTouchCalibration();
   loadConfig();
+  loadChipSettings();
   printConfig();
 
   // Encoder pins
@@ -285,6 +288,7 @@ void setup() {
   g_si4735.setSeekAmSrnThreshold(20);
   g_si4735.setSeekFmRssiThreshold(5);
   g_si4735.setSeekFmSrnThreshold(5);
+  applyChipSettings(); // the user's seek settings win over the ones above
 }// end setup
 
 //=======================================================================================

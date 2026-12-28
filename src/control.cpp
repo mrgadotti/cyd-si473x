@@ -1,4 +1,5 @@
 #include "control.h"
+#include "chip_settings.h"
 #include "display.h"
 #include "input.h"
 #include "radio.h"
@@ -71,6 +72,7 @@ static void fillKeys(UiState &s) {
   if (s.layout == LAYOUT_SECOND_PAGE) {
     set(s.onKeys, BUTTON_PAGE2_RDS, g_isRdsEnabled);
     set(s.onKeys, BUTTON_PAGE2_FM, g_isFmPresetModeActive);
+    set(s.onKeys, BUTTON_PAGE2_MONO, chipOption(CS_MONO));
     set(s.encoderKeys, BUTTON_PAGE2_SQUELCH, g_isSquelchButtonActive);
     set(s.encoderKeys, BUTTON_PAGE2_LIGHT, g_isBrightnessAdjustActive);
   }
@@ -117,7 +119,7 @@ static void fillRadio(UiState &s) {
   s.dimmerPercent = constrain(map(g_backlightDuty, g_dimmestBacklightDuty, g_brightestBacklightDuty, 0, 100), 0, 100);
   s.stepKHz10 = band.currentStep;
   s.isFmPresetMode = g_isFmPresetModeActive;
-  s.isStereo = g_isStereo;
+  s.isStereo = g_isStereo and !chipOption(CS_MONO); // the pilot is there even when blended to mono
   s.seek = g_seek;
 
   if (g_isBrightnessAdjustActive) {
@@ -233,9 +235,18 @@ static void fillSetupRows(UiState &s) {
       checkbox(2, "Beeper On", g_pendingBeeper, g_isBeeperEnabled != g_pendingBeeper);
       checkbox(3, "Dimmer disabled", g_pendingBrightnessControlDisabled, g_isBrightnessControlDisabled != g_pendingBrightnessControlDisabled);
       break;
-    case 5:
+    case RESET_SETUP_PAGE:
       checkbox(1, "Default memories", g_pendingLoadDefaultMemories, g_shouldLoadDefaultMemories != g_pendingLoadDefaultMemories);
       checkbox(2, "Reset to factory", g_pendingFactoryReset, g_shouldFactoryReset != g_pendingFactoryReset);
+      break;
+    default:
+      for (int r = 0; r < SETUP_ROWS; r++) {
+        int id = CHIP_PAGES[g_setupPage - CHIP_FIRST_PAGE][r];
+        if (id < 0) continue;
+        formatChipSetting(id, item(r, chipSettingName(id), false), size);
+        s.setup[r].isDimmed = !isChipSettingActive(id);
+        s.setup[r].isSelected = g_selectedSetting == id;
+      }
       break;
   }
 }
