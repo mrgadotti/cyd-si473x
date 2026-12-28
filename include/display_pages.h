@@ -9,6 +9,11 @@
 inline bool isSsbMode(uint8_t mode) { return mode == MODE_LSB || mode == MODE_USB || mode == MODE_CW; }
 // Returns the unit
 const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType, uint8_t mode, int bfoHz);
+UiFilter filterShape(const UiState &state);
+void formatBandwidth(char (&text)[12], const UiState &state);
+void formatAttenuator(char (&text)[12], const UiState &state);
+// Value of the setting the encoder is on (state.adjust); returns its name
+const char *formatAdjust(char (&value)[12], const UiState &state);
 
 // NEW screen
 void newScreenBuild(lv_obj_t *parent, const UiState &state);

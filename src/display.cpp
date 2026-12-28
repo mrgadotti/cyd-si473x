@@ -34,6 +34,37 @@ const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType,
   return "MHz";
 }
 
+UiFilter filterShape(const UiState &s) {
+  float width = atof(s.bandwidthName);
+  UiFilter f = {width, 6, UI_SIDE_BOTH, UI_NO_BFO};
+  if (s.mode == MODE_FM) {
+    f.edgeKHz = width / 2;  // 0 for AUTO: the chip picks the filter
+    f.axisKHz = 150;
+  } else if (isSsbMode(s.mode)) {
+    f.axisKHz = 4;
+    f.side = s.mode == MODE_LSB ? UI_SIDE_LOWER : UI_SIDE_UPPER;
+    f.bfoHz = s.manualBfoHz;
+  }
+  return f;
+}
+
+void formatBandwidth(char (&text)[12], const UiState &s) {
+  snprintf(text, sizeof(text), atof(s.bandwidthName) > 0 ? "%sk" : "%s", s.bandwidthName);
+}
+
+void formatAttenuator(char (&text)[12], const UiState &s) {
+  if (s.agcMode > 1 || s.adjust == ADJUST_ATTENUATOR) snprintf(text, sizeof(text), "%u", s.attenuator);
+  else strcpy(text, s.agcMode ? "AUTO" : "0");
+}
+
+const char *formatAdjust(char (&value)[12], const UiState &s) {
+  static const char *const NAMES[] = {"", "AF", "SQL", "ATT", "DIMMER"};
+  int n = s.adjust == ADJUST_VOLUME ? s.volume : s.adjust == ADJUST_SQUELCH ? s.squelch
+          : s.adjust == ADJUST_ATTENUATOR ? s.attenuator : s.dimmerPercent;
+  snprintf(value, sizeof(value), s.adjust == ADJUST_DIMMER ? "%d%%" : "%d", n);
+  return NAMES[s.adjust];
+}
+
 namespace {
 
 // One strip of the screen is rendered at a time. shortcut: blocking SPI, one buffer; add DMA and a second
@@ -91,12 +122,9 @@ bool isTwoLineKey(uint8_t layout, uint8_t id) {
 void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
   value[0] = 0;
   if (layout == LAYOUT_MAIN_PAGE) {
-    if (id == BUTTON_MAIN_ATTENUATOR) {
-      if (s.agcMode > 1 || s.adjust == ADJUST_ATTENUATOR) snprintf(value, sizeof(value), "%u", s.attenuator);
-      else strcpy(value, s.agcMode ? "AUTO" : "0");
-    }
+    if (id == BUTTON_MAIN_ATTENUATOR) formatAttenuator(value, s);
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
-    if (id == BUTTON_MAIN_BANDWIDTH) snprintf(value, sizeof(value), strcmp(s.bandwidthName, "AUTO") ? "%sk" : "%s", s.bandwidthName);
+    if (id == BUTTON_MAIN_BANDWIDTH) formatBandwidth(value, s);
     if (id == BUTTON_MAIN_STEP)
       snprintf(value, sizeof(value), "%ukHz", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
     if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
@@ -231,19 +259,9 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
 }
 
 void updateFilter(const UiState &s) {
-  float width = atof(s.bandwidthName);
-  UiFilter f = {width, 6, UI_SIDE_BOTH, UI_NO_BFO};
-  if (s.mode == MODE_FM) {
-    f.edgeKHz = width / 2;  // 0 for AUTO: the chip picks the filter
-    f.axisKHz = 150;
-  } else if (isSsbMode(s.mode)) {
-    f.axisKHz = 4;
-    f.side = s.mode == MODE_LSB ? UI_SIDE_LOWER : UI_SIDE_UPPER;
-    f.bfoHz = s.manualBfoHz;
-  }
-  uiSetFilter(w.filter, f);
-  char label[8];
-  snprintf(label, sizeof(label), width > 0 ? "%sk" : "%s", s.bandwidthName);
+  uiSetFilter(w.filter, filterShape(s));
+  char label[12];
+  formatBandwidth(label, s);
   uiSetText(w.filterLabel, label);
 }
 
@@ -258,13 +276,9 @@ void updateLowerText(const UiState &s, const char *recall) {
   uiSetShown(w.adjustValue, kind == 1);
   uiSetShown(w.adjustBar, kind == 1);
   if (kind == 1) {
-    static const char *const NAMES[] = {"", "AF", "SQL", "ATT", "DIMMER"};
-    int value = s.adjust == ADJUST_VOLUME ? s.volume : s.adjust == ADJUST_SQUELCH ? s.squelch
-                : s.adjust == ADJUST_ATTENUATOR ? s.attenuator : s.dimmerPercent;
-    char text[8];
-    snprintf(text, sizeof(text), s.adjust == ADJUST_DIMMER ? "%d%%" : "%d", value);
-    uiSetText(w.adjustName, NAMES[s.adjust]);
-    uiSetText(w.adjustValue, text);
+    char value[12];
+    uiSetText(w.adjustName, formatAdjust(value, s));
+    uiSetText(w.adjustValue, value);
     if (lv_slider_get_value(w.adjustBar) != s.adjustPercent) lv_slider_set_value(w.adjustBar, s.adjustPercent, LV_ANIM_OFF);
   }
 
@@ -273,7 +287,8 @@ void updateLowerText(const UiState &s, const char *recall) {
     int y = v ? (s.isFmPresetMode ? 124 : 104) : 88;
     int chars = v ? 16 : isKnobShown ? 30 : 39;
     int lines = v ? (s.isFmPresetMode || isKnobShown ? 2 : 4) : 2;
-    if (lv_obj_get_style_width(w.radioText, LV_PART_MAIN) != chars * 6 || lv_obj_get_style_y(w.radioText, LV_PART_MAIN) != y) {
+    if (lv_obj_get_style_width(w.radioText, LV_PART_MAIN) != chars * 6 || lv_obj_get_style_y(w.radioText, LV_PART_MAIN) != y ||
+        lv_obj_get_style_height(w.radioText, LV_PART_MAIN) != lines * 10) {
       lv_obj_set_y(w.radioText, y);
       lv_obj_set_size(w.radioText, chars * 6, lines * 10);
     }

@@ -14,7 +14,7 @@ enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
 enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
 
 const int NEW_SPAN_COUNT = 4;
-const uint16_t NEW_SPAN_SECONDS[NEW_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the NEW screen graph
+constexpr uint16_t NEW_SPAN_SECONDS[NEW_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the NEW screen graph
 
 const int UI_MEMORY_ROWS = 4;  // portrait shows one more than landscape
 

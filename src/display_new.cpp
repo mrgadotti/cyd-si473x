@@ -18,6 +18,17 @@ const int CHART_POINTS = 150;
 uint8_t rssiHistory[HISTORY], snrHistory[HISTORY];
 uint32_t sampleCount;  // ever taken; sample i is at i % HISTORY
 
+constexpr int samplesPerPoint(int samples) { return (samples + CHART_POINTS - 1) / CHART_POINTS; }
+// every span must split into whole points, or the graph covers less than its axis says
+constexpr bool areSpansExact() {
+  for (int seconds : NEW_SPAN_SECONDS) {
+    int samples = seconds * 1000 / SAMPLE_MS;
+    if (samples / samplesPerPoint(samples) * samplesPerPoint(samples) != samples) return false;
+  }
+  return true;
+}
+static_assert(areSpansExact(), "a span does not divide into chart points");
+
 // ---------------------------------------------------------------------------------------- meter geometry
 
 const int METER_H = 74;  // the panel is as wide as the screen and clips the needle
@@ -120,7 +131,7 @@ void buildChart(lv_obj_t *parent, int y, int width, int height) {
 
 // The strongest sample of each chart point, so that a short signal is not lost on a long span
 void plot(int samples, uint32_t end) {
-  int points = min(samples, CHART_POINTS), perPoint = samples / points;
+  int perPoint = samplesPerPoint(samples), points = samples / perPoint;
   lv_chart_set_point_count(w.chart, points);
   int top = 80;
   for (int series = 0; series < 2; series++) {
@@ -251,35 +262,24 @@ void newScreenUpdate(const UiState &s) {
   }
   // the encoder may be on a setting: show it in place of the recall
   if (s.adjust) {
-    static const char *const NAMES[] = {"", "AF", "SQL", "ATT", "DIMMER"};
-    int value = s.adjust == ADJUST_VOLUME ? s.volume : s.adjust == ADJUST_SQUELCH ? s.squelch
-                : s.adjust == ADJUST_ATTENUATOR ? s.attenuator : s.dimmerPercent;
-    snprintf(text, sizeof(text), "%s %d", NAMES[s.adjust], value);
+    char value[12];
+    const char *name = formatAdjust(value, s);
+    snprintf(text, sizeof(text), "%s %s", name, value);
   }
   uiSetText(w.recall, text);
   uiSetTextColor(w.recall, s.adjust ? UI_ORANGE : UI_GREY);
 
-  if (s.agcMode > 1) snprintf(text, sizeof(text), "%u", s.attenuator);
-  else strcpy(text, s.agcMode ? "AUTO" : "0");
-  uiSetText(w.value[0], text);
+  char value[12];
+  formatAttenuator(value, s);
+  uiSetText(w.value[0], value);
   uiSetText(w.value[1], s.agcMode == 1 ? "ON" : "OFF");
-  float width = atof(s.bandwidthName);
-  snprintf(text, sizeof(text), width > 0 ? "%sk" : "%s", s.bandwidthName);
-  uiSetText(w.value[2], text);
-  uiSetText(w.filterLabel, text);
+  formatBandwidth(value, s);
+  uiSetText(w.value[2], value);
+  uiSetText(w.filterLabel, value);
   snprintf(text, sizeof(text), "%uk", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
   uiSetText(w.value[3], text);
 
-  UiFilter filter = {width, 6, UI_SIDE_BOTH, UI_NO_BFO};
-  if (s.mode == MODE_FM) {
-    filter.edgeKHz = width / 2;
-    filter.axisKHz = 150;
-  } else if (isSsbMode(s.mode)) {
-    filter.axisKHz = 4;
-    filter.side = s.mode == MODE_LSB ? UI_SIDE_LOWER : UI_SIDE_UPPER;
-    filter.bfoHz = s.manualBfoHz;
-  }
-  uiSetFilter(w.filter, filter);
+  uiSetFilter(w.filter, filterShape(s));
 
   int seconds = NEW_SPAN_SECONDS[s.newSpan];
   snprintf(text, sizeof(text), "%u dBuV", s.rssi);
