@@ -5,11 +5,18 @@
 #include <SPI.h>
 #include <XPT2046_Touchscreen.h>
 
+#ifdef BOARD_ORIGINAL
+// The controller shares the display's SPI bus: the bus lock of beginTransaction() keeps the two tasks apart.
+#define PIN_TOUCH_CS     5
+#define PIN_TOUCH_IRQ  255  // poll: the original sketch never uses the interrupt line
+SPIClass &displaySpi();     // src/display.cpp
+#else
 #define PIN_TOUCH_CLK   25
 #define PIN_TOUCH_MISO  39
 #define PIN_TOUCH_MOSI  32
 #define PIN_TOUCH_CS 33  // not TOUCH_CS: that name would enable the TFT_eSPI touch driver
 #define PIN_TOUCH_IRQ   36
+#endif
 
 // Raw readings at the screen edges in landscape (rotation 1). These are the defaults:
 // SETUP > HARDWARE > Calibrate touch measures the panel and stores its own.
@@ -18,7 +25,12 @@ struct TouchCalibration {
   int16_t xMin, xMax, yMin, yMax;
 };
 const uint16_t TOUCH_CALIBRATION_MAGIC = 0x7C41;
+#ifdef BOARD_ORIGINAL
+// calDataH of the original sketch: the readings fall as x and y grow
+const TouchCalibration TOUCH_DEFAULTS = {TOUCH_CALIBRATION_MAGIC, 3917, 387, 3801, 246};
+#else
 const TouchCalibration TOUCH_DEFAULTS = {TOUCH_CALIBRATION_MAGIC, 200, 3700, 240, 3800};
+#endif
 
 // Raw value at pixel 0 and at the last pixel, from the readings at two targets `inset` px inside the edges
 constexpr int touchEdge(int rawNear, int rawFar, int inset, int size, bool isFar) {
@@ -27,13 +39,21 @@ constexpr int touchEdge(int rawNear, int rawFar, int inset, int size, bool isFar
 static_assert(touchEdge(400, 3200, 20, 320, false) == 200 && touchEdge(400, 3200, 20, 320, true) == 3390, "touch edges");
 
 // A panel spans most of the 12 bit range: anything else is a missed target
+#ifdef BOARD_ORIGINAL
+constexpr bool isPlausibleSpan(int low, int high) { return low - high > 2500 && low - high < 4200; }
+#else
 constexpr bool isPlausibleSpan(int low, int high) { return high - low > 2500 && high - low < 4200; }
+#endif
 
 class CydTouch {
  public:
   void begin() {
+#ifdef BOARD_ORIGINAL
+    touchController.begin(displaySpi()); // already started by the display
+#else
     touchSpi.begin(PIN_TOUCH_CLK, PIN_TOUCH_MISO, PIN_TOUCH_MOSI, -1);
     touchController.begin(touchSpi);
+#endif
   }
 
   // Same numbering as the display rotation.
@@ -70,7 +90,9 @@ class CydTouch {
   }
 
  private:
+#ifndef BOARD_ORIGINAL
   SPIClass touchSpi{VSPI};
+#endif
   XPT2046_Touchscreen touchController{PIN_TOUCH_CS, PIN_TOUCH_IRQ};
   uint8_t rotation = 1;
   TouchCalibration calibration = TOUCH_DEFAULTS;

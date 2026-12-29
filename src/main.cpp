@@ -89,14 +89,23 @@ void setup() {
 #endif
   Serial.begin(115200);
   pinMode(PIN_BACKLIGHT, OUTPUT);
+#ifdef BOARD_ORIGINAL
+  pinMode(PIN_BEEPER, OUTPUT);
+  digitalWrite(PIN_BEEPER, LOW);
+  pinMode(PIN_ENCODER_SWITCH, INPUT); // a pull-up would shift the divider
+  g_si4735.setAudioMuteMcuPin(PIN_AUDIO_MUTE); // the library mutes across power up
+#else
   ledcAttach(PIN_BEEPER, 2000, 10);
   pinMode(PIN_ENCODER_SWITCH, INPUT_PULLUP);
+#endif
   digitalWrite(PIN_BACKLIGHT, 0);
   // Must precede the library, whose plain Wire.begin() keeps these pins
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL); //I2C for SI4735
 
   ledcAttach(PIN_BACKLIGHT, BACKLIGHT_PWM_FREQ_HZ, BACKLIGHT_PWM_RESOLUTION_BITS);
+#ifndef BOARD_ORIGINAL
   ledcOutputInvert(PIN_BACKLIGHT, true); // the brightness maths assumes an active low backlight
+#endif
 
   int16_t si4735Addr = g_si4735.getDeviceI2CAddress(PIN_SI4735_RESET);
   beep(1, 200);
@@ -128,7 +137,7 @@ void setup() {
   publish();
   delay(1500);
 
-  if (EEPROM.read(EEPROM_SETTINGS_OFFSET) != g_settings.layoutMarker || digitalRead(PIN_ENCODER_SWITCH) == LOW) {
+  if (EEPROM.read(EEPROM_SETTINGS_OFFSET) != g_settings.layoutMarker || isEncoderPressed()) {
     errorBeep();
     Serial.println(F("Writing defaults...."));
     saveConfig();
@@ -136,7 +145,7 @@ void setup() {
     forgetVfos();
   }
   // a bad calibration must have a way out that needs no touch
-  if (digitalRead(PIN_ENCODER_SWITCH) == LOW) eraseTouchCalibration();
+  if (isEncoderPressed()) eraseTouchCalibration();
   loadTouchCalibration();
   loadConfig();
   loadChipSettings();
@@ -300,7 +309,7 @@ void loop() {
 
   // Pressed will be set true is there is a valid touch on the screen
 
-  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH)) {  // wait loop
+  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed())) {  // wait loop
     webPoll(WEB_ALL); // before the touch read: it publishes what it changes
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();

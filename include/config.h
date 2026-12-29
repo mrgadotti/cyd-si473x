@@ -7,6 +7,18 @@
 #define FW_DATE "28/12/2026"
 
 // =====================PINS========================
+#ifdef BOARD_ORIGINAL // the radio the sketch was written for: pins of the V4.05 Dark sketch
+#define PIN_I2C_SDA          21
+#define PIN_I2C_SCL          22
+#define PIN_SI4735_RESET     12
+#define PIN_ENCODER_A        16
+#define PIN_ENCODER_B        17
+#define PIN_ENCODER_SWITCH   33  // rests at mid supply (18k/18k divider): read it with isEncoderPressed()
+#define PIN_BATTERY_ADC      25  // ADC2: unreadable while Wi-Fi is on
+#define PIN_BEEPER           32  // drives a buzzer through a transistor: on/off, not a tone
+#define PIN_BACKLIGHT        14  // through a PNP transistor, active LOW
+#define PIN_AUDIO_MUTE       27  // HIGH mutes
+#else
 #define PIN_I2C_SDA    27  // I2C bus pin on ESP32
 #define PIN_I2C_SCL    22  // I2C bus pin on ESP32
 #ifdef BOARD_CYD_SI4732
@@ -20,6 +32,7 @@
 #define PIN_BATTERY_ADC         35
 #define PIN_BEEPER           26
 #define PIN_BACKLIGHT      21
+#endif
 // =================================================
 
 //layers
@@ -43,6 +56,14 @@
 #define LAYOUT_RSSI   17
 #define LAYOUT_NEW   18
 #define LAYOUT_NEW2  19 // the second key page of the NEW screen
+inline bool isEncoderPressed() {
+#ifdef BOARD_ORIGINAL
+  return analogRead(PIN_ENCODER_SWITCH) < 500; // the original sketch's threshold
+#else
+  return digitalRead(PIN_ENCODER_SWITCH) == LOW;
+#endif
+}
+
 #define UTC_OFFSET_DEFAULT  -3 // hours: Brazil
 #define LAYOUT_WIFI  20 // the Wi-Fi status window
 

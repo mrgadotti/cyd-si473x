@@ -6,7 +6,9 @@ and lists what breaks when ignored.
 ## Build and test
 
 - Environments (platformio.ini): `cyd` (default, radio RESET on GPIO5), `cyd-si4732` (radio RESET on GPIO16,
-  `BOARD_CYD_SI4732`, macsbug's wiring), `cyd-uitest` (`cyd` plus `UI_TEST`, the serial hook used by `tools/uitest.py`).
+  `BOARD_CYD_SI4732`, macsbug's wiring), `cyd-uitest` (`cyd` plus `UI_TEST`, the serial hook used by `tools/uitest.py`),
+  `original` (`BOARD_ORIGINAL`, the hardware of the V4.05 sketch, not a CYD) and `original-uitest` (`original` plus
+  `UI_TEST`).
 - Build: `pio run -e cyd`.
 - Upload: always pass the port, for every environment: `pio run -e cyd -t upload --upload-port PORT`.
 - Serial monitor: `pio device monitor`, 115200 baud. Opening the serial port can reboot the board. Do not open it while
@@ -98,7 +100,12 @@ The file table is in README.md ("Source layout"). In short:
   `applyChipSettings()`. The block ends where the memory bank starts: there is no room for another id.
 - **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
   tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
-- **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. Traps:
+- **Original radio** (`BOARD_ORIGINAL`): touch shares the display's SPI bus, so every access goes through
+  `beginTransaction()`, and the panel is never read back (`readRect()` leaves the bus write only, which reads as a
+  touch); upload only through PlatformIO or after the `write-mem` of README.md (tools/flash_3v3.py); the encoder switch rests at mid supply, so read it only with `isEncoderPressed()`; the backlight
+  is active low; the battery pin is on ADC2. Its TFT settings are a full copy of `build_flags` in platformio.ini: add a
+  new common flag to both. README.md, "Original radio", has the pins.
+- **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. CYD traps:
   - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
   - The microSD slot cannot be used: its pins carry the radio RESET and the encoder.
   - GPIO35 (battery sense) is input only and needs an external voltage divider.

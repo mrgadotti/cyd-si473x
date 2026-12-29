@@ -16,6 +16,10 @@
 
 static TFT_eSPI tft;
 
+#ifdef BOARD_ORIGINAL
+SPIClass &displaySpi() { return tft.getSPIinstance(); }
+#endif
+
 std::atomic<uint32_t> g_pointer{0};
 const char *g_keyboardTitle = "";
 bool g_keyboardSecret;
@@ -1246,6 +1250,11 @@ void render(const UiState &s) {
 #ifdef UI_TEST
 void dumpScreen() {
   configASSERT(xTaskGetCurrentTaskHandle() == g_displayTask);
+#ifdef BOARD_ORIGINAL
+  // SDO is not wired, and readRect() leaves the shared bus write only: the touch would then read as pressed
+  Serial.println("NO SCREEN: this board cannot read its display back");
+  return;
+#endif
   uint16_t row[320];
   Serial.printf("SCREEN %d %d\n", tft.width(), tft.height());
   for (int32_t line = 0; line < tft.height(); line++) {

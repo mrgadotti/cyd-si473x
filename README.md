@@ -53,6 +53,8 @@ Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs
     pio run -e cyd -t upload
     pio run -e cyd-si4732            # radio wired as in docs/README.md
     pio run -e cyd-uitest -t upload  # test build, see UI test
+    pio run -e original              # the original radio, not a CYD
+    pio run -e original-uitest       # its test build
     pio device monitor               # 115200 baud
 
 | Environment | Radio RESET | Notes |
@@ -60,6 +62,8 @@ Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs
 | `cyd` (default) | GPIO5 | microSD slot CS |
 | `cyd-si4732` | GPIO16 | macsbug's SI4732 wiring, green LED pad |
 | `cyd-uitest` | GPIO5 | `cyd` plus the serial UI test hook (`UI_TEST`) |
+| `original` | GPIO12 | the hardware of the V4.05 sketch (`BOARD_ORIGINAL`), see [Original radio](#original-radio) |
+| `original-uitest` | GPIO12 | `original` plus `UI_TEST` |
 
 ## Pins
 
@@ -78,10 +82,41 @@ Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs
 The display uses MISO 12, MOSI 13, SCK 14, CS 15, DC 2 (HSPI). The touch controller has its own SPI bus: CLK 25,
 MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 
+- The pins above are those of the CYD environments; see [Original radio](#original-radio) for the others.
 - The encoder and its switch connect to GND. There is no hardware mute pin: the chip is muted over I2C.
 - The microSD slot cannot be used: its pins carry the radio reset and the encoder.
 - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
 - The SI4732 wiring, I2C addresses and the schematic are in [docs/README.md](docs/README.md).
+
+## Original radio
+
+The `original` environment runs this firmware on the radio the V4.05 sketch was written for. The pins are those of that
+sketch:
+
+| Signal            | GPIO | Notes                                                          |
+|-------------------|------|----------------------------------------------------------------|
+| Si4735 SDA / SCL  | 21 / 22 |                                                             |
+| Si4735 RESET      | 12   |                                                                |
+| Encoder A / B     | 16 / 17 |                                                             |
+| Encoder switch    | 33   | to GND, on an 18k/18k divider: read as an analog value         |
+| Battery sense     | 25   | ADC2: not read while Wi-Fi is on, the last value stays         |
+| Buzzer            | 32   | switched on and off through a transistor                       |
+| Backlight         | 14   | through a PNP transistor, active low                           |
+| Audio mute        | 27   | high mutes, used by the SI4735 library around a chip power up  |
+| TFT (ILI9341)     | MISO 19, MOSI 23, SCK 18, CS 15, DC 2, RST 4 | VSPI, 40 MHz           |
+| Touch (XPT2046)   | CS 5 | shares the display's SPI bus, polled (no interrupt line)       |
+
+- The display cannot be read back (no SDO connection), so `shot` of the UI test does not work: it times out.
+- After a reset while the firmware was running (a serial adapter opening the port, an upload tool), GPIO12, the radio
+  RESET line, can still be high. The ESP32 reads it at reset as "1.8 V flash", fails to load and resets for about 9 s,
+  until the RTC watchdog clears the pin and it boots. Wait that long before sending serial commands.
+- The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept.
+- For the same reason flashing fails ("MD5 of file does not match") unless the flash is forced to 3.3 V first.
+  `pio run -e original -t upload` does that (`tools/flash_3v3.py`, a volatile register, no eFuse). Run esptool by hand
+  the same way, for a backup before the first upload and to restore it:
+
+      esptool --chip esp32 --port PORT --no-stub --after no-reset write-mem 0x3ff48074 0x82e00000
+      esptool --chip esp32 --port PORT --before no-reset read-flash 0 0x400000 backup.bin     # or: write-flash 0 backup.bin
 
 ## Differences from the original sketch
 

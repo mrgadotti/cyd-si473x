@@ -297,7 +297,7 @@ void readRds() {
 */
 bool shouldStopSeeking() {
   // Checks the touch and encoder
-  return g_encoderSteps != 0 || readTouch(&g_touchX, &g_touchY) || digitalRead(PIN_ENCODER_SWITCH) == LOW || webHasChange();   // returns true if the user rotates the encoder or touches on screen
+  return g_encoderSteps != 0 || readTouch(&g_touchX, &g_touchY) || isEncoderPressed() || webHasChange();   // returns true if the user rotates the encoder or touches on screen
 }
 
 //=======================================================================================

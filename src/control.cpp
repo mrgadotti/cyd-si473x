@@ -1,3 +1,6 @@
+#ifdef BOARD_ORIGINAL
+#include <WiFi.h>
+#endif
 #include "control.h"
 #include "chip_settings.h"
 #include "display.h"
@@ -429,6 +432,9 @@ void refreshFrequency() {
 //=======================================================================================
 void readBattery() {
   //=======================================================================================
+#ifdef BOARD_ORIGINAL
+  if (WiFi.getMode() != WIFI_MODE_NULL) return; // ADC2 belongs to Wi-Fi: keep the last reading
+#endif
   g_batteryVolts = 3.324 * analogRead(PIN_BATTERY_ADC) / 2047; //3.3v
   g_batteryPercent = constrain(map(int(g_batteryVolts * 100), 270, 405, 0, 100), 0, 100);
 }
@@ -460,7 +466,7 @@ void runScreenSaver() {
     else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) g_saverFrequency -= int(g_bfoHz / 1000);
   }
 //WAIT activity
-  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH) and !webHasChange()) {  // wait loop
+  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()) and !webHasChange()) {  // wait loop
     webPoll(WEB_DEFER); // a change from the web wakes the screen, then loop() runs it
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (g_isBatteryShown and (!batteryReadMs or millis() - batteryReadMs > 15000)) {

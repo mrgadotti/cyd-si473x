@@ -50,7 +50,7 @@ static bool readTarget(int &rawX, int &rawY) {
   for (uint32_t startMs = millis(); millis() - startMs < TARGET_TIMEOUT_MS;) {
     publish();
     webPoll(WEB_REFUSE);
-    if (g_encoderSteps != 0 or digitalRead(PIN_ENCODER_SWITCH) == LOW) return false;
+    if (g_encoderSteps != 0 or isEncoderPressed()) return false;
 #ifdef UI_TEST
     uint16_t x, y;
     int ignoredX, ignoredY;
@@ -206,7 +206,7 @@ static bool askText(const char *title, bool isSecret, char (&text)[KEYBOARD_TEXT
   g_keyboardResult = 0;
   g_isKeyboardShown = true;
   publish();
-  while (g_keyboardResult == 0 and millis() - g_lastActivityMs < 120000 and digitalRead(PIN_ENCODER_SWITCH) == HIGH) {
+  while (g_keyboardResult == 0 and millis() - g_lastActivityMs < 120000 and !isEncoderPressed()) {
     uint16_t x, y;
     if (readTouch(&x, &y)) {
       forwardTouch(x, y);
