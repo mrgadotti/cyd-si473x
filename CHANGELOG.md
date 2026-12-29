@@ -13,6 +13,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - With AGC off the web page reported the stored attenuation; it reports 0, as applied.
 - `tools/uitest.py http` asks again while the web server is still starting.
 - The RDS data of the last station no longer stays after a seek, or after tuning away outside the FM screen.
+- FM screen: the radio text no longer overlaps the station name and is in a readable font, and PTY, PI, time and date are captioned and aligned.
 
 ### Added
 

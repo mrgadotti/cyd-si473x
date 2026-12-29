@@ -214,10 +214,11 @@ The encoder tunes as on the main page. These options are not saved.
 ## FM screen
 
 The RSSI screen with the RDS data of the station in place of the needle S-meter: the station name (PS) large at the top,
-the radio text (RT) wrapped over up to three lines, the programme type (PTY) as a word, the PI code, the clock and date
-the station sends, a SYNC badge lit while RDS is synchronised, and STEREO or MONO. The frequency, mode, boxes, graph and
-keys are those of the RSSI screen. A field with nothing received yet shows `--`. With RDS switched off on the second page
-the screen shows `RDS OFF` and no data. The data is cleared when the frequency or the band changes.
+the radio text (RT) wrapped over up to three lines (scrolling when it needs more), the programme type (PTY) as a word,
+the PI code, the clock and date the station sends, a SYNC badge lit while RDS is synchronised, and STEREO or MONO. The
+frequency, mode, boxes, graph and keys are those of the RSSI screen. A field with nothing received yet shows `--`.
+With RDS switched off on the second page the screen shows `RDS OFF` and no data. The data is cleared when the frequency
+or the band changes.
 
 The FM RDS key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
 one, from the keys, the encoder, a memory or the web page. The PTY names are the RDS table
