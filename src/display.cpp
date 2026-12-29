@@ -1071,11 +1071,12 @@ void render(const UiState &s) {
     shown = wanted;
     lv_obj_t *screen = lv_screen_active();
     if (!isOverPage) {
+      // rebuilding is faster without it; the whole screen is invalidated once the widgets are set
+      lv_display_enable_invalidation(display, false);
       lv_obj_clean(screen);
       memset(&w, 0, sizeof(w));
       tft.setRotation(s.isVertical ? 0 : 1);
       lv_display_set_resolution(display, screenWidth(s), screenHeight(s));
-      lv_obj_invalidate(screen);
     }
     page = uiBox(screen, 0, 0, screenWidth(s), screenHeight(s));
     if (s.screen == SCREEN_BFO) {
@@ -1095,6 +1096,11 @@ void render(const UiState &s) {
     }
     // the confirmation keys, over the message box
     if (s.dialog != DIALOG_REBOOTING) updateKeys(overlay, s, LAYOUT_CONFIRM, 8);
+  }
+
+  if (!lv_display_is_invalidation_enabled(display)) {
+    lv_display_enable_invalidation(display, true);
+    lv_obj_invalidate(lv_screen_active());
   }
 
   lv_timer_handler();  // animations (the scrolling preset name)

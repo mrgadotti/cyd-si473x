@@ -23,6 +23,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Changed
 
+- Screen changes take about half the time (main screen 330 to 160 ms): the program flash runs in quad mode at
+  80 MHz, the TFT SPI clock is 80 MHz (was 40), and LVGL invalidation is off while a screen is being rebuilt.
 - SETUP options apply and are saved at once; BACK no longer asks "SAVE CHANGES?". "Default memories" and "Reset to factory" ask for a YES and reboot.
 - No SETUP row is greyed by the current band or mode.
 - Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
