@@ -2,7 +2,9 @@
 #include "chip_settings.h"
 #include "display.h"
 #include "input.h"
+#include "net.h"
 #include "radio.h"
+#include "web_radio.h"
 #include "ui_buttons.h"
 #include "ui_memo.h"
 #include "ui_scan.h"
@@ -239,6 +241,12 @@ static void fillSetupRows(UiState &s) {
       checkbox(2, "Beeper On", g_isBeeperEnabled);
       checkbox(3, "Dimmer disabled", g_isBrightnessControlDisabled);
       break;
+    case WIFI_SETUP_PAGE:
+      checkbox(0, "Wi-Fi", netEnabled());
+      netDescribe(s.netLines);
+      for (int r = 1; r < SETUP_ROWS; r++)
+        if (s.netLines[r - 1][0]) item(r, "");
+      break;
     case RESET_SETUP_PAGE:
       strcpy(item(1, "Default memories"), ">");
       strcpy(item(2, "Reset to factory"), ">");
@@ -410,7 +418,8 @@ void runScreenSaver() {
     else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) g_saverFrequency -= int(g_bfoHz / 1000);
   }
 //WAIT activity
-  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH)) {  // wait loop
+  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH) and !webHasChange()) {  // wait loop
+    webPoll(WEB_DEFER); // a change from the web wakes the screen, then loop() runs it
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (g_isBatteryShown and (!batteryReadMs or millis() - batteryReadMs > 15000)) {
       readBattery();

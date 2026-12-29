@@ -22,7 +22,8 @@ static_assert(sizeof(ChipSettings) == 36, "ChipSettings layout is stored in EEPR
 
 const int CHIP_FIRST_PAGE = 5; // SETUP pages after HARDWARE
 const int CHIP_PAGE_COUNT = 4;
-const int RESET_SETUP_PAGE = CHIP_FIRST_PAGE + CHIP_PAGE_COUNT; // the last one; tools/uitest.py repeats it
+const int WIFI_SETUP_PAGE = CHIP_FIRST_PAGE + CHIP_PAGE_COUNT;  // tools/uitest.py repeats it and the next
+const int RESET_SETUP_PAGE = WIFI_SETUP_PAGE + 1;                // the last one
 const int8_t CHIP_PAGES[CHIP_PAGE_COUNT][4] = { // rows, -1: empty
   {CS_CAP_MW, CS_CAP_SW, CS_AVC, CS_LINE_FILTER},
   {CS_AM_MUTE, CS_AM_MUTE_SNR, CS_FM_MUTE, CS_DEEMPHASIS},
@@ -34,6 +35,7 @@ extern ChipSettings g_chip;
 extern int8_t g_selectedSetting; // the encoder turns this one, -1: none
 
 void loadChipSettings();
+bool isChipValueValid(int id, uint16_t value);
 void storeChipSettings();  // into the EEPROM buffer: the caller commits
 void eraseChipSettings();
 int chipOption(int id);                // the value behind the stored index

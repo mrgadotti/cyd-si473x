@@ -5,6 +5,7 @@
 #include "input.h"
 #include "storage.h"
 #include "ui_buttons.h"
+#include "web_radio.h"
 #include "../include/patch_full.h"  // SSB patch; the SI4735 library has a header of the same name
 
 const uint16_t SSB_PATCH_SIZE = sizeof ssbPatchContent; // see ssbPatchContent in patch_full.h
@@ -296,7 +297,7 @@ void readRds() {
 */
 bool shouldStopSeeking() {
   // Checks the touch and encoder
-  return g_encoderSteps != 0 || readTouch(&g_touchX, &g_touchY) || digitalRead(PIN_ENCODER_SWITCH) == LOW;   // returns true if the user rotates the encoder or touches on screen
+  return g_encoderSteps != 0 || readTouch(&g_touchX, &g_touchY) || digitalRead(PIN_ENCODER_SWITCH) == LOW || webHasChange();   // returns true if the user rotates the encoder or touches on screen
 }
 
 //=======================================================================================
@@ -304,6 +305,7 @@ void showSeekFrequency (uint16_t freq)  {
   //=======================================================================================
   g_currentFrequency = freq;
   publish();
+  webPoll(WEB_DEFER); // the page follows the seek
 }
 
 //=======================================================================================

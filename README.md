@@ -38,6 +38,7 @@ on the third key page.
 - A third key page with NEW, a screen in the style of the Yaesu FT-DX10 (see [NEW screen](#new-screen)).
 - Interface drawn with LVGL 9.
 - Portrait or landscape screen, screen saver, battery readout, beeper.
+- Optional Wi-Fi with a [web page](#web-page): control, memory editor, backup and restore. Off by default.
 - Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
 
 ## Build and upload
@@ -117,6 +118,60 @@ the screen saver or the calibration. The history is kept while you are on other 
 
 The encoder tunes as on the main page. These options are not saved.
 
+## Web page
+
+Wi-Fi is **off by default**, and while off nothing of the network stack runs. Turn it on in **SETUP > WI-FI** (page 10).
+
+**First access**
+
+1. Turn Wi-Fi on. With no saved network the radio opens the access point `si473x-setup` and the same SETUP page shows its
+   WPA2 password (random, made once).
+2. Join `si473x-setup` with a phone or computer and open `http://192.168.4.1`. The device may warn that this network
+   has no internet: stay on it.
+3. On the **Wi-Fi** tab, tap **Scan for networks**, pick yours, enter its password and tap **Save and connect**.
+4. Go back to your own network and open `http://si473x.local`. The SETUP page shows the network, the name and the IP
+   address; use the address if your device does not resolve `.local` names.
+
+If the saved network cannot be joined (15 s), or is lost for 30 s, the radio opens the access point again. While nobody
+is connected to it, it retries the saved network every 2 minutes. MENU CLEAR (the RESET key of SETUP) turns Wi-Fi off;
+"Reset to factory" also erases the saved network and passwords.
+
+**The page**
+
+| Tab | Does |
+|-----|------|
+| Radio | Frequency (MHz for FM and up to 30, else kHz), step up and down, seek, band, mode, step, filter bandwidth, volume, mute, AGC and attenuator |
+| Stations | Lists the memory bank; stores, edits, deletes and tunes to a station |
+| Backup | Downloads and imports the stations and the settings |
+| Wi-Fi | Shows the connection, scans and joins a network |
+
+It works on phones and computers, with a dark and a light theme. The radio screen follows every change (a list, the
+scope or SETUP is closed as BACK would close it), and the page follows changes made on the radio. While the radio asks
+for a YES or calibrates the touch panel, changes are answered "the radio is busy".
+
+**Backup files** are JSON:
+
+- **Stations** (`si473x-stations.json`): the used slots of the memory bank. An import **replaces the whole bank**: slots
+  not in the file are emptied.
+- **Settings** (`si473x-settings.json`): the stored settings and the SI473x chip options. An import writes them and
+  restarts the radio. The Wi-Fi network and password and the touch calibration are not in the file.
+
+A file is checked as a whole (format, version, every value) before anything is written: a bad file changes nothing.
+
+**Security**
+
+- The page has **no login**: anyone on the same network can control the radio, read and replace its stations and
+  settings, and change the network it joins. Use it on a network you trust.
+- It is plain HTTP. In your own network's traffic, a Wi-Fi password typed on the page travels unencrypted inside that
+  network (the access point itself is WPA2).
+- Other web sites open in your browser cannot drive the radio: requests must carry the radio's own name or address
+  (`si473x`, `si473x.local`, `.lan`, `.home`, `.home.arpa` or an IP) and origin, and changes must be sent as JSON.
+- The Wi-Fi password is never returned by the page nor written to a backup.
+- Wi-Fi may add noise to weak signals, LW, MW and SW above all. Turn it off when you do not need it.
+
+**Upgrading** from a build without Wi-Fi changes the partition table (`min_spiffs.csv`): upload with PlatformIO, which
+writes the table too. Settings, memories and calibration stay.
+
 ## Encoder gestures
 
 | Gesture | Action |
@@ -147,7 +202,8 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | 7 AUDIO | AM soft mute and its SNR threshold (AM, SSB), FM soft mute, FM de-emphasis 50/75 us |
 | 8 SEEK | SNR and RSSI thresholds of the FM and AM seek |
 | 9 STEPS/ANT | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz, Tune accel. MED/HIGH/OFF/LOW, Ant switch |
-| 10 | Default memories, Reset to factory (both ask for a YES, then reboot) |
+| 10 WI-FI | Wi-Fi on or off, with the network, password and address ([Web page](#web-page)) |
+| 11 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
 meanwhile. Tap the row again to give the encoder back to the pages. The **MONO** key on the second page forces mono on
@@ -204,6 +260,10 @@ antenna to FMI or to AMI.
 | `include/DemoSI4735.h` | demo mode: stands in for the Si473x when no chip answers |
 | `include/Preset.h`, `include/Memory.h` | station presets and default memories |
 | `src/Rotary.cpp`, `include/Rotary.h` | rotary encoder class |
+| `src/net.cpp`, `include/net.h` | Wi-Fi, mDNS and the web server |
+| `src/web_data.cpp`, `include/web_data.h` | parsing and validation of what the page sends, the backup files |
+| `src/web_radio.cpp`, `include/web_radio.h` | carries out web requests on the control task |
+| `web/index.html` | the web page, embedded in flash |
 | `src/uitest.cpp`, `include/uitest.h` | serial test hook, `cyd-uitest` only |
 | `include/UiFreq.h`, `UiKey.h`, `UiLarge.h`, `UiSmall.h` | 4 bit (smoothed) bitmap fonts, see [Credits](#credits-and-licences) |
 
@@ -215,6 +275,8 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 |------|------|----------|-------|------|
 | `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
 | `display` | 0 | 1 | 10240 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
+| `net` | 0 | 1 | 4096 B | Wi-Fi and mDNS; only once Wi-Fi was turned on |
+| `httpd` | 0 | 1 | 8192 B | web server; only while Wi-Fi is on |
 
 - `publish()` hands the newest `UiState` to the display through a one-slot mailbox, only when it changed. The newest one
   wins, and control never waits for a repaint. The display task redraws every 20 ms.
@@ -250,6 +312,8 @@ The script needs pyserial. Commands run in order:
 
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
 - `touch X Y` and `enc N` (negative N turns counter-clockwise): one touch or N detents.
+- `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
+  body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
   both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.

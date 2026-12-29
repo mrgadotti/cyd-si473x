@@ -10,3 +10,4 @@ void resetSweep();
 void advanceScan();
 void handleScanScreen();
 void openScanScreen();
+void closeScanScreen();

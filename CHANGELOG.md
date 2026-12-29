@@ -9,6 +9,13 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Added
 
+- Web page to control the radio, edit the memory bank, configure Wi-Fi, and download and import the stations and the
+  settings as JSON files; for phones and computers, with dark and light themes. Changes show on the radio screen, and the
+  page follows the radio.
+- Wi-Fi, off by default: SETUP page WI-FI (the factory reset page moved from 10 to 11). Without a saved network, or when
+  it cannot be joined, the radio opens the access point `si473x-setup`; otherwise it answers at `http://si473x.local`.
+- The partition table is `min_spiffs.csv` (two 1.9 MB app slots): the firmware no longer fits the default 1.25 MB. NVS
+  keeps its place, so saved data survives the upgrade.
 - PlatformIO project with two environments: `cyd` (firmware) and `cyd-uitest`, which adds a serial UI test hook used by `tools/uitest.py`.
 - Support for the CYD board: ILI9341 display, XPT2046 touch on its own SPI bus, backlight PWM on GPIO 21.
 - Pin map for the CYD in `include/config.h`: encoder A/B and switch on GPIO 18/19/23, I2C SDA/SCL on GPIO 27/22, radio reset on GPIO 5, battery ADC on GPIO 35, beeper on GPIO 26.

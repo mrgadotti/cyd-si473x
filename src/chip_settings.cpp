@@ -45,6 +45,12 @@ static const ChipInfo CHIP_INFO[CS_COUNT] = {
 };
 
 //=======================================================================================
+bool isChipValueValid(int id, uint16_t value) {
+  //=======================================================================================
+  return CHIP_INFO[id].count ? value < CHIP_INFO[id].count : value <= MAX_ANTENNA_CAPACITOR;
+}
+
+//=======================================================================================
 void loadChipSettings() {
   //=======================================================================================
   ChipSettings stored;
@@ -52,8 +58,7 @@ void loadChipSettings() {
   if (stored.magic != CHIP_SETTINGS_MAGIC) return;
   for (int id = 0; id < CS_COUNT; id++) {
     uint16_t value = stored.value[id];
-    bool isValid = CHIP_INFO[id].count ? value < CHIP_INFO[id].count : value <= MAX_ANTENNA_CAPACITOR;
-    g_chip.value[id] = isValid ? value : 0;
+    g_chip.value[id] = isChipValueValid(id, value) ? value : 0;
   }
 }
 

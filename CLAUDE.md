@@ -9,9 +9,11 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - `cyd-uitest`: `cyd` plus `UI_TEST`, which adds the serial hook used by `tools/uitest.py`.
 - `python3 tools/uitest.py selftest` checks the script without a board.
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
-- The only host test covers include/tuning.h: `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt`.
-  The UI test (`tools/uitest.py shot|touch|enc|perf|stress`) is the automated check on the board. `enc` is never
-  accelerated.
+- Host tests: `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt` (include/tuning.h), and for the web
+  data (include/web_data.h): `g++ -Wall -I include -I ~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/json/cJSON
+  tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`.
+  The UI test (`tools/uitest.py shot|touch|enc|perf|http|stress`) is the automated check on the board. `enc` is never
+  accelerated. `http` asks the board's own web server over loopback, so it needs no network, only Wi-Fi on.
 - Uploads and serial access need the board. Opening the serial port can reboot it. A screen dump takes about 14 s.
   Do not open the port while another session uses the board.
 
@@ -25,6 +27,9 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - Feedback: the display records `g_shownSeq` and `g_shownScreenSeq`. `publishShown()` waits up to 500 ms for a state
   that the next one would replace at once. `readTouch()` (src/input.cpp) takes no touch until `isScreenShown()` says
   the screen it acts on is up, or 1 s has passed.
+- Web page (web/index.html, embedded in flash): `net` task and `httpd` task on core 0 (src/net.cpp), started only
+  when Wi-Fi is on. JSON is parsed and validated in src/web_data.cpp; the radio and the EEPROM are reached only through
+  `webSubmit()`, carried out by `webPoll()` on loopTask (src/web_radio.cpp).
 - `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
   Hold it to move several columns or to copy them. Never hold it to draw.
 - `saveIfDue()` writes the changed EEPROM bytes at most every 5 s. A user setting does not wait for it: call
@@ -32,6 +37,13 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 
 ## Rules that break things
 
+- **Web requests:** never touch the radio, the EEPROM or a `g_` global that changes from src/net.cpp. A new loop that
+  blocks loopTask for long calls `webPoll()`: `WEB_DEFER` and leave when `webHasChange()`, or `WEB_REFUSE`.
+- **Memory with Wi-Fi on:** static DRAM is nearly full (about 3 kB left in the static segment), so put new buffers on
+  the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
+  with the access point, far less while a request runs). Do not build large cJSON trees.
+- **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size
+  0x5000.
 - **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
   src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_` state, except the scope
   arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.

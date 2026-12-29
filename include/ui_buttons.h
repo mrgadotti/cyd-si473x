@@ -21,3 +21,5 @@ void handleFreqKeypad();
 void handleThirdPageButtons();
 void handleNewScreen();
 void handleSecondPageButtons(boolean PRESoff);
+void setMode(uint8_t mode);
+void setTuneStep(uint8_t step);

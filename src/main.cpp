@@ -78,10 +78,15 @@
 #include "ui_scan.h"
 #include "ui_memo.h"
 #include "ui_setup.h"
+#include "net.h"
+#include "web_radio.h"
 
 //=======================================================================================
 void setup() {
   //=======================================================================================
+#ifdef UI_TEST
+  Serial.setRxBufferSize(4096); // long test requests
+#endif
   Serial.begin(115200);
   pinMode(PIN_BACKLIGHT, OUTPUT);
   ledcAttach(PIN_BEEPER, 2000, 10);
@@ -282,6 +287,7 @@ void setup() {
   if (g_isBatteryShown) readBattery();
   g_isSplashShown = false;
   showMainPage();
+  netBegin(); // starts nothing while Wi-Fi is off
 }// end setup
 
 //=======================================================================================
@@ -292,6 +298,7 @@ void loop() {
   // Pressed will be set true is there is a valid touch on the screen
 
   while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (digitalRead(PIN_ENCODER_SWITCH) == HIGH)) {  // wait loop
+    webPoll(WEB_ALL); // before the touch read: it publishes what it changes
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
     updateSignalQuality();

@@ -75,6 +75,7 @@ struct UiState {
   // setup
   uint8_t  setupPage, lastSetupPage;
   UiSetupRow setup[4];
+  char     netLines[3][40];  // Wi-Fi page: text of rows 2 to 4
   // scope
   int      scanOrigin;
   float    scanStepPerColumn, scanOffsetColumns, scanPixelsPerDbuv;

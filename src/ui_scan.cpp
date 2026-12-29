@@ -127,18 +127,24 @@ void advanceScan() {
 }
 
 //=======================================================================================
+void closeScanScreen() {
+  //=======================================================================================
+  g_scanStepPerColumn = 0;
+  g_isScanPaused = true;
+  applyScanPauseState();
+  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
+  if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn);
+  g_isScanShown = false;
+  showSecondPage(); //Draw third layer
+}
+
+//=======================================================================================
 void handleScanScreen() {
   //=======================================================================================
         int portraitShift = g_isScreenVertical * 40;
         if (SCOPE_HEADER_ZONE.contains(g_touchX, g_touchY) and !g_isVolumeAdjustActive) {
-          g_scanStepPerColumn = 0;
-          g_isScanPaused = true;
-          applyScanPauseState();
-          if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
-          if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn);
-          g_isScanShown = false;
           beep(1, 0);
-          showSecondPage(); //Draw third layer
+          closeScanScreen();
           g_touchX = g_touchY = 0;
           delay(200);    
         }

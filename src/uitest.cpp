@@ -1,25 +1,28 @@
 #ifdef UI_TEST
 #include "control.h"
 #include "display.h"
+#include "net.h"
 #include "uitest.h"
 
 // The longest gap between two polls is the worst input latency.
 static uint32_t lastPollUs, maxPassUs;
 
 static void printUiStats() {
-  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u lv_mem_max=%u\n",
+  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u lv_mem_max=%u heap8=%u heap8_min=%u\n",
                 maxPassUs, g_maxRenderUs.exchange(0), uxTaskGetStackHighWaterMark(NULL),
                 ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), uxTaskGetStackHighWaterMark(g_displayTask),
-                unsigned(g_lvglPeakBytes));
+                unsigned(g_lvglPeakBytes),
+                heap_caps_get_free_size(MALLOC_CAP_8BIT), heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
   maxPassUs = 0;
 }
 
 // Serial line commands (see tools/uitest.py):
 // "T x y" one touch, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
-// "R" full repaint, "Q" which screen is up.
+// "R" full repaint, "Q" which screen is up, "H request" HTTP to our own server (0x01 stands for CR LF).
 bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
-  static char commandLine[32];
-  static uint8_t commandLength = 0;
+  const size_t LINE_SIZE = 8192;  // a whole HTTP request for "H"; on the heap: static RAM is nearly full
+  static char *commandLine = (char *)malloc(LINE_SIZE);
+  static uint16_t commandLength = 0;
   static bool isTouchHeld;
   static int touchX, touchY;
 
@@ -33,7 +36,7 @@ bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
   while (!isTouchHeld and Serial.available()) {
     char c = Serial.read();
     if (c != '\n') {
-      if (commandLength < sizeof(commandLine) - 1) commandLine[commandLength++] = c;
+      if (commandLength < LINE_SIZE - 1) commandLine[commandLength++] = c;
       continue;
     }
     commandLine[commandLength] = 0;
@@ -49,6 +52,11 @@ bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
       g_isDumpRequested = true;
     }
     else if (commandLine[0] == 'Q') reportScreen();
+    else if (commandLine[0] == 'H') {
+      String request(commandLine + 2);
+      request.replace("\x01", "\r\n");
+      netTestRequest(request.c_str());
+    }
     else if (commandLine[0] == 'R') { g_repaintSeq++; publish(); }
     else if (commandLine[0] == 'P') printUiStats();
     else if (sscanf(commandLine, "E %d", &a) == 1) g_encoderSteps += a;

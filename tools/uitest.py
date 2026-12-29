@@ -3,6 +3,8 @@
 
     uitest.py --port PORT touch 30 200 shot out.png enc 1 enc -1 perf
     uitest.py --port PORT stress 600          # random input for 600 s; "--seed N" repeats a run
+    uitest.py --port PORT http GET /api/state "" http POST /api/command '{"cmd":"nudge","value":1}'
+                                              # asks the board's own web server: Wi-Fi must be on
     uitest.py selftest
 """
 import argparse
@@ -43,6 +45,24 @@ def read_screen(port):
     return width, height, bytes(fixed)
 
 
+def http_request(method, path, body):
+    """The "H" serial line for one request (0x01 stands for CR LF)."""
+    head = [method + " " + path + " HTTP/1.1", "Host: si473x.local"]
+    if method == "POST":
+        head += ["Content-Type: application/json", "Content-Length: %d" % len(body.encode())]
+    return b"H " + "\x01".join(head + ["", body]).encode() + b"\n"
+
+
+def read_http_reply(port):
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        line = port.readline()
+        if line.startswith(b"REPLY "):
+            reply = port.read(int(line.split()[1])).decode(errors="replace")
+            return reply or "no reply: is Wi-Fi on?"
+    sys.exit("no reply: is the cyd-uitest firmware running?")
+
+
 def read_stats(port):
     """Return the board's "PERF ..." line."""
     deadline = time.time() + 20
@@ -58,7 +78,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_MEMORY, SCREEN_SETUP = 5, 6  # UiScreen in include/ui_state.h
-RESET_PAGE = 9                      # the last SETUP page: factory reset and default memories, both behind a YES
+WIFI_PAGE, RESET_PAGE = 9, 10       # the last SETUP pages: the Wi-Fi switch; factory reset and default memories
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
 SETUP_PREV, SETUP_BACK, SETUP_RESET = ((0, 200), (0, 240)), ((240, 200), (160, 280)), ((160, 200), (160, 240))
@@ -76,7 +96,8 @@ def is_safe(screen, page, dialog, vertical, x, y):
     if screen == SCREEN_MEMORY:
         return not any(map(on, MEMORY_WRITE_KEYS))
     if screen == SCREEN_SETUP:
-        return on(SETUP_PREV) or on(SETUP_BACK) if page == RESET_PAGE else not on(SETUP_RESET)
+        # no random run leaves the radio on the network
+        return on(SETUP_PREV) or on(SETUP_BACK) if page in (WIFI_PAGE, RESET_PAGE) else not on(SETUP_RESET)
     return True
 
 
@@ -147,6 +168,8 @@ def selftest():
     assert png(1, 1, b"\0\0\0").startswith(b"\x89PNG")
     assert read_stats(io.BytesIO(b"noise\nPERF heap=1\r\n")) == "PERF heap=1"
     rng = random.Random(1)
+    assert http_request("GET", "/", "").startswith(b"H GET / HTTP/1.1\x01Host: si473x.local\x01\x01")
+    assert not is_safe(SCREEN_SETUP, WIFI_PAGE, 0, 0, 160, 60)
     for vertical in (0, 1):
         for screen, page, dialog in ((SCREEN_MEMORY, 0, 0), (SCREEN_SETUP, 0, 0), (SCREEN_SETUP, RESET_PAGE, 0), (SCREEN_SETUP, 0, 2)):
             state = dict(screen=screen, page=page, dialog=dialog, vertical=vertical)
@@ -169,7 +192,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", help="serial port of the board")
     parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
-    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | enc N | perf | stress SECONDS | selftest")
+    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | enc N | perf | http METHOD PATH BODY | stress SECONDS | selftest")
     args = parser.parse_args()
 
     words = iter(args.commands)
@@ -184,6 +207,8 @@ def main():
                 steps.append((cmd, "E %d" % int(next(words))))
             elif cmd == "perf":
                 steps.append((cmd, None))
+            elif cmd == "http":
+                steps.append((cmd, http_request(next(words), next(words), next(words))))
             elif cmd == "stress":
                 steps.append((cmd, int(next(words))))
             elif cmd == "selftest":
@@ -215,6 +240,10 @@ def main():
             elif cmd == "stress":
                 stress(port, value, args.seed if args.seed is not None else int(time.time()))
                 port.timeout = 30
+            elif cmd == "http":
+                port.reset_input_buffer()
+                port.write(value)
+                print(read_http_reply(port))
             elif cmd == "perf":
                 port.reset_input_buffer()
                 port.write(b"P\n")

@@ -6,6 +6,8 @@
 #include "storage.h"
 #include "radio.h"
 #include "ui_buttons.h"
+#include "net.h"
+#include "web_radio.h"
 
 //=======================================================================================
 void showStatusScreen() {
@@ -24,8 +26,9 @@ void showStatusScreen() {
   g_isInfoShown = true;
   publish();
 
-  while (g_touchX == 0 and millis() - g_lastActivityMs < 120000) {
+  while (g_touchX == 0 and millis() - g_lastActivityMs < 120000 and !webHasChange()) {
     readTouch(&g_touchX, &g_touchY);
+    webPoll(WEB_DEFER);
   }
   g_touchX = g_touchY = 0;
   beep(1, 0);
@@ -43,6 +46,7 @@ static bool readTarget(int &rawX, int &rawY) {
   const int SAMPLES = 32;
   for (uint32_t startMs = millis(); millis() - startMs < TARGET_TIMEOUT_MS;) {
     publish();
+    webPoll(WEB_REFUSE);
     if (g_encoderSteps != 0 or digitalRead(PIN_ENCODER_SWITCH) == LOW) return false;
 #ifdef UI_TEST
     uint16_t x, y;
@@ -141,6 +145,7 @@ void resetSetupToDefaults() {
   loadPresets();
   sortPresets();
   resetChipSettings();
+  netSetEnabled(false);
   applyExtendedFm();
   saveSettings();
 }
@@ -152,7 +157,10 @@ static void rebootToErase(uint8_t dialog) {
   waitForTouchRelease();
   g_touchX = g_touchY = 0; // the tap on the row must not answer the dialog
   if (askConfirmation(dialog) != 1) return;
-  if (dialog == DIALOG_FACTORY) g_settings.layoutMarker = 32; else g_shouldLoadDefaultMemories = true;
+  if (dialog == DIALOG_FACTORY) {
+    g_settings.layoutMarker = 32;
+    netForget();
+  } else g_shouldLoadDefaultMemories = true;
   g_dialog = DIALOG_REBOOTING;
   publishShown();
   saveSettings();
@@ -239,6 +247,9 @@ void toggleSetupItem(int row) {
           break;
       }
       break;
+    case WIFI_SETUP_PAGE:
+      if (row == 0) netSetEnabled(!netEnabled());
+      return; // kept by the network module, not in the EEPROM
     case RESET_SETUP_PAGE:
       if (row == 1) rebootToErase(DIALOG_MEMORIES);
       if (row == 2) rebootToErase(DIALOG_FACTORY);
@@ -260,6 +271,7 @@ int askConfirmation(uint8_t dialog) {
   int answer = -1;
   while (answer < 0 and millis() - g_lastActivityMs < 120000) {
     readTouch(&g_touchX, &g_touchY);
+    webPoll(WEB_REFUSE);
     answer = pressTouchedButton(LAYOUT_CONFIRM);
   }
   if (answer >= 0) {

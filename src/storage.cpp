@@ -153,7 +153,7 @@ void saveIfDue()  {
 }
 
 //=======================================================================================
-void saveMemoryBank() {
+bool saveMemoryBank() {
   //=======================================================================================
   delay(10);
   for (unsigned int t = 0; t < sizeof(g_memoryBank); t++) {
@@ -161,7 +161,7 @@ void saveMemoryBank() {
       EEPROM.write(EEPROM_MEMORY_OFFSET + t, *((char*)&g_memoryBank + t));
     }
   }
-  EEPROM.commit();
+  return EEPROM.commit();
 }
 
 //=======================================================================================
@@ -212,7 +212,7 @@ void eraseTouchCalibration() {
 }
 
 //=======================================================================================
-void saveConfig() {
+bool saveConfig() {
   //=======================================================================================
   delay(10);
   for (unsigned int t = 0; t < sizeof(g_settings); t++) {
@@ -220,7 +220,7 @@ void saveConfig() {
       EEPROM.write(EEPROM_SETTINGS_OFFSET + t, *((char*)&g_settings + t));
     }
   }
-  EEPROM.commit();
+  return EEPROM.commit();
 }
 
 //=======================================================================================

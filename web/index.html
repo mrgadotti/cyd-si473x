@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SI473x radio</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0d1117;--card:#171d26;--line:#2c3644;--text:#e8edf4;--dim:#9aa7b8;--key:#232c39;--accent:#4db8ff;--on:#04121f;--bad:#ff7b72;--freq:#ffb454}
+:root[data-theme=light]{--bg:#eef1f5;--card:#fff;--line:#cdd5df;--text:#17202b;--dim:#566376;--key:#e6ebf1;--accent:#0a62b8;--on:#fff;--bad:#b3261e;--freq:#8a4b00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
+header,nav,main{max-width:960px;margin:0 auto;padding:0 12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px}
+h1{font-size:1.15rem;margin:0}
+h2{font-size:.95rem;margin:0 0 10px;color:var(--dim)}
+nav{display:flex;gap:4px;margin:10px auto}
+nav button{flex:1}
+button,input,select{font:inherit;color:var(--text);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 12px;max-width:100%}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button[aria-selected=true],button[aria-pressed=true],button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button.danger{color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:720px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:10px}
+.row>.grow{flex:1;min-width:0}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--dim);flex:1;min-width:120px}
+label>*{font-size:1rem;color:var(--text);width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+#freq{font-size:clamp(2.4rem,11vw,4rem);font-weight:700;color:var(--freq);font-variant-numeric:tabular-nums;line-height:1.1}
+#freq small{font-size:.35em;color:var(--dim);margin-left:.3em}
+.tags{display:flex;gap:6px;flex-wrap:wrap;color:var(--dim)}
+.tags span{border:1px solid var(--line);border-radius:6px;padding:0 8px}
+meter{width:100%;height:14px}
+.dim{color:var(--dim)}
+.break{overflow-wrap:anywhere}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0}
+li .info{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}
+li button{min-height:40px}
+#message{position:sticky;bottom:0;text-align:center;padding:8px;background:var(--card);border-top:1px solid var(--line)}
+#message:empty{display:none}
+#message.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>SI473x radio <span id="demo" class="dim" hidden>(demo mode)</span></h1>
+  <button id="theme" type="button">Theme</button>
+</header>
+<nav role="tablist">
+  <button type="button" role="tab" data-tab="radio">Radio</button>
+  <button type="button" role="tab" data-tab="stations">Stations</button>
+  <button type="button" role="tab" data-tab="backup">Backup</button>
+  <button type="button" role="tab" data-tab="wifi">Wi-Fi</button>
+</nav>
+<main>
+<section id="radio" class="grid">
+  <div class="card wide">
+    <div id="freq">---</div>
+    <div class="tags"><span id="bandTag"></span><span id="modeTag"></span><span id="stereo" hidden>STEREO</span><span id="seeking" hidden>SEEKING</span></div>
+    <div class="row"><span class="dim" id="signal"></span></div>
+    <meter id="rssi" min="0" max="80" value="0" aria-label="Signal strength"></meter>
+    <div class="break"><strong id="rdsName"></strong> <span id="rdsText" class="dim"></span></div>
+  </div>
+  <div class="card">
+    <h2>Tuning</h2>
+    <form id="tune" class="row">
+      <input id="hz" class="grow" inputmode="decimal" autocomplete="off" placeholder="MHz or kHz" aria-label="Frequency: MHz for FM and up to 30, else kHz">
+      <button class="primary">Tune</button>
+    </form>
+    <div class="row">
+      <button type="button" class="grow" data-cmd="nudge" data-value="-1" aria-label="Step down">&#9664;</button>
+      <button type="button" class="grow" data-cmd="nudge" data-value="1" aria-label="Step up">&#9654;</button>
+    </div>
+    <div class="row">
+      <button type="button" class="grow" data-cmd="seek" data-value="-1">Seek down</button>
+      <button type="button" class="grow" data-cmd="seek" data-value="1">Seek up</button>
+      <button type="button" data-cmd="stop">Stop</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Band and mode</h2>
+    <div class="row">
+      <label>Band<select id="band"></select></label>
+      <label>Mode<select id="mode"></select></label>
+    </div>
+    <div class="row">
+      <label>Step<select id="step"></select></label>
+      <label>Filter bandwidth<select id="bandwidth"></select></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Audio</h2>
+    <div class="row">
+      <label><span>Volume <output id="volumeOut"></output></span><input id="volume" type="range" min="0" max="63"></label>
+      <button type="button" id="mute" aria-pressed="false">Mute</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Gain</h2>
+    <div class="row">
+      <button type="button" id="agc" aria-pressed="false">AGC</button>
+      <label><span>Attenuator <output id="attOut"></output></span><input id="att" type="range" min="1" max="26"></label>
+    </div>
+  </div>
+</section>
+
+<section id="stations" class="grid" hidden>
+  <form id="edit" class="card wide">
+    <h2 id="editTitle">Store a station</h2>
+    <div class="row">
+      <label>Slot<select id="slot"></select></label>
+      <label>Name<input id="name" maxlength="20" pattern="[ -~]*" title="Plain ASCII letters" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <label>Frequency (MHz or kHz)<input id="stationHz" inputmode="decimal" required autocomplete="off"></label>
+      <label>Band<select id="stationBand"></select></label>
+      <label>Mode<select id="stationMode"><option>AM</option><option>LSB</option><option>USB</option><option>FM</option></select></label>
+    </div>
+    <div class="row">
+      <button class="primary">Save</button>
+      <button type="button" id="current">Use current station</button>
+    </div>
+  </form>
+  <div class="card wide">
+    <h2>Memory bank</h2>
+    <ul id="list"></ul>
+  </div>
+</section>
+
+<section id="backup" class="grid" hidden>
+  <div class="card">
+    <h2>Stations</h2>
+    <div class="row"><button type="button" data-export="stations">Download stations</button></div>
+    <div class="row"><label>Import a stations file (replaces the whole memory bank)<input type="file" accept=".json,application/json" data-import="stations"></label></div>
+  </div>
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="row"><button type="button" data-export="settings">Download settings</button></div>
+    <div class="row"><label>Import a settings file (the radio restarts)<input type="file" accept=".json,application/json" data-import="settings"></label></div>
+    <p class="dim">Wi-Fi network and password, and the touch calibration, are not part of the file.</p>
+  </div>
+</section>
+
+<section id="wifi" class="grid" hidden>
+  <div class="card">
+    <h2>Connection</h2>
+    <p id="wifiState" class="break"></p>
+    <div class="row"><button type="button" id="scan">Scan for networks</button></div>
+    <ul id="networks"></ul>
+  </div>
+  <form id="join" class="card">
+    <h2>Join a network</h2>
+    <div class="row"><label>Network name<input id="ssid" maxlength="32" required autocomplete="off" autocapitalize="off"></label></div>
+    <div class="row"><label>Password (empty for an open network)<input id="password" type="password" maxlength="64" autocomplete="off"></label></div>
+    <div class="row"><button class="primary">Save and connect</button></div>
+    <p class="dim">Then join the same network with this device and open <strong>http://si473x.local</strong>. If the radio cannot join, it opens its own access point again.</p>
+  </form>
+</section>
+</main>
+<div id="message" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let bands = [], state = null, stations = [], tab = "radio", timer = 0, messageTimer = 0;
+
+function say(text, isBad) {
+  $("message").textContent = text;
+  $("message").className = isBad ? "bad" : "";
+  clearTimeout(messageTimer);
+  if (text) messageTimer = setTimeout(() => say(""), 5000);
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body};
+  options.signal = AbortSignal.timeout(12000);
+  const reply = await fetch("/api/" + path, options);
+  const data = await reply.json();
+  if (!reply.ok) throw new Error(data.error || "error " + reply.status);
+  return data;
+}
+
+async function send(cmd, value, extra) {
+  try {
+    await api("command", JSON.stringify({cmd, value, ...extra}));
+    say("");
+  } catch (e) { say(e.message, true); }
+  refresh();
+}
+
+// MHz for the FM band and up to 30, else kHz: the rule of the radio's keypad
+function parseHz(text) {
+  const n = Number(text.trim().replace(",", "."));
+  if (!(n > 0)) return NaN;
+  return Math.round(n <= 30 || (n >= 64 && n <= 108) ? n * 1e6 : n * 1e3);
+}
+
+function formatFreq(hz, mode) {
+  if (mode === "FM") return [(hz / 1e6).toFixed(2), "MHz"];
+  return [mode === "AM" ? String(Math.round(hz / 1e3)) : (hz / 1e3).toFixed(2), "kHz"];
+}
+
+function option(value, text) {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = text;
+  return o;
+}
+
+// leaves a control the user is working with alone
+function setSelect(select, pairs, value) {
+  if (document.activeElement === select) return;
+  const key = JSON.stringify(pairs);
+  if (select.dataset.key !== key) {
+    select.replaceChildren(...pairs.map(p => option(...p)));
+    select.dataset.key = key;
+  }
+  select.value = value;
+}
+
+function setRange(id, value, max) {
+  const input = $(id);
+  if (document.activeElement === input) return;
+  if (max) input.max = max;
+  input.value = value;
+  $(id + "Out").textContent = value;
+}
+
+function showState(s) {
+  state = s;
+  const [number, unit] = formatFreq(s.hz, s.mode);
+  const small = document.createElement("small");
+  small.textContent = unit;
+  $("freq").replaceChildren(number, small);
+  $("bandTag").textContent = bands[s.band] ? bands[s.band].name : "";
+  $("modeTag").textContent = s.mode;
+  $("stereo").hidden = !s.stereo;
+  $("seeking").hidden = !s.seeking;
+  $("demo").hidden = !s.demo;
+  $("signal").textContent = `RSSI ${s.rssi} dBuV, SNR ${s.snr} dB`;
+  $("rssi").value = s.rssi;
+  $("rdsName").textContent = s.rdsName;
+  $("rdsText").textContent = s.rdsText;
+  setSelect($("band"), bands.map((b, i) => [i, b.name + (i && b.min ? ` (${b.min}-${b.max})` : "")]), s.band);
+  const modes = s.mode === "FM" ? ["FM"] : ["AM", "LSB", "USB", "CW-U"];
+  setSelect($("mode"), modes.map(m => [m, m]), s.mode);
+  const ssb = s.mode !== "AM" && s.mode !== "FM";
+  setSelect($("step"), s.steps.map(v => [v, ssb ? v + " Hz" : (s.mode === "FM" ? v * 10 : v) + " kHz"]), s.step);
+  setSelect($("bandwidth"), s.bandwidths.map((v, i) => [i, v === "AUTO" ? v : v + " kHz"]), s.bandwidth);
+  setRange("volume", s.volume);
+  $("mute").setAttribute("aria-pressed", s.muted);
+  $("agc").setAttribute("aria-pressed", s.agcMode === 1);
+  setRange("att", s.att, s.attMax);
+  for (const b of document.querySelectorAll("[data-cmd=seek]")) b.disabled = ssb;
+}
+
+// ---- stations
+function showStations() {
+  const list = $("list");
+  if (list.contains(document.activeElement)) return;
+  list.replaceChildren(...stations.map(st => {
+    const li = document.createElement("li"), info = document.createElement("span");
+    const [number, unit] = formatFreq(st.khz * 1000, st.mode === "FM" ? "FM" : "AM");
+    info.className = "info";
+    info.textContent = `${st.slot}. ${st.name || "(no name)"} - ${number} ${unit}, ${bands[st.band].name} ${st.mode}`;
+    const key = (text, label, action, extra) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.setAttribute("aria-label", `${label} station ${st.slot}`);
+      if (extra) b.className = extra;
+      b.onclick = action;
+      return b;
+    };
+    li.append(info,
+      key("Tune", "Tune to", () => send("tune", st.khz * 1000, {band: st.band, mode: st.mode})),
+      key("Edit", "Edit", () => editStation(st)),
+      key("Delete", "Delete", () => deleteStation(st), "danger"));
+    return li;
+  }));
+  if (!stations.length) list.append(Object.assign(document.createElement("li"), {textContent: "No stations stored."}));
+  setSelect($("slot"), Array.from({length: 75}, (_, i) => {
+    const st = stations.find(s => s.slot === i + 1);
+    return [i + 1, `${i + 1}: ${st ? st.name || st.khz + " kHz" : "empty"}`];
+  }), $("slot").value || firstFree());
+}
+
+const firstFree = () => {
+  for (let i = 1; i <= 75; i++) if (!stations.some(s => s.slot === i)) return i;
+  return 1;
+};
+
+async function loadStations() {
+  try {
+    stations = (await api("stations")).stations;
+    showStations();
+  } catch (e) { say(e.message, true); }
+}
+
+function fillEditor(slot, name, hz, band, mode) {
+  $("slot").value = slot;
+  $("name").value = name;
+  $("stationHz").value = mode === "FM" ? hz / 1e6 : Math.round(hz / 1e3);  // parseHz reads it back
+  $("stationBand").value = band;
+  $("stationMode").value = mode;
+}
+
+function editStation(st) {
+  fillEditor(st.slot, st.name, st.khz * 1000, st.band, st.mode);
+  $("editTitle").textContent = "Edit station " + st.slot;
+  $("edit").scrollIntoView({behavior: "smooth"});
+  $("name").focus();
+}
+
+async function saveStation(body, done) {
+  try {
+    await api("station", JSON.stringify(body));
+    say(done);
+    $("editTitle").textContent = "Store a station";
+  } catch (e) { say(e.message, true); }
+  await loadStations();
+}
+
+function deleteStation(st) {
+  if (confirm(`Delete station ${st.slot} ${st.name}?`)) saveStation({slot: st.slot, erase: true}, "Deleted");
+}
+
+$("edit").onsubmit = e => {
+  e.preventDefault();
+  let hz = parseHz($("stationHz").value), band = $("stationBand").value, mode = $("stationMode").value;
+  if (!hz) return say("Enter a frequency", true);
+  band = band === "" ? bands.findIndex(b => hz >= b.min * 1000 && hz <= b.max * 1000) : Number(band);
+  if (band < 0) return say("No band has that frequency", true);
+  if (band === 0) mode = "FM"; else if (mode === "FM") mode = "AM";
+  const slot = Number($("slot").value);
+  const old = stations.find(s => s.slot === slot);
+  if (old && !$("editTitle").textContent.startsWith("Edit") && !confirm(`Replace ${old.name || "station"} in slot ${slot}?`)) return;
+  saveStation({slot, band, mode, khz: Math.round(hz / 1000), name: $("name").value}, "Saved");
+};
+
+$("current").onclick = () => {
+  if (!state) return;
+  const mode = state.mode === "CW-U" ? "USB" : state.mode;
+  fillEditor($("slot").value, $("name").value || (state.rdsName || "").trim(), state.mode === "FM" ? state.hz : Math.round(state.hz / 1000) * 1000, state.band, mode);
+};
+
+// ---- backup
+for (const button of document.querySelectorAll("[data-export]")) button.onclick = async () => {
+  const kind = button.dataset.export;
+  try {
+    const data = await api(kind);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: "application/json"}));
+    a.download = `si473x-${kind}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { say(e.message, true); }
+};
+
+for (const input of document.querySelectorAll("[data-import]")) input.onchange = async () => {
+  const file = input.files[0], kind = input.dataset.import;
+  input.value = "";
+  if (!file) return;
+  if (file.size > 65536) return say("That file is too large", true);
+  const question = kind === "stations" ? "Replace the whole memory bank with this file?" : "Apply these settings and restart the radio?";
+  if (!confirm(question)) return;
+  try {
+    // the radio checks every value; re-serialising only drops the indentation
+    let text;
+    try { text = JSON.stringify(JSON.parse(await file.text())); } catch { throw new Error("not valid JSON"); }
+    await api(kind, text);
+    say(kind === "stations" ? "Stations imported" : "Settings imported, the radio is restarting");
+  } catch (e) { say(e.message, true); }
+};
+
+// ---- Wi-Fi
+async function loadWifi() {
+  try {
+    const w = await api("wifi");
+    $("wifiState").textContent = w.mode === "ap" ? `Access point si473x-setup (${w.ip}). ${w.ssid ? "Saved network: " + w.ssid : "No network saved."}`
+      : w.mode === "online" ? `Connected to ${w.ssid}, address ${w.ip}` : `Connecting to ${w.ssid}`;
+  } catch (e) { say(e.message, true); }
+}
+
+$("scan").onclick = async () => {
+  $("scan").disabled = true;
+  say("Scanning...");
+  try {
+    const found = await api("scan");
+    $("networks").replaceChildren(...found.map(n => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      b.className = "info";
+      b.textContent = `${n.ssid} (${n.rssi} dBm${n.open ? ", open" : ""})`;
+      b.onclick = () => { $("ssid").value = n.ssid; $("password").focus(); };
+      li.append(b);
+      return li;
+    }));
+    say(found.length ? "" : "No networks found");
+  } catch (e) { say(e.message, true); }
+  $("scan").disabled = false;
+};
+
+$("join").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("wifi", JSON.stringify({ssid: $("ssid").value, password: $("password").value}));
+    $("password").value = "";
+    say("Saved. The radio is connecting: see its WI-FI setup page.");
+  } catch (err) { say(err.message, true); }
+};
+
+// ---- controls, tabs, theme, polling
+$("tune").onsubmit = e => {
+  e.preventDefault();
+  const hz = parseHz($("hz").value);
+  if (!hz) return say("Enter a frequency", true);
+  send("tune", hz);
+  $("hz").value = "";
+};
+for (const b of document.querySelectorAll("[data-cmd]")) b.onclick = () => send(b.dataset.cmd, Number(b.dataset.value || 0));
+for (const id of ["band", "step", "bandwidth"]) $(id).onchange = () => { const v = Number($(id).value); $(id).blur(); send(id, v); };
+$("mode").onchange = () => { const v = $("mode").value; $("mode").blur(); send("mode", v); };
+for (const id of ["volume", "att"]) {
+  $(id).oninput = () => $(id + "Out").textContent = $(id).value;
+  $(id).onchange = () => { const v = Number($(id).value); $(id).blur(); send(id, v); };
+}
+$("mute").onclick = () => send("mute", state && state.muted ? 0 : 1);
+$("agc").onclick = () => send("agc", state && state.agcMode === 1 ? 0 : 1);
+
+async function refresh() {
+  clearTimeout(timer);
+  let wait = 1000;
+  if (!document.hidden) {
+    try {
+      if (!bands.length) {
+        bands = await api("bands");
+        $("stationBand").replaceChildren(option("", "Auto"), ...bands.map((b, i) => option(i, b.name)));
+      }
+      showState(await api("state"));
+    } catch (e) {
+      wait = 3000;
+      if (tab === "radio") say(e.message === "the radio is busy" ? "The radio is busy" : "No answer from the radio", true);
+    }
+  }
+  timer = setTimeout(refresh, wait);
+}
+
+function showTab(name) {
+  tab = name;
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    b.setAttribute("aria-selected", b.dataset.tab === name);
+    $(b.dataset.tab).hidden = b.dataset.tab !== name;
+  }
+  if (name === "stations") loadStations();
+  if (name === "wifi") loadWifi();
+}
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
+// changes made on the radio show up here too
+setInterval(() => {
+  if (document.hidden || !bands.length) return;
+  if (tab === "stations") loadStations();
+  if (tab === "wifi") loadWifi();
+}, 5000);
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "Light theme" : "Dark theme";
+}
+let saved = null;
+try { saved = localStorage.getItem("theme"); } catch {}
+setTheme(saved || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+$("theme").onclick = () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(theme);
+  try { localStorage.setItem("theme", theme); } catch {}
+};
+
+showTab("radio");
+refresh();
+</script>
+</body>
+</html>

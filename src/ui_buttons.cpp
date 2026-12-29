@@ -265,6 +265,23 @@ void handleBfoDialog() {
 }
 
 //=======================================================================================
+void setMode(uint8_t mode) {
+  //=======================================================================================
+  g_currentMode = mode;
+  if (g_previousMode == MODE_USB) clearCwShift();
+  if ((g_currentMode !=  g_previousMode) and (g_currentMode == MODE_CW) and (g_isCwShiftActive == false)) {
+    g_currentMode = MODE_USB;
+    g_isCwShiftActive = true;
+    g_bfoHz = g_bfoHz + 700;
+    g_bands[g_bandIndex].lastBfoHz = g_bfoHz;
+    g_bfoTuneOffsetHz = g_bfoHz;
+  }
+  g_previousMode = g_currentMode;
+  g_bands[g_bandIndex].preferredMode = g_currentMode;
+  applyBand();
+}
+
+//=======================================================================================
 void handleModeList() {
   //=======================================================================================
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
@@ -277,18 +294,8 @@ void handleModeList() {
             g_currentMode = n;
             publish();
             delay(400);
-            if (g_previousMode == MODE_USB) clearCwShift();
-            if ((g_currentMode !=  g_previousMode) and (g_currentMode == MODE_CW) and (g_isCwShiftActive == false)) {
-              g_currentMode = MODE_USB;
-              g_isCwShiftActive = true;
-              g_bfoHz = g_bfoHz + 700;
-              g_bands[g_bandIndex].lastBfoHz = g_bfoHz;
-              g_bfoTuneOffsetHz = g_bfoHz;
-            }
             g_isModeListShown = false;
-            g_previousMode = g_currentMode;
-            g_bands[g_bandIndex].preferredMode = g_currentMode;
-            applyBand();
+            setMode(n);
             showMainPage();
           }
         }
@@ -320,6 +327,17 @@ void handleBandWidthList() {
 }
 
 //=======================================================================================
+void setTuneStep(uint8_t step) { // AM and FM: kHz, FM in 10 kHz
+  //=======================================================================================
+  if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE or g_bands[g_bandIndex].bandType == LW_BAND_TYPE) g_mwStepKHz = step;
+  else if (g_currentMode == MODE_FM) g_fmStep10KHz = step;
+  else g_swStepKHz = step;
+  g_si4735.setFrequencyStep(step);
+  g_bands[g_bandIndex].currentStep = step;
+  applyStepChange();
+}
+
+//=======================================================================================
 void handleStepList() {
   //=======================================================================================
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
@@ -336,20 +354,7 @@ void handleStepList() {
           if (g_currentMode == MODE_FM) layout = LAYOUT_STEP_FM;
           int n = pressTouchedButton(layout);
           if (n >= 0) {
-            if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE or g_bands[g_bandIndex].bandType == LW_BAND_TYPE) {
-              g_mwStepKHz = n;
-              g_si4735.setFrequencyStep(g_mwStepKHz);
-              g_bands[g_bandIndex].currentStep = g_mwStepKHz;
-            } else if (g_currentMode == MODE_FM) {
-              g_fmStep10KHz = n;
-              g_si4735.setFrequencyStep(g_fmStep10KHz);
-              g_bands[g_bandIndex].currentStep = g_fmStep10KHz;
-            } else {
-              g_swStepKHz = n;
-              g_si4735.setFrequencyStep(g_swStepKHz);
-              g_bands[g_bandIndex].currentStep = g_swStepKHz;
-            }
-            applyStepChange();
+            setTuneStep(n);
             publish();
             delay(400);
             g_isStepListShown = false;

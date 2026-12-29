@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include <stdarg.h>
+#include "chip_settings.h"
 #include "display.h"
 #include "display_pages.h"
 #include "logo.h"
@@ -657,13 +658,13 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
     // a 1 px black frame around each row
     lv_obj_set_style_border_width(w.rows[r], 1, 0);
     lv_obj_set_style_border_color(w.rows[r], uiColor(UI_BG), 0);
-    w.name[r] = uiLabel(w.rows[r], uiFontKey, UI_WHITE, 7, 25, width - 60);  // long names run under the short values
+    w.name[r] = uiLabel(w.rows[r], uiFontKey, UI_WHITE, 7, 25, width - 14);  // long names run under the short values
     w.number[r] = uiLabel(w.rows[r], uiFontKey, UI_ORANGE, width - 90, 25, 80, UI_RIGHT);
   }
 }
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "RESET"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "RESET"};
   char title[24];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch
@@ -676,7 +677,8 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
     lv_opa_t opa = row.name ? LV_OPA_COVER : LV_OPA_TRANSP;
     if (lv_obj_get_style_opa(w.rows[r], LV_PART_MAIN) != opa) lv_obj_set_style_opa(w.rows[r], opa, 0);
     uiSetBg(w.rows[r], row.isSelected ? UI_ROW_SEL : UI_KEY_MID);
-    uiSetText(w.name[r], row.name ? row.name : "");
+    bool isNetLine = s.setupPage == WIFI_SETUP_PAGE && r > 0;
+    uiSetText(w.name[r], isNetLine ? s.netLines[r - 1] : row.name ? row.name : "");
     uiSetText(w.number[r], row.name ? row.value : "");
   }
   updateKeys(p, s, LAYOUT_SETUP);
