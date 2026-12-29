@@ -222,6 +222,17 @@ frequency, mode, boxes, graph and keys are those of the RSSI screen. A field wit
 With RDS switched off on the second page the screen shows `RDS OFF` and no data. The data is cleared when the frequency
 or the band changes.
 
+Only confirmed data is shown, on every screen ([`include/rds.h`](include/rds.h)):
+
+- The station name appears after it has been received whole twice in a row, so that a station that scrolls messages
+  through it does not give mixed names. Each part of the radio text must be received twice. In a weak signal the name
+  of a scrolling station may never appear, and the radio text can take a minute or more.
+- The radio text appears complete, up to its end mark. The clock and date need a time group received without errors.
+- The data stays through a short loss of signal, and is cleared as a whole 20 s after the last usable group.
+- With the SETUP option "RDS only FM button" ticked, RDS is read on the FM screen and in preset mode only, and nothing
+  is kept or shown elsewhere.
+- Accented letters are shown without their accents.
+
 The FM RDS key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
 one, from the keys, the encoder, a memory or the web page. The PTY names are the RDS table
 (EN 50067); the US RBDS names differ for some codes.
@@ -388,6 +399,7 @@ antenna to FMI or to AMI.
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
 | `include/hold.h` | the 5 s hold that unlocks the panel (LOCK key) |
 | `include/rest.h` | the 10 s rest before changed settings are saved |
+| `include/rds.h` | the RDS decoder: what of the received groups is trusted and shown |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
 | `src/display_new.cpp` | the NEW screen |

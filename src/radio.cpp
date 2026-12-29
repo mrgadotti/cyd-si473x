@@ -6,6 +6,7 @@
 #include "storage.h"
 #include "ui_buttons.h"
 #include "web_radio.h"
+#include "rds.h"
 #include "../include/patch_full.h"  // SSB patch; the SI4735 library has a header of the same name
 
 const uint16_t SSB_PATCH_SIZE = sizeof ssbPatchContent; // see ssbPatchContent in patch_full.h
@@ -93,8 +94,8 @@ void configureReceiver()  {
     if (g_bands[g_bandIndex].currentFreq < g_bands[g_bandIndex].minimumFreq) g_bands[g_bandIndex].currentFreq = g_bands[g_bandIndex].minimumFreq;
     g_si4735.setFM(g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, g_bands[g_bandIndex].currentFreq, g_bands[g_bandIndex].currentStep);
     g_isSsbPatchLoaded = false;
-    g_si4735.RdsInit();
-    g_si4735.setRdsConfig(1, 2, 2, 2, 2);
+    // every group reaches the FIFO with its error levels: the decoder judges block by block
+    g_si4735.setRdsConfig(1, 3, 3, 3, 3);
   }
   else
   {
@@ -168,24 +169,37 @@ void applyAgcMode()  {
   if (g_agcMode == 1) g_si4735.setAutomaticGainControl(0, 0); // enabled
 }
 
+static RdsDecoder rds;
+static bool isRdsFifoStale = true;  // it holds groups of another station, or of long ago
+
+static void showRds() {
+  strlcpy(g_rdsStationName, rds.name, sizeof(g_rdsStationName));
+  strlcpy(g_rdsMessage, rds.text, sizeof(g_rdsMessage));
+  strlcpy(g_rdsTime, rds.clock, sizeof(g_rdsTime));
+  strlcpy(g_rdsDate, rds.date, sizeof(g_rdsDate));
+  g_rdsPi = rds.pi;
+  g_rdsProgramType = rds.pty;
+}
+
+static void forgetRds() {
+  rds.reset();
+  showRds();
+  g_isRdsSynced = false;
+  isRdsFifoStale = true;
+}
+
 //=====================================================================
 void updateRds()  {
   //=======================================================================================
+  if (g_isScanShown) g_previousFrequency = 0; // the sweep fills the FIFO with other stations
   if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isRssiShown) or (g_isNewShown) or (g_isFmRdsShown))) {
     if ( g_currentFrequency != g_previousFrequency ) {
       g_previousFrequency = g_currentFrequency;
-      g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = g_rdsDate[0] = 0;
-      g_rdsPi = 0;
-      g_rdsProgramType = 0;
-      g_isRdsSynced = false;
+      forgetRds();
     }
-    // the data is read only where it is used; a new frequency clears it above in any case
-    if (!g_isFmPresetModeActive and !g_isRdsAlwaysOn and !g_isFmRdsShown) return;
-    if ((g_isRdsEnabled) and  (g_latestSnr >= 9) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive) readRds();
-    else {
-      g_rdsStationName[0] = 0;
-      g_isRdsSynced = false;
-    }
+    // the data is read only where it is used, and none stays where it is not read
+    if (g_isRdsEnabled and (g_isFmPresetModeActive or g_isRdsAlwaysOn or g_isFmRdsShown)) readRds();
+    else forgetRds();
   }
 }
 
@@ -248,72 +262,37 @@ void applyStepChange()  {
   }
 }
 
-// =====================================
-static void convertRdsTimeToLocal(char *rdsTime) {
-  // =======================================
-  if (strlen(rdsTime) > 10) {
-    int gmtHour = 0;
-    int gmtMinute = 0;
-    int gmtHourOffset = 0;
-    int gmtMinuteOffset = 0;
-    gmtHour = gmtHour + ((rdsTime[0] - 48) * 10);
-    gmtHour = gmtHour + (rdsTime[1] - 48);
-    gmtMinute = gmtMinute + ((rdsTime[3] - 48) * 10);
-    gmtMinute = gmtMinute + (rdsTime[4] - 48);
-    gmtHourOffset = gmtHourOffset + ((rdsTime[7] - 48) * 10);
-    gmtHourOffset = gmtHourOffset + (rdsTime[8] - 48);
-    gmtMinuteOffset = gmtMinuteOffset + ((rdsTime[10] - 48) * 10);
-    gmtMinuteOffset = gmtMinuteOffset + (rdsTime[11] - 48);
-    if (rdsTime[6] == '-') {
-      gmtHour = gmtHour + gmtHourOffset;
-      if (gmtHour > 23) gmtHour = gmtHour - 24;
-      gmtMinute = gmtMinute + gmtMinuteOffset;
-    } else {
-      gmtHour = gmtHour - gmtHourOffset;
-      if (gmtHour < 0) gmtHour = gmtHour + 24;
-      gmtMinute = gmtMinute - gmtMinuteOffset;
-    }
-    // half hour time zones carry into the hour
-    if (gmtMinute > 59) { gmtMinute = gmtMinute - 60; gmtHour++; }
-    if (gmtMinute < 0) { gmtMinute = gmtMinute + 60; gmtHour--; }
-    gmtHour = (gmtHour + 24) % 24;
-    rdsTime[0] = (trunc(gmtHour / 10)) + 48;
-    rdsTime[1] = gmtHour - (trunc(gmtHour / 10) * 10) + 48;
-    rdsTime[3] = (trunc(gmtMinute / 10)) + 48;
-    rdsTime[4] = gmtMinute - (trunc(gmtMinute / 10) * 10) + 48;
-    rdsTime[5] = '\0';
-  }
-}
-
 //=======================================================================================
+// Takes the groups waiting in the chip's FIFO, a few each loop pass
 void readRds() {
   //=======================================================================================
-  static uint32_t lastReadMs;
+  static uint32_t lastReadMs, lastGroupMs;
   if (millis() - lastReadMs < RDS_PACE_MS) return;
-  g_si4735.getRdsStatus();
-  g_isRdsSynced = g_si4735.getRdsSync();
-  if (g_si4735.getRdsReceived()) {
-    if (g_si4735.getRdsSync() && g_si4735.getRdsSyncFound() ) {
-      const char *stationName = g_si4735.getRdsText0A();
-      const char *message = g_si4735.getRdsText2A(); // RDS news text
-      const char *time = g_si4735.getRdsTime();
-      if (stationName != NULL) strlcpy(g_rdsStationName, stationName, sizeof(g_rdsStationName));
-      if (message != NULL) strlcpy(g_rdsMessage, message, sizeof(g_rdsMessage));
-      if (time != NULL) {
-        char localTime[24];
-        strlcpy(localTime, time, sizeof(localTime));
-        convertRdsTimeToLocal(localTime);
-        strlcpy(g_rdsTime, localTime, sizeof(g_rdsTime));
-      }
-      // the PI code is in block A, which is only new in some reads: keep the last one; the PTY is in every group
-      uint16_t pi = g_si4735.getRdsPiCode();
-      if (pi) g_rdsPi = pi;
-      g_rdsProgramType = g_si4735.getRdsProgramType();
-      uint16_t year, month, day, hour, minute;
-      if (g_si4735.getRdsDateTime(&year, &month, &day, &hour, &minute)) snprintf(g_rdsDate, sizeof(g_rdsDate), "%02u/%02u/%04u", day, month, year);
-      lastReadMs = millis();
-    }
+  lastReadMs = millis();
+  if (isRdsFifoStale) {
+    g_si4735.getRdsStatus(0, 1, 0); // empties the FIFO
+    isRdsFifoStale = false;
+    return;
   }
+  if (g_si4735.isDemo) {
+    g_si4735.getDemoRds(g_rdsStationName, g_rdsMessage, g_rdsTime);
+    g_isRdsSynced = true;
+    return;
+  }
+  for (int n = 0; n < RDS_GROUPS_PER_PASS; n++) {
+    g_si4735.getRdsStatus();
+    const auto &status = g_si4735.rdsStatus().resp;
+    g_isRdsSynced = status.RDSSYNC;
+    if (!status.RDSFIFOUSED) break; // the blocks hold no group
+    const uint16_t block[4] = {uint16_t(status.BLOCKAH << 8 | status.BLOCKAL), uint16_t(status.BLOCKBH << 8 | status.BLOCKBL),
+                               uint16_t(status.BLOCKCH << 8 | status.BLOCKCL), uint16_t(status.BLOCKDH << 8 | status.BLOCKDL)};
+    const uint8_t errors[4] = {uint8_t(status.BLEA), uint8_t(status.BLEB), uint8_t(status.BLEC), uint8_t(status.BLED)};
+    if (rds.feed(block, errors)) lastGroupMs = millis();
+    if (status.RDSFIFOUSED == 1) break;
+    if (n == RDS_GROUPS_PER_PASS - 1) lastReadMs = 0; // more are waiting: go on at the next pass
+  }
+  if (millis() - lastGroupMs > RDS_HOLD_MS) rds.reset(); // no longer valid: it goes as a whole
+  showRds();
 }
 
 /*

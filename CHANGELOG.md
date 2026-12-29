@@ -14,6 +14,10 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - `tools/uitest.py http` asks again while the web server is still starting.
 - The RDS data of the last station no longer stays after a seek, or after tuning away outside the FM screen.
 - FM screen: the radio text no longer overlaps the station name and is in a readable font, and PTY, PI, time and date are captioned and aligned.
+- RDS: the chip's buffer is emptied as fast as the station sends, instead of one group every 350 ms. Only confirmed
+  names and texts are shown, without the garbled characters and half-built names of before; the date is now right. The
+  data survives a short drop of the signal, goes as a whole 20 s after it is lost, and no longer stays frozen on the
+  main page when "RDS only FM button" is ticked.
 
 ### Added
 

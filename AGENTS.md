@@ -23,6 +23,7 @@ and lists what breaks when ignored.
   - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   - Unlock hold (include/hold.h): `g++ -Wall -I include tools/test_hold.cpp -o /tmp/th && /tmp/th`.
   - Save rest time (include/rest.h): `g++ -Wall -I include tools/test_rest.cpp -o /tmp/tr && /tmp/tr`.
+  - RDS decoder (include/rds.h): `g++ -Wall -I include tools/test_rds.cpp -o /tmp/trds && /tmp/trds`.
 - Do not claim a test passed unless you ran it and read its output.
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
 

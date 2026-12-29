@@ -160,26 +160,17 @@ class DemoSI4735 : public SI4735 {
 
   template <class... A> void getRdsStatus(A... a) {
     if (!isDemo) { SI4735::getRdsStatus(a...); return; }
-    currentRdsStatus.resp.RDSRECV = 1;
     currentRdsStatus.resp.RDSSYNC = 1;
-    currentRdsStatus.resp.RDSSYNCFOUND = 1;
+    currentRdsStatus.resp.RDSFIFOUSED = 0;
   }
-  char *getRdsText0A() {
-    return isDemo ? strcpy(rds_buffer0A, "DEMO") : SI4735::getRdsText0A();
-  }
-  char *getRdsText2A() {
-    return isDemo ? strcpy(rds_buffer2A, "Si473x not detected - demo data") : SI4735::getRdsText2A();
-  }
-  char *getRdsTime() {
-    if (!isDemo) return SI4735::getRdsTime();
-    // Rebuilt on every call because the sketch edits the buffer in place.
+  // What the last getRdsStatus() answered
+  const si47x_rds_status &rdsStatus() const { return currentRdsStatus; }
+  // Demo mode: the RDS data shown, in place of a decoded station
+  void getDemoRds(char (&name)[9], char (&text)[65], char (&clock)[6]) {
+    strcpy(name, "DEMO");
+    strcpy(text, "Si473x not detected - demo data");
     unsigned minutes = millis() / 60000;
-    snprintf(rds_time, sizeof(rds_time), "%02u:%02u +00:00", (12 + minutes / 60) % 24, minutes % 60);
-    return rds_time;
-  }
-  // The library's getRdsPI() returns only the low byte of block A: the PI code has its high byte there too
-  uint16_t getRdsPiCode() {
-    return getRdsNewBlockA() ? uint16_t(currentRdsStatus.resp.BLOCKAH << 8 | currentRdsStatus.resp.BLOCKAL) : 0;
+    snprintf(clock, sizeof(clock), "%02u:%02u", (12 + minutes / 60) % 24, minutes % 60);
   }
 
  private:
