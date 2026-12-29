@@ -66,7 +66,7 @@ void buildChart(lv_obj_t *parent, int y, int width, int height) {
   lv_chart_set_div_line_count(w.chart, 4, 5);
   w.snrSeries = lv_chart_add_series(w.chart, uiColor(UI_ORANGE), LV_CHART_AXIS_PRIMARY_Y);
   w.rssiSeries = lv_chart_add_series(w.chart, uiColor(UI_DX_CYAN), LV_CHART_AXIS_PRIMARY_Y);
-  w.top = uiLabel(parent, uiFontGlcd, UI_GREY, 3, y + 10, 30);
+  w.top = uiLabel(parent, uiFontGlcd, UI_GREY, 3, y + 10, 72);
   w.from = uiLabel(parent, uiFontGlcd, UI_WHITE, 1, y + height + 9, 48);
   w.middle = uiLabel(parent, uiFontGlcd, UI_WHITE, width / 2 - 24, y + height + 9, 48, UI_CENTER);
   uiLabel(parent, uiFontGlcd, UI_WHITE, width - 49, y + height + 9, 48, UI_RIGHT, "now");
@@ -94,8 +94,8 @@ void plot(int samples, uint32_t end) {
   top = (top + 19) / 20 * 20;
   lv_chart_set_axis_range(w.chart, LV_CHART_AXIS_PRIMARY_Y, 0, top);
   lv_chart_refresh(w.chart);
-  char text[8];
-  snprintf(text, sizeof(text), "%d", top);
+  char text[16];
+  snprintf(text, sizeof(text), "%d dBuV/dB", top);  // RSSI and SNR share the axis
   uiSetText(w.top, text);
 }
 

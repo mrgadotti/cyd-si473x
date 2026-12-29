@@ -20,9 +20,9 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   int width = v ? 240 : 320;
   w = {};
   largeMeter(p, w.meter, v);
-  w.rssi = uiLabel(p, uiFontSmall, UI_DX_CYAN, 2, 87, 70);
+  w.rssi = uiLabel(p, uiFontSmall, UI_DX_CYAN, 2, 87, 88);
   w.snr = uiLabel(p, uiFontSmall, UI_ORANGE, width - 72, 87, 70, UI_RIGHT);
-  w.name = uiLabel(p, uiFontSmall, UI_GREY, 74, 87, width - 148, UI_CENTER);
+  w.name = uiLabel(p, uiFontSmall, UI_GREY, 90, 87, width - 164, UI_CENTER);
 
   // the active VFO: badges beside (landscape) or over (portrait) the large frequency
   int rightX = v ? 208 : 206, baseline = v ? 141 : 123;
@@ -81,9 +81,9 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   uiSetText(w.value[3], value);
   uiSetFilter(w.filter, filterShape(s));
 
-  snprintf(text, sizeof(text), "RSSI %u", s.rssi);
+  snprintf(text, sizeof(text), "RSSI %u dBuV", s.rssi);
   uiSetText(w.rssi, text);
-  snprintf(text, sizeof(text), "SNR %u", s.snr);
+  snprintf(text, sizeof(text), "SNR %u dB", s.snr);
   uiSetText(w.snr, text);
 
   showAdjust(w.popup, s);

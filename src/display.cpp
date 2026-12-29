@@ -263,8 +263,8 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   lv_label_set_long_mode(w.radioText, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_style_text_line_space(w.radioText, 2, 0);
   w.recall = uiLabel(p, uiFontSmall, UI_GREY, v ? 56 : 100, !v ? 101 : isFm ? 114 : 98, v ? 100 : 86);
-  w.rssi = uiLabel(p, uiFontSmall, UI_BLUE, v ? 56 : 3, v ? 111 : 101, v ? 100 : 96);
-  w.snr = uiLabel(p, uiFontSmall, UI_BLUE, 56, 124, 100);
+  w.rssi = uiLabel(p, uiFontSmall, UI_BLUE, v ? 56 : 3, v ? 111 : 95, v ? 100 : 96);
+  w.snr = uiLabel(p, uiFontSmall, UI_BLUE, v ? 56 : 3, v ? 124 : 106, v ? 100 : 96);
   w.bfo = uiLabel(p, uiFontSmall, UI_ORANGE, v ? 104 : 100, v ? 140 : 101, v ? 76 : 86, v ? UI_LEFT : UI_RIGHT);
   w.knob = uiBadge(p, v ? 56 : 188, v ? 128 : 90, 46, 15, UI_BG);
   lv_obj_set_style_border_width(w.knob, 1, 0);
@@ -305,12 +305,8 @@ void updateLowerText(const UiState &s, const char *recall) {
 
   char rssi[24] = "", snr[12] = "";
   if (kind == 0 && s.mode != MODE_FM && !s.isFmPresetMode) {
-    if (v) {
-      snprintf(rssi, sizeof(rssi), "RSSI %u dBuV", s.rssi);
-      snprintf(snr, sizeof(snr), "SNR %u dB", s.snr);
-    } else {
-      snprintf(rssi, sizeof(rssi), "RSSI %u SNR %u", s.rssi, s.snr);
-    }
+    snprintf(rssi, sizeof(rssi), "RSSI %u dBuV", s.rssi);
+    snprintf(snr, sizeof(snr), "SNR %u dB", s.snr);
   }
   // portrait FM: the station name and the unit have the first line, so the recall goes below them
   bool isPortraitFm = v && s.mode == MODE_FM;
@@ -677,11 +673,11 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
   static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "RESET"};
-  char title[24];
+  char title[32];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch
   for (const UiSetupRow &row : s.setup)
-    if (row.isSelected) snprintf(title, sizeof(title), "RSSI %u  SNR %u", s.rssi, s.snr);
+    if (row.isSelected) snprintf(title, sizeof(title), "RSSI %u dBuV  SNR %u dB", s.rssi, s.snr);
   uiSetText(w.title, title);
   for (int r = 0; r < SETUP_ROWS; r++) {
     const UiSetupRow &row = s.setup[r];
@@ -778,9 +774,14 @@ void updateScope(lv_obj_t *p, const UiState &s) {
   int stepKHz = s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10;
   snprintf(values[0], 12, v ? "%dk" : "%dkHz", stepKHz);
   strlcpy(values[1], s.modeName, 12);
-  snprintf(values[2], 12, "%d", s.scanRssi);
-  snprintf(values[3], 12, "%udB", s.scanSnr);
-  for (int i = 0; i < 4; i++) uiSetText(w.readout[i], values[i]);
+  snprintf(values[2], 12, "%d dBuV", s.scanRssi);
+  snprintf(values[3], 12, "%u dB", s.scanSnr);
+  for (int i = 0; i < 4; i++) {
+    // a portrait box is too narrow for a long value in the key font
+    const lv_font_t *font = uiTextWidth(values[i], uiFontKey) > width / 4 - 2 ? &uiFontSmall : &uiFontKey;
+    if (lv_obj_get_style_text_font(w.readout[i], LV_PART_MAIN) != font) lv_obj_set_style_text_font(w.readout[i], font, 0);
+    uiSetText(w.readout[i], values[i]);
+  }
 
   float step = s.scanStepPerColumn;
   float left = s.scanOrigin + (shift - 159 + s.scanOffsetColumns) * step;  // frequency of column 0

@@ -16,6 +16,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
   current value in the WIDTH and STEP headers. The confirmation keys read OK and CANCEL.
 - The slanted frequency of the RSSI and NEW screens is smooth: its downscale averages the area of each pixel and the
   slant moves by fractions of a pixel, instead of point samples and whole pixel steps.
+- Every RSSI and SNR readout and threshold shows its unit (dBuV, dB); the landscape main page puts them on two lines.
 - Web page to control the radio, edit the memory bank, configure Wi-Fi, and download and import the stations and the
   settings as JSON files; for phones and computers, with dark and light themes. Changes show on the radio screen, and the
   page follows the radio.

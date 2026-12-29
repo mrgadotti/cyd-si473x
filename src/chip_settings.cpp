@@ -34,9 +34,9 @@ static const ChipInfo CHIP_INFO[CS_COUNT] = {
   {"FM soft mute",   "%d dB",   5, {16, 0, 4, 8, 12}},
   {"FM de-emphasis", "75 us",   2, {1, 2}},
   {"FM seek SNR",    "%d dB",   5, {5, 3, 8, 12, 1}},
-  {"FM seek RSSI",   "%d",      6, {5, 25, 30, 40, 20, 10}},
+  {"FM seek RSSI",   "%d dBuV", 6, {5, 25, 30, 40, 20, 10}},
   {"AM seek SNR",    "%d dB",   6, {20, 8, 12, 5, 1, 3}},
-  {"AM seek RSSI",   "%d",      6, {50, 35, 25, 63, 10, 15}},
+  {"AM seek RSSI",   "%d dBuV", 6, {50, 35, 25, 63, 10, 15}},
   {"MW seek step",   "%d kHz",  2, {9, 10}},
   {"FM seek step",   "%d0 kHz", 3, {10, 20, 5}}, // chip units of 10 kHz
   {"Mono",           "ON",      2, {0, 1}},
