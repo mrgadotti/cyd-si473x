@@ -263,7 +263,7 @@ static const char *saveBank() {
 //=======================================================================================
 static void fillSettings(WebSettings &s) {
   //=======================================================================================
-  saveSettings(); // g_settings now holds the live values
+  packSettings(); // g_settings now holds the live values
   const StoredSettings &g = g_settings;
   s = WebSettings();
   s.band = g.bandIndex;

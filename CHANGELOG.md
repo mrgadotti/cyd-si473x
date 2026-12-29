@@ -66,6 +66,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Changed
 
+- Changed settings are saved once, 10 s after the last change, instead of every 5 s: turning the dial no longer writes
+  the flash. Memories stored, renamed or erased on the radio are now saved at once.
 - On FM the MODE key, greyed out before, switches between stereo and forced mono and shows STEREO or MONO; the MONO key
   of the second page is gone and its place is empty.
 - SETUP "Vertical screen" asks for confirmation before it turns the display.

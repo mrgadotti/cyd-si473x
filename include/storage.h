@@ -7,6 +7,7 @@ void unpackOptionFlags();
 void packScanOptions();
 void unpackScanOptions();
 void writeChanged(int offset, const void *data, size_t size); // into the EEPROM buffer: the caller commits
+void packSettings();
 void saveSettings();
 void saveIfDue();
 void saveSoon();

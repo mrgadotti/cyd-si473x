@@ -1,6 +1,12 @@
 #include "state.h"
 #include "storage.h"
 #include "chip_settings.h"
+#include "rest.h"
+#include "uitest.h"
+
+#ifdef UI_TEST
+uint32_t g_testEepromWrites;
+#endif
 
 //=======================================================================================
 void packOptionFlags() {
@@ -63,12 +69,19 @@ void unpackScanOptions() {
 void writeChanged(int offset, const void *data, size_t size)  {
   //=======================================================================================
   const uint8_t *bytes = (const uint8_t *)data;
+  bool isDifferent = false;
   for (size_t t = 0; t < size; t++)
-    if (EEPROM.read(offset + t) != bytes[t]) EEPROM.write(offset + t, bytes[t]);
+    if (EEPROM.read(offset + t) != bytes[t]) {
+      EEPROM.write(offset + t, bytes[t]);
+      isDifferent = true;
+    }
+#ifdef UI_TEST
+  g_testEepromWrites += isDifferent; // every caller commits: a changed block is a flash write
+#endif
 }
 
 //=======================================================================================
-void saveSettings()  {
+void packSettings()  { // the live values into g_settings, nothing is written
   //=======================================================================================
   packOptionFlags();
   packScanOptions();
@@ -97,7 +110,12 @@ void saveSettings()  {
   g_settings.scanScaleCode = g_scanScaleCode;
   g_settings.optionFlags = g_optionFlags;
   g_settings.squelchThreshold = g_squelchThreshold;  //LWH
+}
 
+//=======================================================================================
+void saveSettings()  {
+  //=======================================================================================
+  packSettings();
   writeChanged(EEPROM_SETTINGS_OFFSET, &g_settings, sizeof(g_settings));
   writeChanged(EEPROM_MEMORY_OFFSET, g_memoryBank, sizeof(g_memoryBank));
   storeChipSettings();
@@ -113,14 +131,27 @@ void saveSoon() { // for a value that changes with every detent: save once the k
 }
 
 //=======================================================================================
+static bool isSettingsChanged()  { // since the last call
+  //=======================================================================================
+  static uint8_t seen[sizeof(g_settings) + sizeof(g_chip)];
+  uint8_t *seenChip = seen + sizeof(g_settings);
+  packSettings();
+  if (!memcmp(seen, &g_settings, sizeof(g_settings)) and !memcmp(seenChip, &g_chip, sizeof(g_chip))) return false;
+  memcpy(seen, &g_settings, sizeof(g_settings));
+  memcpy(seenChip, &g_chip, sizeof(g_chip));
+  return true;
+}
+
+//=======================================================================================
 void saveIfDue()  {
   //=======================================================================================
-  static uint32_t lastSaveMs = 0;
-  bool isKnobAtRest = saveSoonMs and millis() - saveSoonMs >= SETTINGS_SETTLE_MS;
-  if (!isKnobAtRest and millis() - lastSaveMs < SETTINGS_SAVE_INTERVAL_MS) return;
-  if (isKnobAtRest) saveSoonMs = 0;
-  lastSaveMs = millis();
-  saveSettings();
+  static RestTimer rest;
+  bool isDue = rest.poll(isSettingsChanged(), millis());
+  if (saveSoonMs and millis() - saveSoonMs >= SETTINGS_SETTLE_MS) {
+    saveSoonMs = 0;
+    isDue = true;
+  }
+  if (isDue) saveSettings();
 }
 
 //=======================================================================================

@@ -10,11 +10,12 @@ uint32_t g_testHoldMs;
 static uint32_t lastPollUs, maxPassUs;
 
 static void printUiStats() {
-  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u lv_mem_max=%u heap8=%u heap8_min=%u\n",
+  Serial.printf("PERF pass_max_us=%u render_max_us=%u stack_free=%u heap=%u heap_min=%u block_max=%u disp_stack_free=%u lv_mem_max=%u heap8=%u heap8_min=%u eeprom_writes=%u\n",
                 maxPassUs, g_maxRenderUs.exchange(0), uxTaskGetStackHighWaterMark(NULL),
                 ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), uxTaskGetStackHighWaterMark(g_displayTask),
                 unsigned(g_lvglPeakBytes),
-                heap_caps_get_free_size(MALLOC_CAP_8BIT), heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
+                heap_caps_get_free_size(MALLOC_CAP_8BIT), heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
+                g_testEepromWrites);
   maxPassUs = 0;
 }
 

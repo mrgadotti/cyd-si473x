@@ -22,6 +22,7 @@ and lists what breaks when ignored.
   - Web data (include/web_data.h): `g++ -Wall -I include -I ~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/json/cJSON tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`.
   - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   - Unlock hold (include/hold.h): `g++ -Wall -I include tools/test_hold.cpp -o /tmp/th && /tmp/th`.
+  - Save rest time (include/rest.h): `g++ -Wall -I include tools/test_rest.cpp -o /tmp/tr && /tmp/tr`.
 - Do not claim a test passed unless you ran it and read its output.
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
 
@@ -56,7 +57,8 @@ The file table is in README.md ("Source layout"). In short:
   `webPoll()` on loopTask (src/web_radio.cpp).
 - `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
   Hold it to move several columns or to copy them. Never hold it to draw.
-- `saveIfDue()` writes the changed EEPROM bytes at most every 5 s. A user setting does not wait for it: call
+- `saveIfDue()` writes the settings once they have been unchanged for 10 s (include/rest.h). A value that changes by
+  itself must not be in `StoredSettings` or it is never saved. A user setting does not wait: call
   `saveSettings()` after a tap, `saveSoon()` for a value that changes with every detent.
 
 ## Rules that break things

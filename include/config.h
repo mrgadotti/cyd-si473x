@@ -147,7 +147,6 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define EEPROM_LAYOUT_MARKER          'A' // EEPROM layout marker: change it when StoredSettings changes
 #define EEPROM_SETTINGS_OFFSET       32
 #define EEPROM_SIZE        2048
-#define SETTINGS_SAVE_INTERVAL_MS 5000
 #define SETTINGS_SETTLE_MS 500 // saveSoon(): this long after the last change
 #define RDS_PACE_MS 350 // between RDS reads that brought data, the pace they have always had
 

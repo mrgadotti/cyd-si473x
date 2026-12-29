@@ -136,8 +136,10 @@ sketch:
 - The inactive VFO, the band stack, the CB settings, the theme, the UTC offset and the open screen are kept in NVS
   (namespace `radio`), not in the EEPROM. The web backup does not include them. Reset to factory returns them to their
   defaults.
-- SETUP options, stereo/mono and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
-  Other changes (frequency, volume and so on) are saved at most every 5 s.
+- SETUP options, stereo/mono, RDS, the VFO swap and memories are saved at once, and everything pending before SLEEP
+  (a capacitor turned with the encoder: 0.5 s after the last detent).
+  Other changes (frequency, volume, band and so on, from the radio or the web page) are saved once, 10 s after the last
+  one, to spare the flash: nothing is written while the dial keeps turning. Switching off within those 10 s loses them.
 
 ## Key pages
 
@@ -385,6 +387,7 @@ antenna to FMI or to AMI.
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
 | `include/hold.h` | the 5 s hold that unlocks the panel (LOCK key) |
+| `include/rest.h` | the 10 s rest before changed settings are saved |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
 | `src/display_new.cpp` | the NEW screen |
@@ -464,7 +467,7 @@ The script needs pyserial. Commands run in order:
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
-  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`).
+  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`), and the EEPROM blocks written since boot (`eeprom_writes`: it must not grow while tuning).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
   STORE or ERASE on the memory screen, the RESET key of SETUP, a YES, or LOCK. Other settings do change. `hold` is too short

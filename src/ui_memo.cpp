@@ -4,6 +4,7 @@
 #include "radio.h"
 #include "input.h"
 #include "ui_buttons.h"
+#include "storage.h"
 
 //=======================================================================================
 bool cancelEmptyDelete() {
@@ -36,6 +37,7 @@ void updateMemoryLabelEditor() {
     g_memoryBank[g_memoryIndex].freq = g_editMemoryFrequency;
     g_memoryBank[g_memoryIndex].band = g_editMemoryBand + (g_editMemoryMode * 32);
     for (int i = 0; i < 21; i++) g_memoryBank[g_memoryIndex].label[i] = g_editMemoryLabel[i];
+    saveSettings();
   } else {
     if (!g_editCharCode) g_editCharCode = 32;
     g_editMemoryLabel[g_editCursorPosition] = char(g_editCharCode);
@@ -94,6 +96,7 @@ void handleMemoScreen() {
                   g_isMemoryDeletePending = false;
                   g_memoryBank[g_memoryIndex].freq = 0;
                 }
+                saveSettings(); // a memory is kept at once
               } else {
                 if (g_memoryBank[g_memoryIndex].freq < 153 or g_memoryBank[g_memoryIndex].freq > 30000) {
                   errorBeep();
