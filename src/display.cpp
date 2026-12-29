@@ -262,13 +262,17 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
       lv_label_set_long_mode(w.preset, LV_LABEL_LONG_MODE_SCROLL);
       lv_obj_set_style_anim_duration(w.preset, lv_anim_speed(30), 0);
     } else {
-      w.stereo = uiBadge(p, v ? 2 : 52, v ? 130 : 26, v ? 50 : 58, v ? 14 : 18, UI_RED);
+      // with the battery readout shown it has that place, and STEREO moves right
+      bool isMoved = s.isBatteryShown;
+      w.stereo = uiBadge(p, v ? (isMoved ? 106 : 2) : (isMoved ? 102 : 52), v ? 128 : 26, v ? 50 : isMoved ? 52 : 58, v ? 15 : 18, UI_RED);
+      if (v) lv_obj_set_style_pad_top(w.stereo, 2, 0);  // like the TUNE box beside it
     }
     w.rdsName = uiLabel(p, uiFontSmall, UI_ORANGE, v ? 56 : 52, !v ? 17 : isPreset ? 119 : 99, v ? 76 : 96);
   }
   w.filter = uiFilter(p, v ? 160 : 240, v ? 86 : 48, 80, 32);
   w.filterLabel = uiLabel(p, uiFontGlcd, UI_BLUE, v ? 160 : 240, (v ? 86 : 48) + 31, 80, UI_CENTER);
-  w.battery = batteryLabel(p, v ? 184 : 254, v ? 122 : 86, &w.batteryNub);  // portrait: clear of the BFO text
+  // portrait: the badge column, left of TUNE; landscape: above "MHz", or the STEREO place under a station name
+  w.battery = batteryLabel(p, v ? 2 : 51, v ? 128 : isFm && !isPreset ? 27 : 6, &w.batteryNub);
 
   // text column below the meter: signal and recall, or the radio text
   w.radioText = uiLabel(p, uiFontGlcd, UI_WHITE, v ? 56 : 3, 95, 96);
@@ -375,7 +379,12 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   // portrait: the BFO offset takes the unit's place
   bool isUnitHidden = isPreset || (v && isFm && s.rdsText[0] && s.adjust);
   int unitX = !v ? (isFm ? 116 : 50) : isFm ? 130 : isBfoShown(s) ? 14 : 110;
-  if (lv_obj_get_style_x(w.unit, LV_PART_MAIN) != unitX) lv_obj_set_x(w.unit, unitX);
+  // "MHz" gives way to the battery readout: under the badges instead
+  bool isUnitMoved = s.isBatteryShown && (v ? !isFm && isBfoShown(s) : isFm && !isPreset);
+  if (isUnitMoved) unitX = 4;
+  int unitBaseline = isUnitMoved ? 55 : !v ? 39 : isFm ? 98 : 140;
+  int unitY = unitBaseline - (uiFontSmall.line_height - uiFontSmall.base_line);
+  if (lv_obj_get_style_x(w.unit, LV_PART_MAIN) != unitX || lv_obj_get_style_y(w.unit, LV_PART_MAIN) != unitY) lv_obj_set_pos(w.unit, unitX, unitY);
   uiSetText(w.unit, isUnitHidden ? "" : unit);
 
   if (isFm) {
@@ -397,15 +406,6 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   uiSetSMeter(w.meter, sMeterBarPixels(s.meterRssi, isFm));
   uiSetText(w.vfo, s.isVfoB ? "B" : "A");
   uiSetText(w.clock, s.clock);
-  // the battery readout has the clock's place: while there is a time, it goes between the badges and the meter
-  bool isMoved = s.clock[0];
-  int batteryX = isMoved ? 0 : v ? 184 : 254, batteryY = isMoved ? 44 : v ? 122 : 86, batteryHeight = isMoved ? 13 : 16;
-  if (lv_obj_get_style_x(w.battery, LV_PART_MAIN) != batteryX || lv_obj_get_style_y(w.battery, LV_PART_MAIN) != batteryY) {
-    lv_obj_set_pos(w.battery, batteryX, batteryY);
-    lv_obj_set_height(w.battery, batteryHeight);
-    lv_obj_set_style_pad_top(w.battery, isMoved ? 0 : 3, 0);
-    lv_obj_set_pos(w.batteryNub, batteryX + 46, batteryY + (isMoved ? 3 : 4));
-  }
   updateKeys(p, s, s.layout);
 }
 

@@ -208,7 +208,7 @@ const UiRect HEADER_ZONE = {21, 21, 199, 39};
 const UiRect SCOPE_HEADER_ZONE = {21, 21, 199, 23};
 // Double tap on the meter: swap with the recall frequency
 const UiRect RECALL_ZONE = {0, 48, 236, 42};
-inline UiRect batteryZone(bool vertical) { return vertical ? UiRect{160, 114, 80, 30} : UiRect{240, 80, 80, 28}; }
+inline UiRect batteryZone(bool vertical) { return vertical ? UiRect{0, 122, 54, 22} : UiRect{48, 0, 56, 45}; }
 // SSB tuning digits of the frequency: 0 = 1 kHz, 1 = 100 Hz, 2 = 10 Hz
 const int DIGIT_BOX_COUNT = 3;
 inline UiRect digitZone(int digit, bool vertical) {

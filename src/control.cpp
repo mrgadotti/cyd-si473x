@@ -511,7 +511,7 @@ void handleDigitTap() {
 void handleBatteryTap() {
   //=======================================================================================
 // battery selection
-  if (batteryZone(g_isScreenVertical).contains(g_touchX, g_touchY)) {
+  if (g_isBatteryShown and batteryZone(g_isScreenVertical).contains(g_touchX, g_touchY)) {
     beep(1, 0);
     delay(200);
     g_isBatteryShownInVolts = !g_isBatteryShownInVolts;
