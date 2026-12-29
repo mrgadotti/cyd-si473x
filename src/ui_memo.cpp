@@ -76,6 +76,8 @@ void handleMemoScreen() {
               }
             }
             g_memoryTappedRow = -1;
+            waitForTouchRelease(); // or the loop takes a held finger as more taps
+            g_touchX = g_touchY = 0;
           }
         }
        //Check which button is pressed

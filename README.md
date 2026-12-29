@@ -281,7 +281,7 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 | Task | Core | Priority | Stack | Does |
 |------|------|----------|-------|------|
 | `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
-| `display` | 0 | 1 | 10240 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
+| `display` | 0 | 1 | 8192 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
 | `net` | 0 | 1 | 4096 B | Wi-Fi and mDNS; only once Wi-Fi was turned on |
 | `httpd` | 0 | 1 | 8192 B | web server; only while Wi-Fi is on |
 
@@ -290,7 +290,7 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 - The display reports what it drew. Where the next state would replace the screen at once, control waits up to 500 ms
   for that (`publishShown()`). A touch is taken only once the screen it acts on is shown, or after 1 s.
 - The scope columns are shared arrays. Hold `g_scanMux` to copy or move them, never to draw.
-- Memory: LVGL renders 24 lines at a time into a 15 kB buffer and takes its widgets from a 40 kB pool, both static.
+- Memory: LVGL renders 24 lines at a time into a 15 kB buffer and takes its widgets from a 32 kB pool, both static.
 
 ## Demo mode
 

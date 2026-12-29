@@ -39,7 +39,7 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 
 - **Web requests:** never touch the radio, the EEPROM or a `g_` global that changes from src/net.cpp. A new loop that
   blocks loopTask for long calls `webPoll()`: `WEB_DEFER` and leave when `webHasChange()`, or `WEB_REFUSE`.
-- **Memory with Wi-Fi on:** static DRAM is nearly full (about 3 kB left in the static segment), so put new buffers on
+- **Memory with Wi-Fi on:** static DRAM is nearly full (about 12 kB left in the static segment), so put new buffers on
   the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
   with the access point, far less while a request runs). Do not build large cJSON trees.
 - **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size

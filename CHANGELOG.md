@@ -32,10 +32,15 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 - Screen changes take about half the time (main screen 330 to 160 ms): the program flash runs in quad mode at
   80 MHz, the TFT SPI clock is 80 MHz (was 40), and LVGL invalidation is off while a screen is being rebuilt.
+- The SCOPE graph is written straight into the draw buffer: a full repaint takes about a third of the time, with the
+  same picture.
+- Less memory and flash: LVGL pool of 32 kB (was 40), libc `sprintf` and string functions in LVGL, one copy of the key
+  table, 8 kB display task stack.
+- The default memories dialog asks "DEFAULT MEMORIES?", like its SETUP row.
 - SETUP options apply and are saved at once; BACK no longer asks "SAVE CHANGES?". "Default memories" and "Reset to factory" ask for a YES and reboot.
 - No SETUP row is greyed by the current band or mode.
 - Arduino-ESP32 core 3.x, through the pioarduino platform 55.03.313.
-- The interface is drawn with LVGL 9.4 (widgets, partial 24 line buffer, 40 kB pool); TFT_eSPI only drives the panel.
+- The interface is drawn with LVGL 9.4 (widgets, partial 24 line buffer, 32 kB pool); TFT_eSPI only drives the panel.
   Static RAM rose from 35 to 93 kB and flash from 540 to 657 kB.
 - The last key of the second page is NEXT (was BACK): the third page has BACK.
 - The single sketch is split into modules in `src/`: `control`, `display`, `display_task`, `input`, `radio`, `state`, `storage`, `ui_buttons`, `ui_memo`, `ui_scan`, `ui_setup` and `ui_widgets` (with `display_new` and `ui_fonts`), plus the `Rotary` encoder class and the `uitest` hook. Headers are in `include/`.
@@ -59,7 +64,10 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - A SETUP or MONO change is no longer lost when the radio is switched off within 5 s.
 - BFO is a dialog over the page (encoder, -, +, step, CLOSE) instead of replacing the frequency.
 - Touch calibration in SETUP > HARDWARE; holding the encoder switch at power-up discards it.
-- A tap acts once: a finger kept down no longer toggles SETUP options or repeats keys several times a second.
+- A tap acts once: a finger kept down no longer toggles SETUP options, recalls a memory row again or repeats keys
+  several times a second.
+- FM presets: the screen shows the frequency of the preset as soon as it is tuned.
+- The last keys of the WIDTH lists stay inside the panel in landscape.
 - "Freq. not supported" stays on the keypad for a second instead of flashing by.
 - The squelch keeps working while the screen saver is shown.
 - After an SW seek the tuning limits follow the GEN band.

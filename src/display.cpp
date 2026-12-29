@@ -685,7 +685,7 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
 }
 
 void buildDialog(lv_obj_t *p, const UiState &s) {
-  static const char *const TITLES[] = {"", "MENU CLEAR?", "LOAD MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
+  static const char *const TITLES[] = {"", "MENU CLEAR?", "DEFAULT MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
   messageBox(p, s.isVertical ? 0 : 40, 40, 240, 120, TITLES[s.dialog]);
 }
 

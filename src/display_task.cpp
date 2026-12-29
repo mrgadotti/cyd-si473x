@@ -5,7 +5,7 @@
 #include "display.h"
 
 const int DISPLAY_CORE = 0;
-const uint32_t DISPLAY_STACK_BYTES = 10240; // generous: trim after reading disp_stack_free on the board
+const uint32_t DISPLAY_STACK_BYTES = 8192; // about 5.5 kB used: check disp_stack_free after adding screens
 const uint32_t FRAME_WAIT_MS = 20;         // paces the animations
 const uint32_t INIT_WAIT_MS = 2000;
 

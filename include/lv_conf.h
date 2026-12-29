@@ -4,7 +4,9 @@
 
 #define LV_COLOR_DEPTH 16
 #define LV_USE_OS LV_OS_NONE  // only the display task calls LVGL
-#define LV_MEM_SIZE (40 * 1024U)
+#define LV_MEM_SIZE (32 * 1024U)
+#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB   // libc is linked anyway
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 #define LV_ASSERT_HANDLER_INCLUDE <stdlib.h>
 #define LV_ASSERT_HANDLER abort();  // out of LVGL memory: reboot, do not hang
 #define LV_USE_LOG 0

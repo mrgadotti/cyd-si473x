@@ -533,6 +533,7 @@ void tuneToPreset() {
     g_bandIndex = 0;
     g_si4735.setFrequency(lroundf(g_presets[g_presetIndex].presetFrequency * 100));
     g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
+    refreshFrequency();
 }
 
 //=======================================================================================

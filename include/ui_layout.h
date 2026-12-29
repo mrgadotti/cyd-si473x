@@ -22,7 +22,7 @@ struct UiRect {
 };
 
 //buttons: {number, layer, name, x vert, y vert, x hori, y hori}
-const ButtonDef buttons[] = {
+inline constexpr ButtonDef buttons[] = {
   {0,   LAYOUT_MAIN_PAGE,   "HAM",      0,  144,    0,  152},
   {1,   LAYOUT_MAIN_PAGE,   "BFO",      0,  188,    0,  196},
   {2,   LAYOUT_MAIN_PAGE,   "FREQ",   160,  144,  160,  152},
@@ -105,26 +105,26 @@ const ButtonDef buttons[] = {
   {13,  LAYOUT_KEYPAD,      "CE",      80,  120,  160,  200},
   {14,  LAYOUT_KEYPAD,      "BACK",     0,  120,  240,  200},
 
-  {0,   LAYOUT_BANDWIDTH_SSB, "1.2",   20,  150,  220,  100},
-  {1,   LAYOUT_BANDWIDTH_SSB, "2.2",  140,  150,   20,  150},
-  {2,   LAYOUT_BANDWIDTH_SSB, "3.0",   20,  200,  120,  150},
-  {3,   LAYOUT_BANDWIDTH_SSB, "4.0",  140,  200,  220,  150},
-  {4,   LAYOUT_BANDWIDTH_SSB, "0.5",   20,  100,   20,  100},
-  {5,   LAYOUT_BANDWIDTH_SSB, "1.0",  140,  100,  120,  100},
+  {0,   LAYOUT_BANDWIDTH_SSB, "1.2",   20,  150,  220,   94},
+  {1,   LAYOUT_BANDWIDTH_SSB, "2.2",  140,  150,   20,  144},
+  {2,   LAYOUT_BANDWIDTH_SSB, "3.0",   20,  200,  120,  144},
+  {3,   LAYOUT_BANDWIDTH_SSB, "4.0",  140,  200,  220,  144},
+  {4,   LAYOUT_BANDWIDTH_SSB, "0.5",   20,  100,   20,   94},
+  {5,   LAYOUT_BANDWIDTH_SSB, "1.0",  140,  100,  120,   94},
 
-  {0,   LAYOUT_BANDWIDTH_AM,  "6.0",   80,  250,  120,  200},
-  {1,   LAYOUT_BANDWIDTH_AM,  "4.0",  140,  200,  220,  150},
-  {2,   LAYOUT_BANDWIDTH_AM,  "3.0",   20,  200,  120,  150},
-  {3,   LAYOUT_BANDWIDTH_AM,  "2.0",   20,  150,  220,  100},
-  {4,   LAYOUT_BANDWIDTH_AM,  "1.0",   20,  100,   20,  100},
-  {5,   LAYOUT_BANDWIDTH_AM,  "1.8",  140,  100,  120,  100},
-  {6,   LAYOUT_BANDWIDTH_AM,  "2.5",  140,  150,   20,  150},
+  {0,   LAYOUT_BANDWIDTH_AM,  "6.0",   80,  250,  120,  194},
+  {1,   LAYOUT_BANDWIDTH_AM,  "4.0",  140,  200,  220,  144},
+  {2,   LAYOUT_BANDWIDTH_AM,  "3.0",   20,  200,  120,  144},
+  {3,   LAYOUT_BANDWIDTH_AM,  "2.0",   20,  150,  220,   94},
+  {4,   LAYOUT_BANDWIDTH_AM,  "1.0",   20,  100,   20,   94},
+  {5,   LAYOUT_BANDWIDTH_AM,  "1.8",  140,  100,  120,   94},
+  {6,   LAYOUT_BANDWIDTH_AM,  "2.5",  140,  150,   20,  144},
 
-  {0,   LAYOUT_BANDWIDTH_FM,  "AUTO",  80,  200,  120,  200},
-  {1,   LAYOUT_BANDWIDTH_FM,  "110",   20,  100,   60,  100},
-  {2,   LAYOUT_BANDWIDTH_FM,  "84",   140,  100,  180,  100},
-  {3,   LAYOUT_BANDWIDTH_FM,  "60",    20,  150,   60,  150},
-  {4,   LAYOUT_BANDWIDTH_FM,  "40",   140,  150,  180,  150},
+  {0,   LAYOUT_BANDWIDTH_FM,  "AUTO",  80,  200,  120,  194},
+  {1,   LAYOUT_BANDWIDTH_FM,  "110",   20,  100,   60,   94},
+  {2,   LAYOUT_BANDWIDTH_FM,  "84",   140,  100,  180,   94},
+  {3,   LAYOUT_BANDWIDTH_FM,  "60",    20,  150,   60,  144},
+  {4,   LAYOUT_BANDWIDTH_FM,  "40",   140,  150,  180,  144},
 
   {1,   LAYOUT_STEP_AM,     "1kHz",    20,  120,   60,  120},
   {5,   LAYOUT_STEP_AM,     "5kHz",   140,  120,  180,  120},

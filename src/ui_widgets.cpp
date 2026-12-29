@@ -79,42 +79,35 @@ void drawFilterEvent(lv_event_t *e) {
 uint16_t scopeColumn[320];  // packed: height 8 bits, snr 5, then freqLine, cursor, marked
 int scopeDirtyFrom, scopeDirtyTo;
 
+// Writes the pixels itself: a draw task per column and mark is several times slower. Relies on LVGL having drawn
+// everything below already: LV_USE_OS is none and there is one software draw unit, so a task runs when it is added.
 void drawScopeEvent(lv_event_t *e) {
   lv_layer_t *layer = lv_event_get_layer(e);
   lv_area_t a;
   lv_obj_get_coords(lv_event_get_target_obj(e), &a);
   int first = max<int>(a.x1, layer->_clip_area.x1), last = min<int>(a.x2, layer->_clip_area.x2);
+  int y1 = max<int>(a.y1, layer->_clip_area.y1), y2 = min<int>(a.y2, layer->_clip_area.y2);
   int top = a.y1, bottom = a.y2, h = bottom - top + 1;
-  lv_draw_rect_dsc_t gradient;
-  lv_draw_rect_dsc_init(&gradient);
-  gradient.bg_grad.dir = LV_GRAD_DIR_VER;
-  gradient.bg_grad.stops_count = 2;
-  gradient.bg_grad.stops[0].opa = gradient.bg_grad.stops[1].opa = LV_OPA_COVER;
-  gradient.bg_grad.stops[0].frac = 0;
-  gradient.bg_grad.stops[1].frac = 255;
+  uint32_t stride = layer->draw_buf->header.stride / 2;
+  uint16_t red = lv_color_to_u16(uiColor(UI_RED)), orange = lv_color_to_u16(uiColor(UI_ORANGE));
+  uint16_t scopeLine = lv_color_to_u16(uiColor(UI_SCOPE_LINE)), grid = lv_color_to_u16(uiColor(UI_DIVIDER));
   for (int x = first; x <= last; x++) {
     uint16_t packed = scopeColumn[x - a.x1];
     int height = packed & 255, snr = packed >> 8 & 31;
     bool freqLine = packed >> 13 & 1, cursor = packed >> 14 & 1, marked = packed >> 15;
-    if (freqLine) fill(layer, x, top, x, bottom, uiColor(UI_SCOPE_LINE));
-    else if ((x - a.x1) % 3 == 0)
-      for (int row = bottom - SCOPE_GRID_PX; row >= top; row -= SCOPE_GRID_PX) fill(layer, x, row, x, row, uiColor(UI_DIVIDER));
-
     lv_color_t peak = snr < 12 ? blend(snr * 255 / 12, UI_SPEC_LO, UI_SPEC_MID) : blend((snr - 12) * 255 / 10, UI_SPEC_MID, UI_SPEC_HI);
+    lv_color_t base = lv_color_mix(uiColor(UI_SPEC_BASE), peak, 178);  // the column fades to 70 % of the base colour
+    uint16_t tip = lv_color_to_u16(snr < 1 ? uiColor(UI_WHITE) : lv_color_mix(uiColor(UI_WHITE), peak, 102));
     int signalTop = bottom - min(height, h - 1);
-    if (signalTop < bottom) {  // fades to 70 % of the base colour
-      gradient.bg_grad.stops[0].color = peak;
-      gradient.bg_grad.stops[1].color = lv_color_mix(uiColor(UI_SPEC_BASE), peak, 178);
-      lv_area_t column = {x, signalTop, x, bottom};
-      lv_draw_rect(layer, &gradient, &column);
+    uint16_t *px = (uint16_t *)lv_draw_buf_goto_xy(layer->draw_buf, x - layer->buf_area.x1, y1 - layer->buf_area.y1);
+    for (int y = y1; y <= y2; y++, px += stride) {
+      if (cursor) *px = red;
+      else if ((snr >= 3 || marked) && (y == top + 2 || y == top + 4)) *px = orange;
+      else if (y == signalTop) *px = tip;
+      else if (y > signalTop) *px = lv_color_to_u16(lv_color_mix(base, peak, (y - signalTop) * 255 / (bottom - signalTop)));
+      else if (freqLine) *px = scopeLine;
+      else if ((x - a.x1) % 3 == 0 && y < bottom && (bottom - y) % SCOPE_GRID_PX == 0) *px = grid;
     }
-    fill(layer, x, signalTop, x, signalTop, snr < 1 ? uiColor(UI_WHITE) : lv_color_mix(uiColor(UI_WHITE), peak, 102));
-
-    if (snr >= 3 || (marked && !cursor)) {
-      fill(layer, x, top + 2, x, top + 2, uiColor(UI_ORANGE));
-      fill(layer, x, top + 4, x, top + 4, uiColor(UI_ORANGE));
-    }
-    if (cursor) fill(layer, x, top, x, bottom, uiColor(UI_RED));
   }
 }
 
