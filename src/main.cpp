@@ -316,7 +316,7 @@ void loop() {
     updateSignalQuality();
     g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
     if (g_isBatteryShown) updateBatteryReadout();
-    if (g_currentMode == MODE_FM and (g_isFmPresetModeActive or g_isRdsAlwaysOn or g_isFmRdsShown)) updateRds();
+    updateRds();
     if (g_isRecallTapPending and millis() - g_recallTapMs > 500) {
       g_isRecallTapPending = false;
     }

@@ -179,6 +179,8 @@ void updateRds()  {
       g_rdsProgramType = 0;
       g_isRdsSynced = false;
     }
+    // the data is read only where it is used; a new frequency clears it above in any case
+    if (!g_isFmPresetModeActive and !g_isRdsAlwaysOn and !g_isFmRdsShown) return;
     if ((g_isRdsEnabled) and  (g_latestSnr >= 9) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive) readRds();
     else {
       g_rdsStationName[0] = 0;
@@ -474,7 +476,6 @@ void seekStationAndTune(uint8_t direction, bool isSpacing1KHz)  {
     applyBand();
     refreshFrequency();
   }
-  g_previousFrequency = g_currentFrequency;
   publish();
   delay(600); // lets the finger or the knob that stopped the seek finish
   g_encoderSteps = 0; // the turn that stopped the seek must not tune too

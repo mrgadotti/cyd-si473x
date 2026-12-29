@@ -12,6 +12,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - In SSB the STEP key and readouts showed 1 kHz whatever the step; they show 1 kHz, 100 Hz or 10 Hz.
 - With AGC off the web page reported the stored attenuation; it reports 0, as applied.
 - `tools/uitest.py http` asks again while the web server is still starting.
+- The RDS data of the last station no longer stays after a seek, or after tuning away outside the FM screen.
 
 ### Added
 
