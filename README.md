@@ -165,13 +165,16 @@ Wi-Fi is **off by default**, and while off nothing of the network stack runs. Tu
 
 **First access**
 
-1. Turn Wi-Fi on. With no saved network the radio opens the access point `si473x-setup` and the same SETUP page shows its
-   WPA2 password (random, made once).
+1. Turn Wi-Fi on. A status window shows the state, the network and the address (**Status** on the same page reopens it).
+   With no saved network the radio opens the access point `si473x-setup`, WPA2 password **`12345678`**.
 2. Join `si473x-setup` with a phone or computer and open `http://192.168.4.1`. The device may warn that this network
    has no internet: stay on it.
 3. On the **Wi-Fi** tab, tap **Scan for networks**, pick yours, enter its password and tap **Save and connect**.
 4. Go back to your own network and open `http://si473x.local`. The SETUP page shows the network, the name and the IP
    address; use the address if your device does not resolve `.local` names.
+
+The network can also be typed on the radio: **SSID** and **Password** on SETUP > WI-FI open a keyboard (SHOW reveals the
+password while typing; a stored one is never shown). It is the same stored network the web page saves.
 
 If the saved network cannot be joined (15 s), or is lost for 30 s, the radio opens the access point again. While nobody
 is connected to it, it retries the saved network every 2 minutes. MENU CLEAR (the RESET key of SETUP) turns Wi-Fi off;
@@ -213,7 +216,9 @@ A file is checked as a whole (format, version, every value) before anything is w
 - The page has **no login**: anyone on the same network can control the radio, read and replace its stations and
   settings, and change the network it joins. Use it on a network you trust.
 - It is plain HTTP. In your own network's traffic, a Wi-Fi password typed on the page travels unencrypted inside that
-  network (the access point itself is WPA2).
+  network.
+- The access point password is public (`12345678`): anyone in range can join it while it is open, and then control the
+  radio and change the network it joins. Turn Wi-Fi off when you are not using it.
 - Other web sites open in your browser cannot drive the radio: requests must carry the radio's own name or address
   (`si473x`, `si473x.local`, `.lan`, `.home`, `.home.arpa` or an IP) and origin, and changes must be sent as JSON.
 - The Wi-Fi password is never returned by the page nor written to a backup.
@@ -252,7 +257,7 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | 7 AUDIO | AM soft mute and its SNR threshold (AM, SSB), FM soft mute, FM de-emphasis 50/75 us |
 | 8 SEEK | SNR and RSSI thresholds of the FM and AM seek |
 | 9 STEPS/ANT | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz, Tune accel. MED/HIGH/OFF/LOW, Ant switch |
-| 10 WI-FI | Wi-Fi on or off, with the network, password and address ([Web page](#web-page)) |
+| 10 WI-FI | Wi-Fi on or off, the network name and password, and the status window ([Web page](#web-page)) |
 | 11 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR

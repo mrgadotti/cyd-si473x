@@ -52,6 +52,7 @@ Guidance for coding agents. README.md is the user documentation. This file lists
   display task, never in a static initialiser. A new colour needs a value in every palette.
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
+  The one exception is the keyboard screen: core 1 forwards the touch to an LVGL pointer device (include/lv_input.h).
 - **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding
   widgets read `lv_mem_max` in the `perf` line. A new widget type must be enabled in lv_conf.h.
 - **Redraw:** set widgets with the `uiSet*` helpers, or compare first. An unconditional LVGL setter in an update

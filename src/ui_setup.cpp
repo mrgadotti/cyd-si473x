@@ -9,6 +9,7 @@
 #include "net.h"
 #include "web_radio.h"
 #include "ui_theme.h"
+#include "lv_input.h"
 
 //=======================================================================================
 void showStatusScreen() {
@@ -173,6 +174,84 @@ static void rebootToErase(uint8_t dialog) {
 }
 
 //=======================================================================================
+// Hands a touch to LVGL until the finger leaves
+static void forwardTouch(uint16_t x, uint16_t y) {
+  //=======================================================================================
+  uint32_t startMs = millis(), lastMs = startMs;
+  do {
+    uint16_t nextX, nextY;
+    if (g_touch.getTouch(&nextX, &nextY)) {
+      x = nextX;
+      y = nextY;
+      lastMs = millis();
+    }
+    g_pointer = POINTER_DOWN | uint32_t(x) << 16 | y;
+    publish();
+    delay(10);
+  } while (millis() - lastMs < 50 && millis() - startMs < 20000);
+  g_pointer = uint32_t(x) << 16 | y;
+  delay(40);
+}
+
+//=======================================================================================
+// Shows the keyboard until OK, Esc or the encoder button; true with the typed text
+static bool askText(const char *title, bool isSecret, char (&text)[KEYBOARD_TEXT_SIZE], int length) {
+  //=======================================================================================
+  g_keyboardTitle = title;
+  g_keyboardSecret = isSecret;
+  g_keyboardLength = length;
+  strcpy(g_keyboardText, text);
+  g_keyboardResult = 0;
+  g_isKeyboardShown = true;
+  publish();
+  while (g_keyboardResult == 0 and millis() - g_lastActivityMs < 120000 and digitalRead(PIN_ENCODER_SWITCH) == HIGH) {
+    uint16_t x, y;
+    if (readTouch(&x, &y)) {
+      forwardTouch(x, y);
+      g_lastActivityMs = millis();
+    }
+    webPoll(WEB_REFUSE);
+    publish();
+    delay(5);
+  }
+  bool isDone = g_keyboardResult == 1;
+  if (isDone) strcpy(text, g_keyboardText);
+  memset(g_keyboardText, 0, sizeof(g_keyboardText));  // it may be the password
+  g_isKeyboardShown = false;
+  publishShown();
+  ignoreTouchUntilReleased();
+  g_encoderSteps = 0;
+  return isDone;
+}
+
+//=======================================================================================
+static void typeWifiSetting(bool isPassword) {
+  //=======================================================================================
+  char text[KEYBOARD_TEXT_SIZE] = "", ssid[33];
+  netSavedNetwork(ssid);
+  if (!isPassword) strcpy(text, ssid);  // a stored password is never shown
+  waitForTouchRelease();
+  g_touchX = g_touchY = 0;
+  while (askText(isPassword ? "Password (8-63, empty: open)" : "Wi-Fi name (SSID)", isPassword, text, isPassword ? 63 : 32)) {
+    if (isPassword and text[0] and strlen(text) < 8) {
+      errorBeep();
+      continue;
+    }
+    netSaveNetwork(isPassword ? nullptr : text, isPassword ? text : nullptr);
+    break;
+  }
+  memset(text, 0, sizeof(text));
+}
+
+//=======================================================================================
+static void showWifiStatus() {
+  //=======================================================================================
+  waitForTouchRelease();
+  g_touchX = g_touchY = 0; // the tap on the row must not close the window
+  askConfirmation(DIALOG_WIFI);
+}
+
+//=======================================================================================
 void toggleSetupItem(int row) {
   //=======================================================================================
   switch (g_setupPage) {
@@ -260,6 +339,9 @@ void toggleSetupItem(int row) {
       break;
     case WIFI_SETUP_PAGE:
       if (row == 0) netSetEnabled(!netEnabled());
+      if (row == 1) typeWifiSetting(false);
+      if (row == 2) typeWifiSetting(true);
+      if ((row == 0 or row == 3) and netEnabled()) showWifiStatus();
       return; // kept by the network module, not in the EEPROM
     case RESET_SETUP_PAGE:
       if (row == 1) rebootToErase(DIALOG_MEMORIES);
@@ -280,10 +362,15 @@ int askConfirmation(uint8_t dialog) {
   g_dialog = dialog;
   publish();
   int answer = -1;
+  uint32_t shownMs = millis();
   while (answer < 0 and millis() - g_lastActivityMs < 120000) {
+    if (dialog == DIALOG_WIFI and millis() - shownMs >= 250) { // its status changes by itself
+      publish();
+      shownMs = millis();
+    }
     readTouch(&g_touchX, &g_touchY);
     webPoll(WEB_REFUSE);
-    answer = pressTouchedButton(LAYOUT_CONFIRM);
+    answer = pressTouchedButton(dialog == DIALOG_WIFI ? LAYOUT_WIFI : LAYOUT_CONFIRM);
   }
   if (answer >= 0) {
     g_lastActivityMs = millis();

@@ -153,6 +153,7 @@ uint8_t g_chipAddress;
 bool g_isInfoShown;
 int8_t g_calibrationStep = -1;
 uint8_t g_dialog = DIALOG_NONE;
+bool g_isKeyboardShown = false;
 uint8_t g_seek = SEEK_NONE;
 int8_t g_pressedKey = -1;
 int8_t g_memoryTappedRow = -1;

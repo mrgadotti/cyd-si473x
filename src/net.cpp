@@ -14,7 +14,8 @@
 
 static const char *const HOSTNAME = "si473x";
 static const char *const AP_SSID = "si473x-setup";
-static const char *const PREFS = "net";  // NVS namespace: on, ssid, pass, appass
+static const char *const AP_PASSWORD = "12345678";  // public, documented in README
+static const char *const PREFS = "net";  // NVS namespace: on, ssid, pass
 const uint32_t CONNECT_MS = 15000;       // then the access point opens
 const uint32_t LOST_MS = 30000;          // the same, after a working network went away
 const uint32_t RETRY_MS = 120000;        // the access point tries the saved network again, if nobody is on it
@@ -29,48 +30,81 @@ static TaskHandle_t netTaskHandle;
 static httpd_handle_t server;
 
 static portMUX_TYPE statusMux = portMUX_INITIALIZER_UNLOCKED;
-static struct { NetState state; char ssid[33], password[9], ip[16]; } status;
+static struct { NetState state; char ssid[33], ip[16]; int8_t rssi; } status;
+static struct { char ssid[33]; bool hasPassword; } saved;  // what is in NVS, so the screen does not read it
 
 //=======================================================================================
 // Preferences logs an error for a key that was never written
 static String readPref(Preferences &prefs, const char *key) { return prefs.isKey(key) ? prefs.getString(key) : String(); }
 
 //=======================================================================================
-static void setStatus(NetState state, const String &ssid, const String &password, IPAddress ip) {
+static void remember(const String &ssid, const String &password) {
+  portENTER_CRITICAL(&statusMux);
+  strlcpy(saved.ssid, ssid.c_str(), sizeof(saved.ssid));
+  saved.hasPassword = password.length();
+  portEXIT_CRITICAL(&statusMux);
+}
+
+bool netSavedNetwork(char (&ssid)[33]) {
+  portENTER_CRITICAL(&statusMux);
+  strcpy(ssid, saved.ssid);
+  bool hasPassword = saved.hasPassword;
+  portEXIT_CRITICAL(&statusMux);
+  return hasPassword;
+}
+
+// The one copy of the credentials: the web page and SETUP both write it
+void netSaveNetwork(const char *ssid, const char *password, uint32_t delayMs) {
+  Preferences prefs;
+  prefs.begin(PREFS);
+  if (ssid) prefs.putString("ssid", ssid);
+  if (password) prefs.putString("pass", password);
+  remember(readPref(prefs, "ssid"), readPref(prefs, "pass"));
+  reloadAtMs = (millis() + delayMs) | 1;
+}
+
+//=======================================================================================
+static void setStatus(NetState state, const String &ssid, IPAddress ip) {
   //=======================================================================================
   char address[16];
   strlcpy(address, ip.toString().c_str(), sizeof(address));
   portENTER_CRITICAL(&statusMux);
   status.state = state;
   strlcpy(status.ssid, ssid.c_str(), sizeof(status.ssid));
-  strlcpy(status.password, password.c_str(), sizeof(status.password));
   strcpy(status.ip, address);
   portEXIT_CRITICAL(&statusMux);
 }
 
 //=======================================================================================
-void netDescribe(char (&lines)[3][40]) {
+void netDescribe(char (&lines)[5][40]) {
   //=======================================================================================
   portENTER_CRITICAL(&statusMux);
   auto now = status;
   portEXIT_CRITICAL(&statusMux);
+  char ssid[33];
+  netSavedNetwork(ssid);
   for (auto &line : lines) line[0] = 0;
   if (!isWanted) return;
   switch (now.state) {
     case NET_OFF: strcpy(lines[0], "Starting..."); break;
     case NET_CONNECTING:
-      strcpy(lines[0], "Connecting to");
-      strlcpy(lines[1], now.ssid, sizeof(lines[1]));
+      strcpy(lines[0], "Connecting...");
+      snprintf(lines[1], sizeof(lines[1]), "Network %s", now.ssid);
       break;
     case NET_ONLINE:
-      snprintf(lines[0], sizeof(lines[0]), "Network %s", now.ssid);
-      snprintf(lines[1], sizeof(lines[1]), "%s.local", HOSTNAME);
+      strcpy(lines[0], "Connected");
+      snprintf(lines[1], sizeof(lines[1]), "Network %s", now.ssid);
       snprintf(lines[2], sizeof(lines[2]), "IP %s", now.ip);
+      snprintf(lines[3], sizeof(lines[3]), "%s.local", HOSTNAME);
+      snprintf(lines[4], sizeof(lines[4]), "Signal %d dBm", now.rssi);
       break;
     case NET_AP:
-      snprintf(lines[0], sizeof(lines[0]), "AP %s", AP_SSID);
-      snprintf(lines[1], sizeof(lines[1]), "Password %s", now.password);
-      snprintf(lines[2], sizeof(lines[2]), "Open %s", now.ip);
+      // the access point opens when the saved network cannot be joined
+      strcpy(lines[0], ssid[0] ? "Failed: access point" : "Access point");
+      snprintf(lines[1], sizeof(lines[1]), "Network %s", AP_SSID);
+      snprintf(lines[2], sizeof(lines[2]), "IP %s", now.ip);
+      snprintf(lines[3], sizeof(lines[3]), "%s.local", HOSTNAME);
+      snprintf(lines[4], sizeof(lines[4]), "Password %s", AP_PASSWORD);
       break;
   }
 }
@@ -252,11 +286,7 @@ static esp_err_t handlePostBody(httpd_req_t *r, const char *body, size_t length)
     char ssid[33], password[65];
     error = parseWifi(body, length, ssid, password);
     if (error) return sendError(r, "400 Bad Request", error);
-    Preferences prefs;
-    prefs.begin(PREFS);
-    prefs.putString("ssid", ssid);
-    prefs.putString("pass", password);
-    reloadAtMs = (millis() + 1500) | 1;  // after this reply has left
+    netSaveNetwork(ssid, password, 1500);  // after this reply has left
     return sendJson(r, "200 OK", "{\"ok\":true}");
   } else return sendError(r, "404 Not Found", "not found");
   if (error) return sendError(r, "400 Bad Request", error);
@@ -334,32 +364,18 @@ static void radioOff() {
   WiFi.mode(WIFI_OFF);
 }
 
-// Random, kept: the screen shows it
-static String accessPointPassword(Preferences &prefs) {
-  String password = readPref(prefs, "appass");
-  if (password.length() == 8) return password;
-  static const char LETTERS[] = "abcdefghjkmnpqrstuvwxyz23456789";  // none that look alike
-  password = "";
-  for (int i = 0; i < 8; i++) password += LETTERS[esp_random() % (sizeof(LETTERS) - 1)];
-  prefs.putString("appass", password);
-  return password;
-}
-
 static void netTask(void *) {
   NetState state = NET_OFF;
   uint32_t sinceMs = 0, lastUpMs = 0;
-  String ssid, password, apPassword;
+  String ssid, password;
   WiFi.persistent(false);  // the credentials are ours, in one place
   auto startAccessPoint = [&]() {
-    Preferences prefs;
-    prefs.begin(PREFS);
     radioOff();
     WiFi.mode(WIFI_AP_STA);  // the station side only scans
-    apPassword = accessPointPassword(prefs);  // after the radio is on, which feeds the random generator
-    if (!WiFi.softAP(AP_SSID, apPassword.c_str())) Serial.println("access point did not start");
+    if (!WiFi.softAP(AP_SSID, AP_PASSWORD)) Serial.println("access point did not start");
     state = NET_AP;
     sinceMs = millis();
-    setStatus(state, ssid, apPassword, WiFi.softAPIP());
+    setStatus(state, ssid, WiFi.softAPIP());
     startNames();
     Serial.println("Wi-Fi: access point " + String(AP_SSID));
   };
@@ -370,7 +386,7 @@ static void netTask(void *) {
     WiFi.begin(ssid.c_str(), password.c_str());
     state = NET_CONNECTING;
     sinceMs = millis();
-    setStatus(state, ssid, "", IPAddress());
+    setStatus(state, ssid, IPAddress());
     Serial.println("Wi-Fi: connecting");
   };
   for (;;) {
@@ -381,7 +397,7 @@ static void netTask(void *) {
       server = nullptr;
       radioOff();
       state = NET_OFF;
-      setStatus(state, "", "", IPAddress());
+      setStatus(state, "", IPAddress());
       Serial.println("Wi-Fi: off");
       continue;
     }
@@ -397,11 +413,12 @@ static void netTask(void *) {
       continue;
     }
     bool isConnected = state != NET_AP && WiFi.status() == WL_CONNECTED;
+    if (isConnected) status.rssi = WiFi.RSSI();  // one byte, no lock
     if (isConnected) {
       lastUpMs = millis();
       if (state != NET_ONLINE) {
         state = NET_ONLINE;
-        setStatus(state, ssid, "", WiFi.localIP());
+        setStatus(state, ssid, WiFi.localIP());
         startNames();
         Serial.println("Wi-Fi: connected, " + WiFi.localIP().toString());
       }
@@ -425,6 +442,7 @@ void netBegin() {
   Preferences prefs;
   prefs.begin(PREFS);
   isWanted = prefs.getBool("on", false);
+  remember(readPref(prefs, "ssid"), readPref(prefs, "pass"));
   if (isWanted) startTask();
 }
 
@@ -441,6 +459,7 @@ void netForget() {
   Preferences prefs;
   prefs.begin(PREFS);
   prefs.clear();
+  remember("", "");
   isWanted = false;
 }
 

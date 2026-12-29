@@ -187,7 +187,9 @@ inline constexpr ButtonDef buttons[] = {
   {3,   LAYOUT_BFO,         "CLOSE",   80,  210,  120,  168},
 
   {1,   LAYOUT_CONFIRM,     "YES",     20,  100,   60,  100},
-  {0,   LAYOUT_CONFIRM,     "NO",     140,  100,  180,  100}
+  {0,   LAYOUT_CONFIRM,     "NO",     140,  100,  180,  100},
+
+  {0,   LAYOUT_WIFI,        "CLOSE",   80,  174,  120,  174}
 };
 const int LAST_BUTTON_INDEX = (sizeof buttons / sizeof(ButtonDef)) - 1;
 

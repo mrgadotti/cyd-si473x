@@ -10,10 +10,18 @@
 #include "display.h"
 #include "display_pages.h"
 #include "logo.h"
+#include "lv_input.h"
 #include "smeter.h"
 #include "uitest.h"
 
 static TFT_eSPI tft;
+
+std::atomic<uint32_t> g_pointer{0};
+const char *g_keyboardTitle = "";
+bool g_keyboardSecret;
+char g_keyboardText[KEYBOARD_TEXT_SIZE];
+int g_keyboardLength;
+std::atomic<int> g_keyboardResult{0};
 
 const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType, uint8_t mode, int bfoHz) {
   if (mode == MODE_FM) {
@@ -117,18 +125,22 @@ struct Widgets {
   // scope
   lv_obj_t *scope, *grid, *span, *marker, *readout[4], *ticks[8], *tickMarks[8], *endLabel, *beginLabel;
   lv_obj_t *status, *cross, *saver;
+  // Wi-Fi: status window lines, keyboard
+  lv_obj_t *net[5], *input, *show;
 } w;
 
 // ---------------------------------------------------------------------------------------- keys
 
 bool isPopLayout(uint8_t layout) { return layout >= LAYOUT_HAM_BANDS && layout <= LAYOUT_MODES; }
 
-// Keys of the dark windows: WIDTH, STEP, BFO and confirmations
+bool isDialogLayout(uint8_t layout) { return layout == LAYOUT_CONFIRM || layout == LAYOUT_WIFI; }
+
+// Keys of the dark windows: WIDTH, STEP, BFO and dialogs
 bool isTabLayout(uint8_t layout) {
-  return (layout >= LAYOUT_BANDWIDTH_SSB && layout <= LAYOUT_STEP_FM) || layout == LAYOUT_BFO || layout == LAYOUT_CONFIRM;
+  return (layout >= LAYOUT_BANDWIDTH_SSB && layout <= LAYOUT_STEP_FM) || layout == LAYOUT_BFO || isDialogLayout(layout);
 }
 
-bool isDarkLayout(uint8_t layout) { return !isPopLayout(layout) && layout != LAYOUT_CONFIRM && layout != LAYOUT_BFO; }
+bool isDarkLayout(uint8_t layout) { return !isPopLayout(layout) && !isDialogLayout(layout) && layout != LAYOUT_BFO; }
 
 bool isTwoLineKey(uint8_t layout, uint8_t id) {
   if (layout == LAYOUT_MAIN_PAGE)
@@ -185,7 +197,7 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
       label = stepLabel;
     }
     if (layout == LAYOUT_CONFIRM) label = button.id ? "OK" : "CANCEL";  // the FT-710's
-    bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
+    bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || isDialogLayout(layout));
     if (!isDarkLayout(layout)) {
       uiSetPopKey(key, label, isPressed || (isPopLayout(layout) && s.selectedKey == button.id));
       continue;
@@ -685,8 +697,8 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
     lv_opa_t opa = row.name ? LV_OPA_COVER : LV_OPA_TRANSP;
     if (lv_obj_get_style_opa(w.rows[r], LV_PART_MAIN) != opa) lv_obj_set_style_opa(w.rows[r], opa, 0);
     uiSetBg(w.rows[r], row.isSelected ? UI_ROW_SEL : UI_KEY_MID);
-    bool isNetLine = s.setupPage == WIFI_SETUP_PAGE && r > 0;
-    uiSetText(w.name[r], isNetLine ? s.netLines[r - 1] : row.name ? row.name : "");
+    bool isNetRow = s.setupPage == WIFI_SETUP_PAGE && (r == 1 || r == 2);
+    uiSetText(w.name[r], isNetRow ? s.netRows[r - 1] : row.name ? row.name : "");
     uiSetText(w.number[r], row.name ? row.value : "");
   }
   updateKeys(p, s, LAYOUT_SETUP);
@@ -695,8 +707,78 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
 void buildDialog(lv_obj_t *p, const UiState &s) {
   static const char *const TITLES[] = {"", "MENU CLEAR?", "DEFAULT MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
   int x = s.isVertical ? 0 : 40;
+  if (s.dialog == DIALOG_WIFI) {
+    uiWindow(p, x, 40, 240, 182);
+    uiLabel(p, uiFontKey, UI_ORANGE, x, 62, 240, UI_CENTER, "WI-FI");
+    for (int i = 0; i < 5; i++)
+      w.net[i] = uiLabel(p, i ? uiFontSmall : uiFontKey, UI_WHITE, x + 6, i ? 92 + 17 * i : 87, 228, UI_CENTER);
+    return;
+  }
   uiWindow(p, x, 40, 240, 120);
   uiLabel(p, uiFontKey, UI_WHITE, x, 74, 240, UI_CENTER, TITLES[s.dialog]);
+}
+
+// ---------------------------------------------------------------------------------------- keyboard
+
+void keyboardEvent(lv_event_t *e) {
+  if (lv_event_get_code(e) == LV_EVENT_READY) {
+    strlcpy(g_keyboardText, lv_textarea_get_text(w.input), sizeof(g_keyboardText));
+    g_keyboardResult = 1;
+  } else if (lv_event_get_code(e) == LV_EVENT_CANCEL) {
+    g_keyboardResult = -1;
+  }
+}
+
+void togglePassword(lv_event_t *) {
+  bool isMasked = !lv_textarea_get_password_mode(w.input);
+  lv_textarea_set_password_mode(w.input, isMasked);
+  uiSetText(w.show, isMasked ? "SHOW" : "HIDE");
+}
+
+void keyboardBuild(lv_obj_t *p, const UiState &s) {
+  int width = screenWidth(s), height = screenHeight(s), inputWidth = width - (g_keyboardSecret ? 70 : 8);
+  uiTitleBar(p, 0, 0, width, 22, g_keyboardTitle);
+  w.input = lv_textarea_create(p);
+  lv_textarea_set_one_line(w.input, true);
+  lv_textarea_set_max_length(w.input, g_keyboardLength);
+  lv_obj_set_pos(w.input, 4, 30);
+  lv_obj_set_size(w.input, inputWidth, 34);
+  lv_obj_set_style_bg_opa(w.input, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(w.input, uiColor(UI_KEY_MID), 0);
+  lv_obj_set_style_text_color(w.input, uiColor(UI_WHITE), 0);
+  lv_obj_set_style_text_font(w.input, &uiFontKey, 0);
+  lv_obj_set_style_pad_all(w.input, 5, 0);
+  lv_obj_set_style_border_width(w.input, 2, LV_PART_CURSOR);
+  lv_obj_set_style_border_side(w.input, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR);
+  lv_obj_set_style_border_color(w.input, uiColor(UI_ORANGE), LV_PART_CURSOR);
+  if (g_keyboardSecret) {
+    lv_textarea_set_password_bullet(w.input, "*");
+    lv_textarea_set_password_mode(w.input, true);
+    lv_obj_t *key = uiRect(p, width - 62, 30, 58, 34, UI_KEY_TOP);
+    lv_obj_add_flag(key, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(key, togglePassword, LV_EVENT_CLICKED, nullptr);
+    w.show = uiLabel(p, uiFontSmall, UI_WHITE, width - 62, 52, 58, UI_CENTER, "SHOW");
+  }
+  lv_textarea_set_text(w.input, g_keyboardText);
+  lv_obj_add_state(w.input, LV_STATE_FOCUSED);
+
+  lv_obj_t *keyboard = lv_keyboard_create(p);
+  lv_obj_set_align(keyboard, LV_ALIGN_TOP_LEFT);  // it docks itself to the bottom
+  lv_obj_set_pos(keyboard, 0, height - 170);
+  lv_obj_set_size(keyboard, width, 170);
+  lv_obj_set_style_bg_opa(keyboard, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(keyboard, uiColor(UI_BG), 0);
+  lv_obj_set_style_pad_all(keyboard, 1, 0);
+  lv_obj_set_style_pad_gap(keyboard, 2, 0);
+  lv_obj_set_style_text_font(keyboard, s.isVertical ? &uiFontSmall : &uiFontKey, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(keyboard, uiColor(UI_WHITE), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(keyboard, LV_OPA_COVER, LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(keyboard, uiColor(UI_KEY_TOP), LV_PART_ITEMS);
+  lv_obj_set_style_radius(keyboard, 3, LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(keyboard, uiColor(UI_PRESS_TOP), lv_style_selector_t(LV_PART_ITEMS) | LV_STATE_PRESSED);
+  lv_keyboard_set_textarea(keyboard, w.input);
+  lv_obj_add_event_cb(keyboard, keyboardEvent, LV_EVENT_READY, nullptr);
+  lv_obj_add_event_cb(keyboard, keyboardEvent, LV_EVENT_CANCEL, nullptr);
 }
 
 // ---------------------------------------------------------------------------------------- scope
@@ -1029,6 +1111,7 @@ void build(lv_obj_t *p, const UiState &s) {
     case SCREEN_INFO: buildInfo(p, s); break;
     case SCREEN_SAVER: buildSaver(p, s); break;
     case SCREEN_CALIBRATE: buildCalibration(p, s); break;
+    case SCREEN_KEYBOARD: keyboardBuild(p, s); break;
   }
 }
 
@@ -1066,6 +1149,13 @@ void displayInit() {
   lv_display_set_flush_cb(display, flush);
   lv_display_set_buffers(display, drawBuffer, nullptr, sizeof(drawBuffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
   uiWidgetsInit();
+  lv_indev_t *pointer = lv_indev_create();  // the touches loopTask forwards
+  lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_read_cb(pointer, [](lv_indev_t *, lv_indev_data_t *data) {
+    uint32_t at = g_pointer;
+    data->point = {int32_t(at >> 16 & 0x7FFF), int32_t(at & 0xFFFF)};
+    data->state = at & POINTER_DOWN ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  });
   lv_obj_t *screen = lv_screen_active();
   lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_color(screen, uiColor(UI_BG), 0);
@@ -1119,7 +1209,9 @@ void render(const UiState &s) {
       buildDialog(overlay, s);
     }
     // the confirmation keys, over the message box
-    if (s.dialog != DIALOG_REBOOTING) updateKeys(overlay, s, LAYOUT_CONFIRM, 8);
+    if (s.dialog == DIALOG_WIFI)
+      for (int i = 0; i < 5; i++) uiSetText(w.net[i], s.netLines[i]);
+    if (s.dialog != DIALOG_REBOOTING) updateKeys(overlay, s, s.dialog == DIALOG_WIFI ? LAYOUT_WIFI : LAYOUT_CONFIRM, 8);
   }
 
   if (!lv_display_is_invalidation_enabled(display)) {

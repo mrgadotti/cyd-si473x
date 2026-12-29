@@ -47,7 +47,7 @@
 #define LV_USE_CHECKBOX 0
 #define LV_USE_DROPDOWN 0
 #define LV_USE_IMAGEBUTTON 0
-#define LV_USE_KEYBOARD 0
+#define LV_USE_KEYBOARD 1
 #define LV_USE_LED 0
 #define LV_USE_MENU 0
 #define LV_USE_ROLLER 0
@@ -57,10 +57,18 @@
 #define LV_USE_SWITCH 0
 #define LV_USE_TABLE 0
 #define LV_USE_TABVIEW 0
-#define LV_USE_TEXTAREA 0
+#define LV_USE_TEXTAREA 1
 #define LV_USE_TILEVIEW 0
 #define LV_USE_WIN 0
 
+// the fonts are ASCII: text for the symbols lv_keyboard uses
+#define LV_SYMBOL_OK "OK"
+#define LV_SYMBOL_BACKSPACE "Del"
+#define LV_SYMBOL_CLOSE "Esc"
+#define LV_SYMBOL_KEYBOARD "Esc"
+#define LV_SYMBOL_LEFT "<"
+#define LV_SYMBOL_RIGHT ">"
+#define LV_SYMBOL_NEW_LINE "Ent"
 // every style is set by the code: no theme
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_SIMPLE 0

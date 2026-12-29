@@ -54,6 +54,7 @@ static uint8_t currentScreen() {
   if (g_isScreenSaverActive) return SCREEN_SAVER;
   if (g_isInfoShown) return SCREEN_INFO;
   if (g_calibrationStep >= 0) return SCREEN_CALIBRATE;
+  if (g_isKeyboardShown) return SCREEN_KEYBOARD;
   if (g_isSetupShown or g_dialog) return SCREEN_SETUP;
   if (g_isMemoryScreenShown) return SCREEN_MEMORY;
   if (g_isKeypadShown) return SCREEN_KEYPAD;
@@ -262,12 +263,18 @@ static void fillSetupRows(UiState &s) {
       checkbox(2, "Beeper On", g_isBeeperEnabled);
       checkbox(3, "Dimmer disabled", g_isBrightnessControlDisabled);
       break;
-    case WIFI_SETUP_PAGE:
+    case WIFI_SETUP_PAGE: {
       checkbox(0, "Wi-Fi", netEnabled());
-      netDescribe(s.netLines);
-      for (int r = 1; r < SETUP_ROWS; r++)
-        if (s.netLines[r - 1][0]) item(r, "");
+      char ssid[33];
+      bool hasPassword = netSavedNetwork(ssid);
+      snprintf(s.netRows[0], sizeof(s.netRows[0]), "SSID: %s", ssid[0] ? ssid : "(none)");
+      snprintf(s.netRows[1], sizeof(s.netRows[1]), "Password: %s", hasPassword ? "********" : "(none)");
+      item(1, "");
+      item(2, "");
+      if (netEnabled()) strcpy(item(3, "Status"), ">");
+      if (g_dialog == DIALOG_WIFI) netDescribe(s.netLines);
       break;
+    }
     case RESET_SETUP_PAGE:
       strcpy(item(1, "Default memories"), ">");
       strcpy(item(2, "Reset to factory"), ">");

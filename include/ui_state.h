@@ -7,8 +7,8 @@
 #include <stdint.h>
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
-                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW };
-enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING };
+                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW, SCREEN_KEYBOARD };
+enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING, DIALOG_WIFI };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
 const uint8_t CB_BETWEEN = 255;
@@ -77,7 +77,8 @@ struct UiState {
   // setup
   uint8_t  setupPage, lastSetupPage;
   UiSetupRow setup[4];
-  char     netLines[3][40];  // Wi-Fi page: text of rows 2 to 4
+  char     netRows[2][44];   // Wi-Fi page: the network and password rows
+  char     netLines[5][40];  // Wi-Fi status window
   // scope
   int      scanOrigin;
   float    scanStepPerColumn, scanOffsetColumns, scanPixelsPerDbuv;
