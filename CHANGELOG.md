@@ -11,6 +11,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 - `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,
   "Original radio").
+- SLEEP key on the third key page: light sleep of the ESP32 while the radio goes on playing, woken by a touch or the
+  encoder.
 - SETUP "Theme" (page USAGE): YAESU (the look so far, default) or ICOM (the colours of the Icom IC-7300), on every
   screen and dialog. Applies at once and is kept in NVS.
 - The adjust popups and dialogs follow the Yaesu FT-710: AF, SQL, ATT and DIMMER open a framed one-row popup with a

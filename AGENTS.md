@@ -31,7 +31,7 @@ The file table is in README.md ("Source layout"). In short:
 - `src/main.cpp`: `setup()`, `loop()`, boot order.
 - loopTask (core 1): `control.cpp` (`publish()` builds the snapshot), `input.cpp`, `radio.cpp`, `storage.cpp`, `vfo.cpp`
   (VFOs, band stack, CB grid, theme and UTC offset in NVS), `netclock.cpp`, `ui_buttons.cpp`, `ui_setup.cpp`,
-  `ui_memo.cpp`, `ui_scan.cpp`, `web_radio.cpp`.
+  `ui_memo.cpp`, `ui_scan.cpp`, `web_radio.cpp`, `radio_sleep.cpp`.
 - display task (core 0): `display.cpp`, `display_new.cpp`, `display_rssi.cpp`, `display_task.cpp`, `ui_widgets.cpp`,
   `ui_fonts.cpp`. Colours: `include/ui_theme.h`. Key positions: `include/ui_layout.h`.
 - Wi-Fi (core 0): `net.cpp` (Wi-Fi state, mDNS, HTTP server), `web_data.cpp` (parsing and validation), `web/index.html`
@@ -105,6 +105,8 @@ The file table is in README.md ("Source layout"). In short:
   touch); upload only through PlatformIO or after the `write-mem` of README.md (tools/flash_3v3.py); the encoder switch rests at mid supply, so read it only with `isEncoderPressed()`; the backlight
   is active low; the battery pin is on ADC2. Its TFT settings are a full copy of `build_flags` in platformio.ini: add a
   new common flag to both. README.md, "Original radio", has the pins.
+- **Sleep:** src/radio_sleep.cpp. An output that must keep its level and a new wake input go in its pin lists. In
+  `UI_TEST` builds SLEEP wakes by itself after 10 s (`SLEEP` / `WAKE cause=N` lines).
 - **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. CYD traps:
   - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
   - The microSD slot cannot be used: its pins carry the radio RESET and the encoder.

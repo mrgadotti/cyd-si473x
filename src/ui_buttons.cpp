@@ -8,6 +8,9 @@
 #include "ui_memo.h"
 #include "ui_setup.h"
 #include "storage.h"
+#include "radio_sleep.h"
+
+static uint8_t menuOrigin = SCREEN_MAIN;  // the tuning screen the key pages were opened from
 
 //=======================================================================================
 bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
@@ -257,6 +260,7 @@ static void pressMainKey(int n) {
           }
 
           if (n == BUTTON_MAIN_NEXT) { //================================ NEXT button
+            menuOrigin = SCREEN_MAIN;
             g_isMainPageShown  = false;
             g_isSubScreenShown = false;
             g_isSecondPageShown  = true;
@@ -292,6 +296,7 @@ void handleNewScreen() {
   if (n == BUTTON_NEW_COPY) copyVfo();
   if (n == BUTTON_NEW_CHANNEL) onChannelKey();
   if (n == BUTTON_NEW_BACK) {
+    menuOrigin = SCREEN_NEW;
     g_isNewShown = false;
     g_isSubScreenShown = false;
     g_isThirdPageShown = true;
@@ -646,6 +651,13 @@ void handleThirdPageButtons() {
     g_isRssiShown = true;
     g_isSubScreenShown = true;
   }
+  if (n == BUTTON_PAGE3_SLEEP) {
+    g_isThirdPageShown = false;
+    g_isNewShown = menuOrigin == SCREEN_NEW;
+    g_isRssiShown = menuOrigin == SCREEN_RSSI;
+    showMainPage(); // or NEW or RSSI
+    radioSleep();
+  }
   if (n == BUTTON_PAGE3_BACK) {
     g_isThirdPageShown = false;
     showMainPage();
@@ -660,6 +672,7 @@ void handleRssiScreen() {
   if (n == BUTTON_RSSI_SPEED) g_isNeedleSlow = !g_isNeedleSlow;
   if (n == BUTTON_RSSI_HOLD) g_isGraphHeld = !g_isGraphHeld;
   if (n == BUTTON_RSSI_BACK) {
+    menuOrigin = SCREEN_RSSI;
     g_isRssiShown = false;
     g_isSubScreenShown = false;
     g_isThirdPageShown = true;

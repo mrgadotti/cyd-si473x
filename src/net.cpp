@@ -26,6 +26,7 @@ extern const char PAGE[] asm("_binary_web_index_html_start");
 enum NetState { NET_OFF, NET_CONNECTING, NET_ONLINE, NET_AP };
 
 static std::atomic<bool> isWanted{false};
+static std::atomic<bool> isAsleep{false}, isParked{false};  // netSleep(), and the task's answer
 static std::atomic<uint32_t> reloadAtMs{0};  // the credentials changed, 0: no
 static TaskHandle_t netTaskHandle;
 static httpd_handle_t server;
@@ -435,8 +436,11 @@ static void netTask(void *) {
   };
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(200));
-    if (!isWanted) {
-      if (state == NET_OFF) continue;
+    if (!isWanted || isAsleep) {
+      if (state == NET_OFF) {
+        isParked = isAsleep.load();
+        continue;
+      }
       if (server) httpd_stop(server);
       server = nullptr;
       radioOff();
@@ -500,6 +504,12 @@ void netSetEnabled(bool enabled) {
   prefs.putBool("on", enabled);
   isWanted = enabled;
   if (enabled) startTask();
+}
+
+bool netSleep(bool asleep) {
+  if (asleep != isAsleep) isParked = false;
+  isAsleep = asleep;
+  return !asleep || !netTaskHandle || isParked;
 }
 
 void netForget() {

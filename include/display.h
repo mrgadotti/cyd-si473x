@@ -16,6 +16,8 @@ void dumpScreen();
 // display_task.cpp, for the control side
 void displayStart();                     // creates the task, returns once the panel is initialised
 void displaySend(const UiState &state);  // the newest state wins; never blocks
+void displayHold();                      // returns between two frames and stops the drawing
+void displayRelease();
 extern std::atomic<uint32_t> g_shownSeq, g_shownScreenSeq;  // seq and screenSeq of the last state drawn
 extern std::atomic<uint32_t> g_maxRenderUs;                 // longest render() since it was last read
 extern TaskHandle_t g_displayTask;

@@ -141,8 +141,15 @@ sketch:
 
 ## Key pages
 
-NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B and A=B. BACK
-on the third page returns to the main page.
+NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B and SLEEP.
+BACK on the third page returns to the main page.
+
+**SLEEP** stops the ESP32 (light sleep) to reduce the noise it adds to reception. The radio goes on playing. The tuning
+screen the pages were opened from (main, NEW or RSSI) stays on the panel, frozen, with the backlight at full brightness.
+A touch, a turn of the encoder or its button wakes it, and does nothing else. While it sleeps the squelch, RDS, clock and
+readouts stand still, and Wi-Fi is off; Wi-Fi comes back on wake.
+On the [original radio](#original-radio), where the touch and the encoder button have no wake line, the ESP32 wakes ten
+times a second to look at them: hold the touch or the button briefly.
 
 NEW and RSSI come back after a power cycle if they were open. Any other screen comes back to the main page.
 
@@ -359,6 +366,7 @@ antenna to FMI or to AMI.
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
 | `src/display_new.cpp` | the NEW screen |
 | `src/display_rssi.cpp` | the RSSI screen and the signal history of its graph |
+| `src/radio_sleep.cpp` | the SLEEP key: light sleep and the wake inputs |
 | `src/vfo.cpp`, `include/vfo.h`, `include/cb.h` | the VFOs, band stack, CB grids and the stored screen |
 | `src/ui_fonts.cpp` | the bitmap fonts as LVGL fonts, scaled and slanted for the NEW and RSSI screens |
 | `include/lv_conf.h` | LVGL options: memory pool, widgets, colour formats |

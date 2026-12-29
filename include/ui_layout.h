@@ -53,6 +53,7 @@ inline constexpr ButtonDef buttons[] = {
   {0,   LAYOUT_THIRD_PAGE,  "RSSI",    80,  144,   80,  152},
   {2,   LAYOUT_THIRD_PAGE,  "A/B",      0,  188,    0,  196},
   {3,   LAYOUT_THIRD_PAGE,  "A=B",     80,  188,   80,  196},
+  {4,   LAYOUT_THIRD_PAGE,  "SLEEP",  160,  144,  160,  152},
   {11,  LAYOUT_THIRD_PAGE,  "BACK",   160,  276,  240,  196},
 
   {0,   LAYOUT_RSSI,         "SPAN",     0,  288,    0,  208},
