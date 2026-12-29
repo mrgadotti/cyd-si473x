@@ -14,11 +14,11 @@ const int MAX_TUNE_STEPS = 8;  // per retune; detents beyond it are dropped so t
 void IRAM_ATTR handleEncoderInterrupt() {
   //=======================================================================================
   // rotary encoder events
-  g_encoderEvent = g_encoder.process();
-  if (g_encoderEvent) {
+  uint8_t event = g_encoder.process();
+  if (event) {
     static uint32_t lastUs;
     static int lastDirection;
-    int direction = g_encoderEvent == DIR_CW ? 1 : -1;            // Direction clockwise
+    int direction = event == DIR_CW ? 1 : -1;            // Direction clockwise
     uint32_t nowUs = esp_timer_get_time();
     if (g_encoderSteps == 0) g_encoderBoost = 0; // left by turns that were dropped
     g_encoderBoost += direction * (encoderMultiplier(nowUs - lastUs, direction == lastDirection, g_accelLevel) - 1);
@@ -164,11 +164,11 @@ void handleEncoderRotation()  {
 
     if (g_isFmPresetModeActive and !g_isBrightnessAdjustActive) {     // FM preset
       for (int i = 0; i != steps; i += direction) {
-        g_presetIndex = (direction == 1) ? (g_presetIndex + g_presetIndexStep) : (g_presetIndex - g_presetIndexStep);
+        g_presetIndex += direction;
         if (g_presetIndex == 255) g_presetIndex = g_lastPresetIndex;
         if (g_presetIndex > g_lastPresetIndex) g_presetIndex = 0;
         while ((g_presets[g_presetIndex].presetFrequency * 100) < g_bands[0].minimumFreq or (g_presets[g_presetIndex].presetFrequency * 100) > g_bands[0].maximumFreq) {
-          g_presetIndex = (direction == 1) ? (g_presetIndex + g_presetIndexStep) : (g_presetIndex - g_presetIndexStep);
+          g_presetIndex += direction;
           if (g_presetIndex > g_lastPresetIndex) {
             if (direction == 1) g_presetIndex = 0; else g_presetIndex = g_lastPresetIndex;
           }
@@ -184,30 +184,28 @@ void handleEncoderRotation()  {
     }
 // ======================== Change the Squelch Setting ========================= LWH
     if (g_isSquelchAdjustActive) {     // Squelch control
-      g_squelchThreshold = g_squelchThreshold + steps * g_squelchStep;
+      g_squelchThreshold = g_squelchThreshold + steps;
       g_squelchAdjustStartMs = millis();
       g_lastSquelchOpenMs = 0;
       shouldTune = false;
-      g_si4735.getCurrentReceivedSignalQuality();
-      g_squelchSignalLevel = g_latestRssi;
-      if (g_squelchSignalLevel >= g_squelchThreshold){
+      if (g_latestRssi >= g_squelchThreshold){
         if (g_isScanPaused == true) {
-          g_si4735.setAudioMute(g_muteCommandOff); 
+          g_si4735.setAudioMute(false); 
         }
       } else {
-        g_si4735.setAudioMute(g_muteCommandOn);
+        g_si4735.setAudioMute(true);
       }
     }
 // =============================================================================
     if (g_isVolumeAdjustActive) {     // Volume control
-      g_volume = g_volume + steps * g_volumeStep;
+      g_volume = g_volume + steps;
       g_volumeAdjustStartMs = millis();
       shouldTune = false;
     }
 
     if (g_isAttenuatorAdjustActive) {     // AGC gain control
       // unsigned too; applyAttenuator() enforces the upper limit of the mode
-      g_attenuatorIndex = constrain(g_attenuatorIndex + steps * g_attenuatorStep, int(g_minAttenuatorIndex), 255);
+      g_attenuatorIndex = constrain(g_attenuatorIndex + steps, int(g_minAttenuatorIndex), 255);
       shouldTune = false;
     }
 
@@ -243,23 +241,7 @@ void handleEncoderRotation()  {
     if (shouldTune)
     {
 
-// ======================= Manage Squelch ========================= LWH
-     if (!g_isMuted) {
-      g_si4735.getCurrentReceivedSignalQuality();
-      g_squelchSignalLevel = g_si4735.getCurrentRSSI();
-      if (g_squelchSignalLevel >= g_squelchThreshold){
-        if (g_isScanPaused == true) {
-          g_si4735.setAudioMute(g_muteCommandOff); 
-          g_lastSquelchOpenMs = millis();
-        }
-      } else {
-        if (millis() - g_lastSquelchOpenMs > SQUELCH_HANG_MS) {
-          g_si4735.setAudioMute(g_muteCommandOn);
-        }
-		 
-      }
-   }
-// ================================================================   
+      updateSquelch();
 
       int tuneSteps = constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS) + boost;
       if (isCbChannelMode()) {

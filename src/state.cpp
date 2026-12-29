@@ -38,12 +38,10 @@ bool g_isSquelchAdjustActive = false;
 uint32_t g_squelchAdjustStartMs       = millis();
 int g_previousSquelchThreshold;
 int g_squelchThreshold;
-int g_squelchSignalLevel = 0;
 uint32_t g_lastSquelchOpenMs            = 0;
 bool g_isSquelchButtonActive = false;
-uint8_t g_squelchStep     =  1;
-uint8_t g_maxSquelchThreshold             = 50;
-uint8_t g_minSquelchThreshold             =  0;
+const uint8_t g_maxSquelchThreshold             = 50;
+const uint8_t g_minSquelchThreshold             =  0;
 uint8_t g_encoderClickCycle        =  0;
 // ==================================================
 //Battery info
@@ -63,7 +61,7 @@ portMUX_TYPE g_scanMux = portMUX_INITIALIZER_UNLOCKED;
 int16_t   g_scanRssiY[320];
 uint8_t   g_scanSnr[320];
 bool  g_isScanColumnMarked[320];
-uint8_t g_scanMarkSnrThreshold       = 3;
+const uint8_t g_scanMarkSnrThreshold       = 3;
 int   g_scanBandStartColumn;
 int   g_scanBandEndColumn;
 uint8_t g_agcModeBeforeScan;
@@ -129,8 +127,6 @@ uint32_t g_lastActivityMs = millis();
 bool g_isScreenSaverActive = false;
 //===========================================
 bool g_isScreenTouched;
-bool g_muteCommandOn  = true;
-bool g_muteCommandOff = false;
 bool g_isRdsEnabled          = true; // RDS on / off
 bool g_isBrightnessAdjustActive       = false;
 bool g_isCwShiftActive      = false;
@@ -182,21 +178,17 @@ uint16_t g_previousFrequency;
 uint8_t g_manualBfoStepHz     = 25;
 uint8_t g_presetIndex        =  0;
 int     g_previousPresetIndex;
-uint8_t g_presetIndexStep    =  1;
 
 uint8_t g_attenuatorIndex     =  1;
 uint8_t g_previousAttenuatorIndex    =  1;
-uint8_t g_attenuatorStep =  1;
-uint8_t g_maxAttenuatorIndex;
-uint8_t g_maxAttenuatorIndexFm       = 26;
-uint8_t g_maxAttenuatorIndexAm       = 37;
-uint8_t g_minAttenuatorIndex         =  1;
+const uint8_t g_maxAttenuatorIndexFm       = 26;
+const uint8_t g_maxAttenuatorIndexAm       = 37;
+const uint8_t g_minAttenuatorIndex         =  1;
 
 int     g_volume         =  0;
 int     g_previousVolume        =  0;
-uint8_t g_volumeStep     =  1;
-uint8_t g_maxVolume             = 63;
-uint8_t g_minVolume             =  0;
+const uint8_t g_maxVolume             = 63;
+const uint8_t g_minVolume             =  0;
 
 uint8_t g_ssbBandwidthIndex;
 uint8_t g_amBandwidthIndex;
@@ -208,7 +200,6 @@ uint8_t g_bandIndex;
 uint8_t g_currentMode        = MODE_FM;
 uint8_t g_previousMode       =  0;
 uint16_t g_touchX = 0, g_touchY = 0; // To store the touch coordinates
-uint8_t g_encoderEvent;
 uint16_t g_bfoTuneStepHz;
 uint8_t g_bfoTuneDigitIndex         = 0; //1kHz
 int g_bfoTuneOffsetHz                = 0;
@@ -217,14 +208,13 @@ const int BACKLIGHT_PWM_FREQ_HZ          = 5000;
 const int BACKLIGHT_PWM_RESOLUTION_BITS         = 8;
 uint16_t g_backlightDuty;
 uint16_t g_previousBacklightDuty = 65535;
-uint16_t g_brightestBacklightDuty     = 16;
-uint16_t g_dimmestBacklightDuty     = 256;
+const uint16_t g_brightestBacklightDuty     = 16;
+const uint16_t g_dimmestBacklightDuty     = 256;
 
 float g_keypadEntry       = 0;
 float g_currentFrequency     = 0;
 float g_keypadFraction                = 0;
 float g_keypadDecimalDivisor                 = 1;
-float g_rssiIntervalFactor             = 3;
 
 
 //===============================================================================

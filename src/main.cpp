@@ -261,7 +261,7 @@ void setup() {
       g_memoryBank[i].band = defaultMemories[i].band + (defaultMemories[i].mode * 32);
       int n = 0;
       int j = 0;
-      while (defaultMemories[i].label[j] != NULL and n < 20) {
+      while (defaultMemories[i].label[j] != '\0' and n < 20) {
         if (defaultMemories[i].label[j] >= ' ' and defaultMemories[i].label[j] <= '~') { // printable ASCII
           g_memoryBank[i].label[n] = defaultMemories[i].label[j];
           n++;
@@ -332,7 +332,6 @@ void loop() {
   handleEncoderRotation();        // Check if the encoder has moved.
   handleEncoderButton();  // Check if encoderbutton is pressed
 
-  boolean PRESoff = false;
   if (g_isScreenTouched and g_isBfoActive and !g_isScanShown) { // the dialog takes every touch
     handleBfoDialog();
     g_isScreenTouched = false;
@@ -384,7 +383,7 @@ void loop() {
       handleDigitTap();    // digit selection
       handleBatteryTap();    // battery selection
       handleSecondPageRecallTap();
-      handleSecondPageButtons(PRESoff);
+      handleSecondPageButtons();
     } // end g_isSecondPageShown
 
     if (g_isThirdPageShown) { // after the second page: the tap that leads here is used up

@@ -102,7 +102,7 @@ void expireSquelchAdjust()  {
 }
 
 //=======================================================================================
-void showMainPage()   {// Draw of first layer
+void showMainPage() {
   //=======================================================================================
   // the lists and the keypad opened on the NEW screen close back to it; at boot it may be the RSSI screen
   g_isSubScreenShown = g_isNewShown or g_isRssiShown or g_isFmRdsShown;
@@ -113,7 +113,7 @@ void showMainPage()   {// Draw of first layer
 }
 
 //=======================================================================================
-void showSecondPage()  {  // Draw of Third layer
+void showSecondPage() {
   //=======================================================================================
   g_isSecondPageShown = true;
   g_lastBatteryUpdateMs = 0;
@@ -258,7 +258,7 @@ static void pressMainKey(int n) {
 
           if (n == BUTTON_MAIN_MUTE) { //================================ MUTE button
             if (g_isMuted) g_isMuted = false; else g_isMuted = true;
-            if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn); else g_si4735.setAudioMute(g_muteCommandOff);
+            if (g_isMuted) g_si4735.setAudioMute(true); else g_si4735.setAudioMute(false);
           }
 
           if (n == BUTTON_MAIN_NEXT) { //================================ NEXT button
@@ -273,7 +273,6 @@ static void pressMainKey(int n) {
 //=======================================================================================
 void handleMainPageButtons() {
   //=======================================================================================
-//Check which button is pressed in First Layer.
   int n = pressTouchedButton(LAYOUT_MAIN_PAGE);
   if (n >= 0) pressMainKey(n);
 }
@@ -342,7 +341,7 @@ void handleModeList() {
   //=======================================================================================
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isModeListShown = false;
-          showMainPage(); //Draw first layer
+          showMainPage();
           delay(400);
         } else {
           int n = pressTouchedButton(LAYOUT_MODES);
@@ -362,7 +361,7 @@ void handleBandWidthList() {
   //=======================================================================================
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isBandwidthListShown = false;
-          showMainPage(); //Draw first layer        
+          showMainPage();
           delay(200);
         } else {
           int layout = LAYOUT_BANDWIDTH_SSB;
@@ -403,7 +402,7 @@ void handleStepList() {
             applyScanPauseState();
             tuneScanCursor();
             g_touchX = g_touchY = 0;
-          } else showMainPage(); //Draw first layer        
+          } else showMainPage();
           delay(200);
         } else {
           int layout = LAYOUT_STEP_AM;
@@ -430,7 +429,7 @@ void handleBandList() {
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isBandListShown = false;
-          showMainPage(); //Draw first layer        
+          showMainPage();
           delay(200);
         } else {
           int n = pressTouchedButton(LAYOUT_BANDS);
@@ -455,7 +454,7 @@ void handleBandList() {
             g_manualBfoHz = g_bands[g_bandIndex].lastManualBfoHz;
             g_isSsbPatchLoaded = false;
             applyBand();
-            showMainPage(); //Draw first layer
+            showMainPage();
           }
         }
 }
@@ -467,7 +466,7 @@ void handleHamList() {
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isHamBandListShown = false;
-          showMainPage(); //Draw first layer        
+          showMainPage();
           delay(200);
         } else {
           int n = pressTouchedButton(LAYOUT_HAM_BANDS);
@@ -504,7 +503,7 @@ void handleFreqKeypad() {
 
         if (g_touchX > 20 and g_touchX < 220 and g_touchY > 20 and g_touchY < 60 and !g_isVolumeAdjustActive) {
           g_isKeypadShown = false;
-          showMainPage(); //Draw first layer        
+          showMainPage();
           delay(200);
         } else {
           int n = pressTouchedButton(LAYOUT_KEYPAD);
@@ -521,7 +520,7 @@ void handleFreqKeypad() {
             if (n > 11 and n < 14) handleKeypadKey(n); // DEL or CE button
             if (n == 14) { // BACK button
               g_isKeypadShown = false;
-              showMainPage(); //Draw first layer        
+              showMainPage();
             }
             if (n == 11) {// ENT button
                 g_isKeypadShown = false;
@@ -564,9 +563,9 @@ void handleFreqKeypad() {
 }
 
 //=======================================================================================
-void handleSecondPageButtons(boolean wasPresetModeExited) {
+void handleSecondPageButtons() {
   //=======================================================================================
-//Check which button is pressed in Third Layer.
+        bool wasPresetModeExited = false;
         int n = pressTouchedButton(LAYOUT_SECOND_PAGE);
         if (n >= 0) {
           if (isButtonBlocked(LAYOUT_SECOND_PAGE, n)) {

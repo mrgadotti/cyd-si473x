@@ -10,7 +10,7 @@ void applyScanPauseState() {
   //=======================================================================================
   int portraitShift = g_isScreenVertical * 40;
   if (g_isScanPaused) {
-    g_si4735.setAudioMute(g_muteCommandOff);
+    g_si4735.setAudioMute(false);
     if (g_bands[g_bandIndex].bandType == MW_BAND_TYPE or g_bands[g_bandIndex].bandType == LW_BAND_TYPE) g_si4735.setFrequencyStep(g_mwStepKHz);
     else if (g_currentMode == MODE_FM) g_si4735.setFrequencyStep(g_fmStep10KHz);
     else g_si4735.setFrequencyStep(g_swStepKHz);
@@ -18,7 +18,7 @@ void applyScanPauseState() {
     g_agcMode = g_agcModeBeforeScan;
     applyAgcMode();
   } else {
-    g_si4735.setAudioMute(g_muteCommandOn);
+    g_si4735.setAudioMute(true);
     g_si4735.setFrequencyStep(1);
     g_scanTunedFrequency = g_scanOriginFrequency + int((g_scanOffsetColumns - 159 + portraitShift + g_scanColumn) * g_scanStepPerColumn);
     tuneScanFrequency(g_scanTunedFrequency);
@@ -133,9 +133,9 @@ void closeScanScreen() {
   g_isScanPaused = true;
   applyScanPauseState();
   if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
-  if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn);
+  if (g_isMuted) g_si4735.setAudioMute(true);
   g_isScanShown = false;
-  showSecondPage(); //Draw third layer
+  showSecondPage();
 }
 
 //=======================================================================================
@@ -261,10 +261,10 @@ void handleScanScreen() {
               applyScanPauseState();
               g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
               if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
-              if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn);
+              if (g_isMuted) g_si4735.setAudioMute(true);
               g_isScanShown = false;
               beep(1, 0);
-              showSecondPage(); //Draw third layer
+              showSecondPage();
             }
           }
 }

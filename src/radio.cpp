@@ -73,7 +73,7 @@ void applyBand()  {
   applyAgcMode();
   applyChipSettings();
   // powering up the chip cleared its mute
-  if (g_isMuted) g_si4735.setAudioMute(g_muteCommandOn); else updateSquelch();
+  if (g_isMuted) g_si4735.setAudioMute(true); else updateSquelch();
 }
 
 //=======================================================================================
@@ -190,31 +190,40 @@ void updateRds()  {
 }
 
 //=======================================================================================
+// The squelch (by LWH): opens at once, closes after the hang time
+static void applySquelchGate(int rssi) {
+  //=======================================================================================
+  if (g_isMuted) return;
+  if (rssi >= g_squelchThreshold) {
+    if (g_isScanPaused) {
+      g_si4735.setAudioMute(false);
+      g_lastSquelchOpenMs = millis();
+    }
+  } else if (millis() - g_lastSquelchOpenMs > SQUELCH_HANG_MS) {
+    g_si4735.setAudioMute(true);
+  }
+}
+
+//=======================================================================================
+void updateSquelch() {
+  //=======================================================================================
+  if (g_isMuted) return; // nothing to read
+  g_si4735.getCurrentReceivedSignalQuality();
+  applySquelchGate(g_si4735.getCurrentRSSI());
+}
+
+//=======================================================================================
 void updateSignalQuality() {
   //=======================================================================================
 #ifdef UI_TEST
   configASSERT(xPortGetCoreID() == 1); // the control core owns I2C
 #endif
-  if ((millis() - g_lastRssiUpdateMs) > RSSI_UPDATE_INTERVAL_MS * g_rssiIntervalFactor) // 150 * 1  = 150 msec refresh time RSSI
+  if ((millis() - g_lastRssiUpdateMs) > RSSI_UPDATE_INTERVAL_MS)
   {
     g_si4735.getCurrentReceivedSignalQuality();
     g_latestRssi = g_si4735.getCurrentRSSI();
     g_latestSnr = g_si4735.getCurrentSNR();
-   // ======================= Manage Squelch ========================= LWH
-    g_squelchSignalLevel = g_latestRssi;
-    if (!g_isMuted) {
-      if (g_squelchSignalLevel >= g_squelchThreshold){
-        if (g_isScanPaused == true) {
-            g_si4735.setAudioMute(g_muteCommandOff); 
-            g_lastSquelchOpenMs = millis();
-        }
-      } else {
-        if (millis() - g_lastSquelchOpenMs > SQUELCH_HANG_MS) {
-          g_si4735.setAudioMute(g_muteCommandOn);
-        }
-      }
-   }
-   // ================================================================   
+    applySquelchGate(g_latestRssi);
     g_rssi = g_latestRssi;
     g_isStereo = g_si4735.getCurrentPilot();
     if (g_currentMode != MODE_FM) expireVolumeAdjust(); // AF never timed out on FM
@@ -226,7 +235,7 @@ void updateSignalQuality() {
 //=======================================================================================
 void applyStepChange()  {
   //=======================================================================================
-  // This command should work only for SSB mode
+  // With the BFO dialog open in SSB: the next BFO step. Then the new steps go to the chip.
   if (g_isBfoActive && (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW))
   {
     if (g_manualBfoStepHz == 1) g_manualBfoStepHz = 10;
@@ -327,7 +336,7 @@ void showSeekFrequency (uint16_t freq)  {
 //=======================================================================================
 void startTransientMute() {
   //=======================================================================================
-  g_si4735.setAudioMute(g_muteCommandOn);
+  g_si4735.setAudioMute(true);
   g_isTransientMuteActive = true;
   g_transientMuteStartMs = millis();
 }
@@ -339,7 +348,7 @@ void endTransientMute() {
   if (((millis() - g_transientMuteStartMs) > TRANSIENT_MUTE_MS ) and g_isTransientMuteActive)
   {
     g_isTransientMuteActive = false;
-    if (!g_isMuted) g_si4735.setAudioMute(g_muteCommandOff); // keep the user mute
+    if (!g_isMuted) g_si4735.setAudioMute(false); // keep the user mute
   }
 }
 
@@ -369,29 +378,6 @@ void stepScanFrequencyUp() {
   g_scanTunedFrequency++;
   g_si4735.frequencyUp();
   if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_si4735.setAutomaticGainControl(1, 0);     //AGC disabled
-}
-
-//=======================================================================================
-void updateSquelch() {
-  //=======================================================================================
-// ======================= Manage Squelch ========================= LWH
- 
-   if (!g_isMuted) {
-    g_si4735.getCurrentReceivedSignalQuality();
-    g_squelchSignalLevel = g_si4735.getCurrentRSSI();
-    if (g_squelchSignalLevel >= g_squelchThreshold){
-      if (g_isScanPaused == true) {
-        g_si4735.setAudioMute(g_muteCommandOff); 
-        g_lastSquelchOpenMs = millis();
-      }
-    } else {
-										   
-      if (millis() - g_lastSquelchOpenMs > SQUELCH_HANG_MS) {
-        g_si4735.setAudioMute(g_muteCommandOn);
-     }
-    }
-   }
-// ================================================================   
 }
 
 //=======================================================================================
@@ -531,11 +517,11 @@ void applyVolume() {
     if (g_volume < g_minVolume) g_volume = g_minVolume;
     if (g_volume == g_minVolume) {
       g_isMuted = true;
-      g_si4735.setAudioMute(g_muteCommandOn);
+      g_si4735.setAudioMute(true);
     } else {
       if (g_isMuted) {
         g_isMuted = false;
-        g_si4735.setAudioMute(g_muteCommandOff);
+        g_si4735.setAudioMute(false);
       }
     }
     g_previousVolume = g_volume;
@@ -556,10 +542,8 @@ void applySquelch() {
 void applyAttenuator() {
   //=======================================================================================
     g_agcMode = 2;
-    if (g_si4735.isCurrentTuneFM())  g_maxAttenuatorIndex = g_maxAttenuatorIndexFm;
-    else g_maxAttenuatorIndex = g_maxAttenuatorIndexAm;
-
-    if (g_attenuatorIndex > g_maxAttenuatorIndex) g_attenuatorIndex = g_maxAttenuatorIndex;
+    uint8_t highest = g_si4735.isCurrentTuneFM() ? g_maxAttenuatorIndexFm : g_maxAttenuatorIndexAm;
+    if (g_attenuatorIndex > highest) g_attenuatorIndex = highest;
     if (g_attenuatorIndex < g_minAttenuatorIndex) g_attenuatorIndex = g_minAttenuatorIndex;
 
     g_previousAttenuatorIndex = g_attenuatorIndex;

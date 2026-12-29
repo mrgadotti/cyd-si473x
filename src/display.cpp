@@ -127,7 +127,7 @@ struct Widgets {
   // main pages
   UiMeter meter;
   lv_obj_t *filter, *filterLabel, *battery, *batteryNub, *preset, *stereo, *rdsName;
-  lv_obj_t *radioText, *recall, *rssi, *snr, *knobBox, *knob, *bfo;
+  lv_obj_t *radioText, *recall, *rssi, *snr, *knob, *bfo;
   // lists
   lv_obj_t *entry, *entryUnit, *entryFrame, *received, *scale;
   lv_obj_t *rows[4], *number[4], *rowFrequency[4], *name[4], *rowBand[4], *rowMode[4];

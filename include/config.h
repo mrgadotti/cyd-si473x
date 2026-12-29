@@ -72,8 +72,8 @@ inline bool isEncoderPressed() {
 #define SW_BAND_TYPE 2
 #define LW_BAND_TYPE 3
 
-#define RSSI_UPDATE_INTERVAL_MS        150
-#define TRANSIENT_MUTE_MS        0  // Noise surpression SSB in mSec. 0 mSec = off //Was 0 (LWH)
+#define RSSI_UPDATE_INTERVAL_MS        450
+#define TRANSIENT_MUTE_MS        0  // Noise suppression in SSB, mSec. 0: until the next loop pass
 #define VOLUME_ADJUST_TIMEOUT_BASE_MS     1000
 
 #define MODE_FM          0

@@ -25,7 +25,7 @@ void stepScanFrequencyUp();
 void updateSquelch();
 void handleMainPageRecallTap();
 void handleSecondPageRecallTap();
-void onFmButton(boolean PRESoff);
+void onFmButton(boolean wasPresetModeExited);
 void seekStationAndTune(uint8_t direction, bool isSpacing1KHz);
 void onSquelchButton();
 void applyBfo();

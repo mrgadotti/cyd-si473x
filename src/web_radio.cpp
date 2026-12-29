@@ -173,7 +173,7 @@ static const char *runCommand(const WebCommand &command) {
       return nullptr;
     case CMD_MUTE:
       g_isMuted = value;
-      g_si4735.setAudioMute(g_isMuted ? g_muteCommandOn : g_muteCommandOff);
+      g_si4735.setAudioMute(g_isMuted);
       return nullptr;
     case CMD_AGC:
       leaveSubScreens();

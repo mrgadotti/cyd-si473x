@@ -50,7 +50,7 @@ void handleMemoScreen() {
           g_isMemoryEditActive = false;
           g_isMemoryDeletePending = false;
           g_touchX = g_touchY = 0; // or the second page sees the same tap
-          showSecondPage(); //Draw third layer
+          showSecondPage();
           delay(200);
        } else {
         if (g_touchY > MEMORY_ROWS_Y and g_touchY < (g_isScreenVertical ? 240 : 200)) {
@@ -146,7 +146,7 @@ void handleMemoScreen() {
               } else {
                 g_isMemoryScreenShown = false;
                 beep(1, 0);
-                showSecondPage(); //Draw third layer        
+                showSecondPage();
               }
             }
           }

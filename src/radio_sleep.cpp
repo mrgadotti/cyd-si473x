@@ -109,7 +109,7 @@ void radioSleep() {
   saveSettings();
   rememberScreen();
   // the squelch cannot run while asleep: a closed one would leave the radio silent
-  if (!g_isMuted) g_si4735.setAudioMute(g_muteCommandOff);
+  if (!g_isMuted) g_si4735.setAudioMute(false);
   publishShown();
 
   if (isNetDown and waitForInputsAtRest()) {
