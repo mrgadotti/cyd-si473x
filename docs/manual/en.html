@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SI4735 Radio Firmware - User manual (English)</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<section class="cover">
+  <p class="title">SI4735 radio firmware</p>
+  <p class="subtitle">User manual</p>
+  <p class="mod">QEX Team MOD</p>
+  <p class="subtitle">ESP32 Cheap Yellow Display (CYD, ESP32-2432S028R) with a Si4735 or Si4732 receiver, LVGL interface</p>
+  <div class="note note-demo">
+    The screenshots in this manual were taken on a board in <b>demo mode</b>, with no Si4735 connected. The frequencies,
+    signal levels, RDS text, clock and station names you see there are <b>demo values</b>. Your radio shows the real
+    signal.
+  </div>
+  <p class="credit">Interface (LVGL), CYD port and web page: PP5MGT - Marcelo Gadotti, pp5mgt@outlook.com</p>
+  <p class="credit">Earlier work: see section 13, Credits and licence.</p>
+</section>
+
+<h1>1. About this radio and this manual</h1>
+
+<p>The firmware turns the ESP32 Cheap Yellow Display into the control head of a Si4735 (or Si4732) receiver. It covers AM
+(LW, MW, SW, CB and the other bands), FM, and SSB (LSB, USB) and CW on the chip. The screen is drawn with LVGL and is
+operated by touch and by a rotary encoder with a push switch.</p>
+
+<p>This manual describes the <code>lvgl</code> branch of the project. Where a screen shows a key, the key name is written
+exactly as it appears on the screen, in capitals, for example <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span>
+or <span class="keys">A=B</span>. Key names are not translated.</p>
+
+<h2>Screenshots</h2>
+<p>Most screenshots are 320 by 240 pixels, landscape. Portrait screenshots (240 by 320) are marked as such. The
+screenshots are copies of the screen of the board, so they show the colours of the theme in use.</p>
+
+<div class="note note-demo">
+  Demo values: in the screenshots the receiver is not connected. The signal, RDS data, clock and the station names are
+  simulated. Wi-Fi network names, addresses and passwords are masked where they appear.
+</div>
+
+<h2>What you need</h2>
+<ul>
+  <li>A CYD board (ESP32-2432S028R, ILI9341 panel, resistive touch) and a Si4735 or Si4732 receiver wired to it (see the
+  main README, section Pins).</li>
+  <li>An encoder with its switch on the pins of the build you use.</li>
+  <li>For the web page and backups: a Wi-Fi network, and a phone or computer on it.</li>
+</ul>
+
+<h2>Contents</h2>
+<ol class="toc">
+  <li>About this radio and this manual</li>
+  <li>Controls</li>
+  <li>Power-on and the main screen</li>
+  <li>Tuning</li>
+  <li>Modes, filters, AGC, attenuator, BFO and squelch</li>
+  <li>VFOs, CB channels and memories</li>
+  <li>NEW, RSSI, FM RDS and scope screens</li>
+  <li>LOCK and SLEEP</li>
+  <li>SETUP</li>
+  <li>Wi-Fi, the web page and backups</li>
+  <li>Original V4.05 hardware</li>
+  <li>Troubleshooting</li>
+  <li>Credits and licence</li>
+</ol>
+
+<h1>2. Controls</h1>
+
+<h2>Touch screen</h2>
+<p>Tap a key to press it. A key with a second action acts differently on a long touch, held for about 0.8 s: for example
+<span class="keys">A/B</span> copies the VFO when held. Tapping the header of a list or a keypad closes it.</p>
+
+<h2>Rotary encoder</h2>
+<p>The encoder has a turn and a push switch. Its gestures depend on the screen:</p>
+
+<table>
+  <tr><th>Gesture</th><th>Action</th></tr>
+  <tr><td>Turn</td><td>Tunes, or changes the adjustment that is open: volume, squelch, attenuator, dimmer, the BFO offset,
+  the FM preset, a setup row, a memory row, or a selected antenna capacitor.</td></tr>
+  <tr><td>Short press</td><td>Closes an open FM preset, dimmer or attenuator adjustment. Otherwise it cycles through
+  volume, squelch and off. On the memory screen it recalls the selected entry.</td></tr>
+  <tr><td>Double press</td><td>Seeks up, on the main, second and third pages and on NEW, RSSI and FM. Not in SSB or CW.</td></tr>
+  <tr><td>Triple press</td><td>Seeks down, under the same conditions.</td></tr>
+  <tr><td>Long press (about 1 s)</td><td>On the memory screen, switches between the memory bank and the PRESETS. On the other
+  screens, switches the BFO dialog on or off in SSB and CW.</td></tr>
+  <tr><td>Long press with a touch</td><td>Turns the screen between landscape and portrait.</td></tr>
+</table>
+
+<p>Presses count as one gesture while each one follows the last within 400 ms.</p>
+
+<h1>3. Power-on and the main screen</h1>
+
+<h2>Power-on</h2>
+<p>At power-on the splash screen shows the firmware name, the QEX Team MOD credits and the receiver detection. Holding the
+encoder switch at power-up writes the default settings and discards the touch calibration.</p>
+<p>If no Si4735 answers, the splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>. The interface then runs on
+simulated data: a signal peak every 400 kHz on FM and every 40 kHz on AM, and the RDS station name <i>DEMO</i>. Demo mode
+is what the screenshots in this manual show.</p>
+
+<h2>The main screen</h2>
+<p>The main screen is the one you use most. From the top left:</p>
+<ul>
+  <li>The band badge (for example <b>20M</b>) and the mode badge (<b>USB</b>, <b>AM</b>, <b>FM</b>, <b>LSB</b>, <b>CW-U</b>).</li>
+  <li>The frequency in large digits: in MHz for FM, SSB and the shortwave and CB bands, and in kHz for LW and MW.</li>
+  <li>The S-meter, from S1 to S9 and then +20, +40 and +60 dB, with <i>RSSI</i> and <i>SNR</i> numbers under it.</li>
+  <li>The BFO offset, with the TUNE box, when the BFO offset is not zero (SSB and CW).</li>
+  <li>The filter passband, at the right of the S-meter.</li>
+  <li>The clock, when the radio has the time from the internet (see Wi-Fi, section 10).</li>
+  <li>The key grid at the bottom.</li>
+</ul>
+
+<figure class="wide"><img src="img/main-hf-ssb-usb.png" alt="Main screen on HF, USB, 14.200 MHz" style="width:320px">
+<figcaption>Main screen on the 20 m band, USB. The keys are ATT, AGC, WIDTH and STEP, then HAM, BAND, FREQ and MODE, then
+BFO, MUTE, AF and NEXT. STEP is greyed on SSB.</figcaption></figure>
+
+<div class="grid">
+  <figure><img src="img/main-fm-mono.png" alt="Main screen on FM, MONO"><figcaption>FM, mono forced by the MODE key. The
+  BFO key is greyed on FM.</figcaption></figure>
+  <figure><img class="p" src="img/main-portrait-fm.png" alt="Main screen in portrait, FM"><figcaption>Portrait screen
+  (SETUP page 3, Vertical screen on), FM mono.</figcaption></figure>
+  <figure><img src="img/main-icom-theme.png" alt="Main screen on CB, ICOM theme"><figcaption>ICOM theme on the CB band.
+  The colours change; the layout does not.</figcaption></figure>
+</div>
+
+<h2>Keys of the main screen</h2>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">HAM</span></td><td>Opens the HAM RADIO BAND list (see Tuning).</td></tr>
+  <tr><td><span class="keys">BAND</span></td><td>Opens the band list.</td></tr>
+  <tr><td><span class="keys">FREQ</span></td><td>Opens the frequency keypad.</td></tr>
+  <tr><td><span class="keys">MODE</span></td><td>Opens the mode list. On FM it switches STEREO and MONO (forced mono) and shows
+  the setting on the key.</td></tr>
+  <tr><td><span class="keys">BFO</span></td><td>SSB and CW only: opens the BFO dialog (section 5).</td></tr>
+  <tr><td><span class="keys">MUTE</span></td><td>Mutes and unmutes the audio.</td></tr>
+  <tr><td><span class="keys">AF</span></td><td>Opens the volume popup. Shows the volume.</td></tr>
+  <tr><td><span class="keys">NEXT</span></td><td>Goes to the second key page (section 7 for the third).</td></tr>
+  <tr><td><span class="keys">ATT</span></td><td>Opens the attenuator popup (section 5).</td></tr>
+  <tr><td><span class="keys">AGC</span></td><td>Switches the automatic gain control off and on. Shows OFF or ON.</td></tr>
+  <tr><td><span class="keys">WIDTH</span></td><td>Opens the filter (bandwidth) list for the mode.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>Opens the tuning step list on AM and FM. Greyed on SSB, where the tuning digits are used.</td></tr>
+</table>
+
+<h1>4. Tuning</h1>
+
+<h2>Turning the dial</h2>
+<p>Turning the encoder tunes by the step of the band (AM and FM steps are set with <span class="keys">STEP</span>). Turning
+it quickly makes bigger jumps: SETUP page 9 sets the acceleration (<i>Tune accel.</i>) to LOW, MED, HIGH or OFF. A change of
+direction starts again at one step, and a fast turn stops at the band limit instead of wrapping around.</p>
+
+<h2>SSB tuning digits</h2>
+<p>On SSB, the frequency has three tuning digits: 1 kHz, 100 Hz and 10 Hz. Tap one of the three digit positions in the
+frequency readout to choose the digit the encoder steps. The box of the chosen digit is the one the encoder moves. The same choice
+is made with <span class="keys">STEP</span> on the NEW screen, which cycles 1 kHz, 100 Hz and 10 Hz.</p>
+
+<h2>The step list</h2>
+<p>On FM the <span class="keys">STEP</span> key lists 100 kHz and 10 kHz. On AM it lists 1 kHz, 5 kHz, 9 kHz and 10 kHz.
+The chosen step is shown on the key.</p>
+
+<figure><img src="img/step-list-fm.png" alt="Step list on FM"><figcaption>STEP list on FM: 100 kHz (selected) or 10 kHz.</figcaption></figure>
+
+<h2>Band list, HAM bands and the band stack</h2>
+<div class="grid">
+  <figure><img src="img/band-list.png" alt="Band list"><figcaption>BAND list: FM, LW, MW, the short-wave bands, CB and GEN.
+  The bands are the ones the receiver covers.</figcaption></figure>
+  <figure><img src="img/ham-band-list.png" alt="HAM band list"><figcaption>HAM list: NDB, 630M, 160M, 80M, 60M, 40M, 30M, 20M
+  (selected), 17M, 15M, 12M and 10M.</figcaption></figure>
+</div>
+<p>Choosing the band you are already on, in the BAND or HAM list, steps through the last three stations of that band.
+The stack is shared by both VFOs.</p>
+
+<h2>The frequency keypad</h2>
+<p>The <span class="keys">FREQ</span> key opens the keypad. Type the frequency and press <span class="keys">ENT</span> to tune to
+it:</p>
+<ul>
+  <li>Type the digits; <span class="keys">DEL</span> removes the last digit, <span class="keys">CE</span> clears the entry,
+  and <span class="keys">BACK</span> (or a tap on the header) closes the keypad without tuning.</li>
+  <li>FM is typed in MHz, for example <code>95.3</code>.</li>
+  <li>HF (below 153) is typed in MHz, for example <code>14.2</code> for 14.200 MHz. Values of 153 and up are kHz, for example
+  <code>1008</code> for 1008 kHz on MW.</li>
+  <li>An entry outside the receiver's bands is refused: the keypad shows a message and a beep, then closes after about a second.</li>
+</ul>
+
+<figure><img src="img/freq-keypad.png" alt="Frequency keypad" style="width:210px"><figcaption>The FREQUENCY keypad.</figcaption></figure>
+
+<h1>5. Modes, filters, AGC, attenuator, BFO and squelch</h1>
+
+<h2>Mode</h2>
+<p>On every band except FM the <span class="keys">MODE</span> key opens the mode list: LSB, USB, AM and CW-U. The key shows the
+current mode. Each band has a preferred mode, which the radio selects when you change band.</p>
+
+<div class="grid">
+  <figure><img src="img/mode-list-ssb.png" alt="Mode list on SSB"><figcaption>MODE list on HF, USB selected.</figcaption></figure>
+  <figure><img class="p" src="img/mode-list-portrait.png" alt="Mode list in portrait"><figcaption>MODE list in portrait.</figcaption></figure>
+</div>
+
+<h2>Filter (WIDTH)</h2>
+<p>The <span class="keys">WIDTH</span> key opens the filter list of the mode. The widths are:</p>
+<table>
+  <tr><th>Mode</th><th>Widths</th></tr>
+  <tr><td>SSB (LSB, USB, CW)</td><td>0.5, 1.0, 1.2, 2.2, 3.0, 4.0 kHz</td></tr>
+  <tr><td>AM</td><td>1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 6.0 kHz</td></tr>
+  <tr><td>FM</td><td>AUTO, 110, 84, 60, 40 kHz</td></tr>
+</table>
+
+<div class="grid">
+  <figure><img src="img/filter-list-ssb.png" alt="Filter list on SSB"><figcaption>WIDTH list on SSB, 2.2 kHz selected.</figcaption></figure>
+</div>
+
+<h2>AGC and the attenuator (ATT)</h2>
+<p><span class="keys">AGC</span> switches the automatic gain control off and on. With AGC on, the chip sets the gain itself.</p>
+<p><span class="keys">ATT</span> opens the attenuator popup. Turn the encoder to set the attenuation, from 0 up to the
+maximum of the mode. The popup closes with a short press of the encoder or with another key.</p>
+<div class="note">
+  <b>Stored attenuation.</b> With AGC off, opening the ATT popup applies the stored attenuation value at once, and the
+  attenuator takes over the gain control from then on. Set the value you want in the popup before you rely on it.
+</div>
+
+<div class="grid">
+  <figure><img src="img/att-adjust.png" alt="ATT popup"><figcaption>ATT popup, value 2, with AGC OFF.</figcaption></figure>
+  <figure><img src="img/volume-adjust.png" alt="AF volume popup"><figcaption>AF popup: the volume, 42.</figcaption></figure>
+  <figure><img src="img/squelch-adjust.png" alt="SQL squelch popup"><figcaption>SQL popup, on page 2: the squelch
+  level, 0 here.</figcaption></figure>
+</div>
+
+<h2>BFO (SSB and CW)</h2>
+<p>The <span class="keys">BFO</span> key opens the BFO dialog. It moves the offset of the receiver's beat oscillator, from
+-999 Hz to +999 Hz. Use <b>-</b> and <b>+</b>, or turn the encoder, to move the offset. The key in the middle shows the step
+and cycles 1 Hz, 10 Hz and 25 Hz. <span class="keys">CLOSE</span>, or a short press of the encoder, closes the dialog.</p>
+<p>While the offset is not zero, the main screen shows it as <i>BFO +30 Hz</i> beside the TUNE box. A long press of the
+encoder (about 1 s) switches the dialog on or off too.</p>
+
+<figure><img src="img/bfo-dialog-ssb.png" alt="BFO dialog" style="width:210px"><figcaption>BFO dialog: offset +30 Hz, step 1 Hz.</figcaption></figure>
+
+<h2>Volume, mute and squelch</h2>
+<ul>
+  <li><span class="keys">AF</span> opens the volume popup. The encoder turns the volume. The popup closes on its own after
+  about 30 s without a turn.</li>
+  <li><span class="keys">MUTE</span> toggles the audio mute.</li>
+  <li><span class="keys">SQL</span> (page 2) opens the squelch popup. Its level is shown on the key. It also closes after about 30 s
+  without a turn.</li>
+  <li>A short press of the encoder cycles through the volume popup, the squelch popup and off.</li>
+</ul>
+
+<h1>6. VFOs, CB channels and memories</h1>
+
+<h2>VFO A and VFO B</h2>
+<p>There are two VFOs. Each keeps its own band, frequency, mode, step, filter width and BFO. The letter at the left of the
+S-meter, and the VFO badges of the NEW screen, show which one is in use.</p>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">A/B</span>, tap</td><td>Changes to the other VFO.</td></tr>
+  <tr><td><span class="keys">A/B</span>, hold (about 0.8 s)</td><td>Copies the VFO in use to the other one.</td></tr>
+  <tr><td><span class="keys">A=B</span></td><td>The same copy, as a key.</td></tr>
+</table>
+<p>The <span class="keys">A/B</span> and <span class="keys">A=B</span> keys are on the third key page and on the NEW screen.</p>
+
+<h2>Recall (double tap)</h2>
+<p>Two taps on the S-meter and frequency area, within 0.5 s, make a double tap. The first double tap stores the current station
+as the recall station. Each later double tap swaps the current station with the recall station.</p>
+
+<h2>CB channels</h2>
+<p>On the CB band the <span class="keys">CB</span> key of the NEW screen shows the channel number in place of the frequency,
+and the encoder steps through the channels. Press the key again to see the frequency. Between two channels the readout is
+<code>--</code>, and the first detent goes to the channel in that direction. SETUP page 1 chooses the channel grid:</p>
+<table>
+  <tr><th>Grid</th><th>Channels</th></tr>
+  <tr><td>40</td><td>1 to 40, 26.965 to 27.405 MHz (FCC and CEPT)</td></tr>
+  <tr><td>EU</td><td>The 40, and the German 41 to 80, 26.565 to 26.955 MHz</td></tr>
+  <tr><td>BR</td><td>80 channels, 26.965 to 27.855 MHz (ANATEL Resolução 444/2006, table 1)</td></tr>
+</table>
+<p>The Brazilian table comes from a resolution that has since been revoked; no newer channel table was found. Check it
+against the current rules of your country.</p>
+
+<div class="grid">
+  <figure><img src="img/cb-on-main.png" alt="Main screen on CB"><figcaption>Main screen on the CB band, AM 27.025 MHz.</figcaption></figure>
+  <figure><img src="img/cb-on-rssi.png" alt="RSSI screen on CB"><figcaption>RSSI screen on the CB band.</figcaption></figure>
+</div>
+
+<h2>Memories</h2>
+<p>The memory bank has named entries. <span class="keys">M-LIST</span> on the second page opens the memory list. Each row
+shows the number, the name, the frequency, the band and the mode. A tap on a row, or the encoder, recalls it. Keys:</p>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">NAME</span></td><td>Edits the name and frequency of the selected entry. In the editor it becomes <span class="keys">OK</span> and saves.</td></tr>
+  <tr><td><span class="keys">STORE</span></td><td>Stores the current station in the selected row and opens the name editor. Turn the encoder to choose each character; a short press moves the cursor to the next place. In the editor, <span class="keys">ERASE</span> blanks the character at the cursor, or steps back when it is already blank. <span class="keys">OK</span> saves it, and <span class="keys">CANCEL</span> leaves it unsaved.</td></tr>
+  <tr><td><span class="keys">ERASE</span></td><td>Asks for confirmation: <span class="keys">OK</span> erases the entry, <span class="keys">CANCEL</span> keeps it. In an empty row there is nothing to erase.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Returns to the second key page. In an edit or a delete it cancels that first.</td></tr>
+</table>
+<p>A long press of the encoder (about 1 s) on the memory screen switches between the memory bank and the PRESETS, the
+built-in station lists. The name, store and erase keys work only on the memory bank.</p>
+
+<div class="grid">
+  <figure><img src="img/memory-list.png" alt="Memory channel list"><figcaption>MEMORY CH LIST with NAME, STORE, ERASE and BACK.</figcaption></figure>
+  <figure><img src="img/memory-name-editor.png" alt="Memory name editor"><figcaption>The name editor: OK and CANCEL replace NAME and BACK.
+  This shot was cancelled, nothing was stored.</figcaption></figure>
+</div>
+
+<h1>7. NEW, RSSI, FM RDS and scope screens</h1>
+
+<h2>The third key page</h2>
+<p>The <span class="keys">NEXT</span> key on the second page opens the third page. It holds <span class="keys">NEW</span>,
+<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">FM RDS</span> and <span class="keys">BACK</span>. <span class="keys">BACK</span> returns to the main screen.
+<span class="keys">FM RDS</span> is greyed out, and does nothing, when the band is not FM.</p>
+
+<figure><img src="img/key-page-3.png" alt="Third key page" style="width:210px"><figcaption>The third key page on SSB: FM RDS is greyed out.</figcaption></figure>
+
+<h2>The second key page</h2>
+<p>The second page holds <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
+<span class="keys">DIMMER</span>, <span class="keys">UP &gt;&gt;</span>, <span class="keys">SCOPE</span>, <span class="keys">M-LIST</span>,
+<span class="keys">SETUP</span>, <span class="keys">&lt;&lt; DOWN</span>, <span class="keys">LOCK</span>, <span class="keys">INFO</span>
+and <span class="keys">NEXT</span>.</p>
+
+<div class="grid">
+  <figure><img src="img/key-page-2.png" alt="Second key page"><figcaption>The second key page, on SSB.</figcaption></figure>
+  <figure><img src="img/info.png" alt="INFO screen"><figcaption>INFO: a tap closes it. It shows the mode, RSSI, SNR, the
+  filter widths, step, EEPROM and memory use, and the supply.</figcaption></figure>
+</div>
+
+<h2>NEW screen</h2>
+<p><span class="keys">NEW</span> on the third page opens the NEW screen. It has a needle S-meter, both VFOs with their badges, boxes
+for ATT, AGC, WIDTH and STEP, the filter passband, and two pages of keys. <span class="keys">NEXT</span> changes the page and
+<span class="keys">BACK</span> returns to the third key page.</p>
+<ul>
+  <li>Page 1: <span class="keys">A/B</span>, <span class="keys">A=B</span>, <span class="keys">CB</span> (greyed off the CB band), <span class="keys">FREQ</span>, <span class="keys">HAM</span>, <span class="keys">BAND</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+  <li>Page 2: <span class="keys">MODE</span>, <span class="keys">WIDTH</span>, <span class="keys">STEP</span>, <span class="keys">BFO</span>, <span class="keys">ATT</span>, <span class="keys">AGC</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+</ul>
+<p>The needle reads S1 to S9, then +20, +40 and +60 dB. In SSB the BFO offset shows under the meter.</p>
+
+<div class="grid">
+  <figure><img src="img/new-page-1.png" alt="NEW screen page 1"><figcaption>NEW, page 1, on SSB.</figcaption></figure>
+  <figure><img src="img/new-page-2.png" alt="NEW screen page 2"><figcaption>NEW, page 2.</figcaption></figure>
+  <figure><img class="p" src="img/new-page-1-portrait.png" alt="NEW screen page 1 in portrait"><figcaption>NEW, page 1, portrait.</figcaption></figure>
+  <figure><img src="img/new-icom-page-1.png" alt="NEW screen on CB, ICOM theme"><figcaption>NEW on CB, ICOM theme. The CB key is lit.</figcaption></figure>
+</div>
+
+<h2>RSSI screen</h2>
+<p><span class="keys">RSSI</span> on the third page opens the RSSI screen: the needle S-meter with RSSI and SNR numbers, a large
+frequency with the mode and the recall frequency, boxes for ATT, AGC, WIDTH and STEP, and a graph of RSSI (cyan) and SNR
+(orange) over time. The history stays while you are on other screens and is lost at power-off.</p>
+
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>The time window of the graph: 30, 60, 120 or 300 s.</td></tr>
+  <tr><td><span class="keys">SPEED</span></td><td>The needle response: FAST or SLOW.</td></tr>
+  <tr><td><span class="keys">HOLD</span></td><td>Freezes the graph.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Returns to the third key page.</td></tr>
+</table>
+<p>The encoder tunes as it does on the main screen. SPAN, SPEED and HOLD are not saved.</p>
+
+<figure><img src="img/rssi-screen.png" alt="RSSI screen" style="width:210px"><figcaption>RSSI screen on SSB, with the graph of RSSI and SNR.</figcaption></figure>
+
+<h2>FM RDS screen</h2>
+<p>On FM, <span class="keys">FM RDS</span> on the third page opens the FM screen. It is the RSSI screen with the RDS data of
+the station in place of the needle S-meter:</p>
+<ul>
+  <li>The station name (PS), large, at the top.</li>
+  <li>The radio text (RT), wrapped over up to three lines, and scrolled when it needs more.</li>
+  <li>The programme type (PTY) as a word, the PI code, and the clock and date that the station sends.</li>
+  <li>A <b>SYNC</b> badge while RDS is synchronised, and <b>STEREO</b> or <b>MONO</b>.</li>
+</ul>
+<p>A field with nothing received yet shows <code>--</code>. RDS is switched on and off with the <span class="keys">RDS</span>
+key on the second page. With RDS off the screen shows <i>RDS OFF</i> and no data. The data is cleared when the frequency or the band changes.</p>
+
+<div class="note">
+  <b>Only confirmed data is shown.</b> The station name appears once it has been received whole twice in a row, so that a
+  station that scrolls messages does not give mixed names. In a weak signal the name of a scrolling station may never appear,
+  and the radio text can take a minute or more. Accented letters are shown without their accents. A short loss of signal
+  keeps the data; it is cleared 20 s after the last usable group. The FM screen closes to the main screen when the band
+  changes to another one.
+</div>
+
+<div class="grid">
+  <figure><img src="img/fm-rds-landscape.png" alt="FM RDS screen"><figcaption>FM RDS screen with RDS data (demo values).</figcaption></figure>
+  <figure><img src="img/fm-rds-off-landscape.png" alt="FM RDS screen with RDS off"><figcaption>FM RDS screen with RDS OFF.</figcaption></figure>
+  <figure><img class="p" src="img/fm-rds-portrait.png" alt="FM RDS screen in portrait"><figcaption>FM RDS screen, portrait.</figcaption></figure>
+</div>
+
+<h2>Band scope</h2>
+<p><span class="keys">SCOPE</span> on the second page opens the band scope: a sweep of the band around the frequency, with the
+readouts of the step, the mode, and the RSSI and SNR at the cursor. Keys:</p>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>Zooms the span in steps.</td></tr>
+  <tr><td><span class="keys">STOP</span></td><td>Pauses and resumes the sweep.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>On AM and FM, opens the step list. On SSB it changes the BFO step (1, 10, 25 Hz) while the BFO dialog is open; otherwise it is greyed out.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Returns to the second key page.</td></tr>
+</table>
+
+<figure><img src="img/scope.png" alt="Band scope" style="width:210px"><figcaption>Band scope on 20 m, with SPAN, STOP, STEP (greyed on SSB) and BACK.</figcaption></figure>
+
+<h1>8. LOCK and SLEEP</h1>
+
+<h2>LOCK</h2>
+<p><span class="keys">LOCK</span> on the second page locks the screen and the encoder with one tap. The key lights and shows
+<i>LOCK ON</i>, and the page stays. While locked:</p>
+<ul>
+  <li>Touches elsewhere, turns and presses of the encoder do nothing.</li>
+  <li>The radio goes on playing, the readouts go on updating, and the web page can still control the radio.</li>
+  <li>The screen saver and the display light still run, and the touch or turn that wakes the screen does only that.</li>
+</ul>
+<p><b>To unlock, hold LOCK for 5 seconds</b> without lifting your finger. The radio beeps (if the beeper is on) and the key
+shows <i>LOCK OFF</i> again. The lock is not saved: after a power cycle the radio is unlocked.</p>
+
+<div class="grid">
+  <figure><img src="img/lock-active-landscape.png" alt="Second key page with LOCK ON"><figcaption>Second page with LOCK ON.</figcaption></figure>
+  <figure><img class="p" src="img/lock-active-portrait.png" alt="Second key page with LOCK ON, portrait"><figcaption>The same, portrait.</figcaption></figure>
+</div>
+
+<h2>SLEEP</h2>
+<p><span class="keys">SLEEP</span> on the third page puts the ESP32 into light sleep, to reduce the noise it adds to the
+reception. The radio goes on playing. The screen the key was used on (main, NEW, RSSI or FM) stays on the panel, frozen, with
+the backlight at full brightness.</p>
+<ul>
+  <li>A touch, a turn of the encoder or a press of its switch wakes the radio, and does nothing else.</li>
+  <li>While it sleeps the squelch, RDS, clock and readouts stand still, and Wi-Fi is off. Wi-Fi comes back on wake.</li>
+  <li>On the original radio the touch and the encoder button have no wake line: the ESP32 checks them ten times a second,
+  so hold the touch or the button briefly. See section 11.</li>
+</ul>
+<p>After a power cycle, NEW, RSSI and FM come back if they were open (FM only when the radio starts on FM). Any other screen
+returns to the main screen.</p>
+
+<h1>9. SETUP</h1>
+
+<p>Open SETUP with the <span class="keys">SETUP</span> key on the second page. The title shows the page, for example
+<i>SI473X 1/12</i>. The keys at the bottom:</p>
+<ul>
+  <li><span class="keys">PREV</span> and <span class="keys">NEXT</span> change the page.</li>
+  <li>A tap on an option toggles it, or opens its list. Some rows are changed differently: for an antenna capacitor, tap its
+  row and turn the encoder (AUTO, then 1 to 6143), and tap the row again to give the encoder back.</li>
+  <li><span class="keys">RESET</span> asks <i>MENU CLEAR?</i>. With <span class="keys">YES</span> it puts all the SETUP options back to
+  their defaults, Wi-Fi off included. The memories and the touch calibration are not changed.</li>
+  <li><span class="keys">BACK</span> returns to the second key page.</li>
+</ul>
+<p>Every change applies at once and is saved at once. A change of <i>Vertical screen</i> first asks with <span class="keys">OK</span>
+and <span class="keys">CANCEL</span>. Every option can be set in any band and mode: one that belongs to another band or mode
+applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
+
+<h2>Pages</h2>
+<table>
+  <tr><th>Page</th><th>Options</th></tr>
+  <tr><td>1 SI473X</td><td>FM start 64 MHz (ON/OFF), Seek AM 1 kHz (ON/OFF), CB channels (grid 40, EU or BR)</td></tr>
+  <tr><td>2 USAGE</td><td>RDS only FM button, Memory in preset, Theme (YAESU or ICOM), UTC offset (-12 to +14, default -3)</td></tr>
+  <tr><td>3 DISPLAY</td><td>Screen saver, Display light off, Saver time in min, Vertical screen</td></tr>
+  <tr><td>4 SCOPE</td><td>Minimum span, Maximum span, Auto span, Scope accuracy</td></tr>
+  <tr><td>5 HARDWARE</td><td>Calibrate touch (&gt;), Battery show, Beeper On, Dimmer disabled</td></tr>
+  <tr><td>6 TUNING</td><td>Ant. cap MW/LW and SW (AM and SSB), AVC max gain (AM and SSB), AM line filter (AM)</td></tr>
+  <tr><td>7 AUDIO</td><td>AM soft mute and its SNR threshold (AM and SSB), FM soft mute, FM de-emphasis (50 or 75 us)</td></tr>
+  <tr><td>8 SEEK</td><td>SNR and RSSI thresholds of the FM and AM seek</td></tr>
+  <tr><td>9 STEPS/ANT</td><td>MW seek step (9 or 10 kHz), FM seek step (100, 200 or 50 kHz), Tune accel. (MED, HIGH, OFF or LOW), Ant switch</td></tr>
+  <tr><td>10 WI-FI</td><td>Wi-Fi on or off, the stored network (SSID and Password, which open a keyboard), and Status (the status window). See section 10.</td></tr>
+  <tr><td>11 WI-FI NAME</td><td>The radio's name on the network, as <i>name.local</i>. See section 10.</td></tr>
+  <tr><td>12 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
+</table>
+
+<h2>The pages on screen</h2>
+<div class="grid">
+  <figure><img src="img/setup-page-01.png" alt="SETUP page 1"><figcaption>1 SI473X</figcaption></figure>
+  <figure><img src="img/setup-page-02.png" alt="SETUP page 2"><figcaption>2 USAGE</figcaption></figure>
+  <figure><img src="img/setup-page-03.png" alt="SETUP page 3"><figcaption>3 DISPLAY</figcaption></figure>
+  <figure><img src="img/setup-page-04.png" alt="SETUP page 4"><figcaption>4 SCOPE</figcaption></figure>
+  <figure><img src="img/setup-page-05.png" alt="SETUP page 5"><figcaption>5 HARDWARE</figcaption></figure>
+  <figure><img src="img/setup-page-06.png" alt="SETUP page 6"><figcaption>6 TUNING</figcaption></figure>
+  <figure><img src="img/setup-page-07.png" alt="SETUP page 7"><figcaption>7 AUDIO</figcaption></figure>
+  <figure><img src="img/setup-page-08.png" alt="SETUP page 8"><figcaption>8 SEEK</figcaption></figure>
+  <figure><img src="img/setup-page-09.png" alt="SETUP page 9"><figcaption>9 STEPS/ANT</figcaption></figure>
+  <figure><img src="img/setup-page-10-wifi.png" alt="SETUP page 10, Wi-Fi"><figcaption>10 WI-FI (the network row is masked)</figcaption></figure>
+  <figure><img src="img/setup-page-11.png" alt="SETUP page 11"><figcaption>11 WI-FI NAME</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP page 12"><figcaption>12 RESET</figcaption></figure>
+</div>
+
+<h2>Theme</h2>
+<p>SETUP page 2, <i>Theme</i>, switches the colours of every screen and dialog between <b>YAESU</b> (the default) and
+<b>ICOM</b>. It applies at once. The web page has its own dark and light theme and does not follow the radio.</p>
+
+<h2>Vertical screen</h2>
+<p>Page 3, <i>Vertical screen</i>, turns the display to portrait (240 by 320). The dialog asks first. <span class="keys">OK</span>
+switches; <span class="keys">CANCEL</span> keeps the landscape screen. A long press of the encoder with a touch on the
+screen switches the orientation at once, without the dialog.</p>
+
+<div class="grid">
+  <figure><img src="img/vertical-screen-dialog.png" alt="Switch to portrait dialog"><figcaption>SWITCH TO PORTRAIT?</figcaption></figure>
+  <figure><img class="p" src="img/vertical-screen-dialog-portrait.png" alt="Switch to landscape dialog, portrait"><figcaption>SWITCH TO LANDSCAPE?, in portrait.</figcaption></figure>
+</div>
+
+<h2>Touch calibration</h2>
+<p>Resistive panels differ. If touches land off target, use <i>Calibrate touch</i> on page 5 (SETUP &gt; HARDWARE). Touch the four
+crosses in turn: the screen shows <i>Touch the cross 1/4</i> and the encoder cancels. A cross you miss keeps the old values.
+The result is stored and survives a factory reset. Holding the encoder switch at power-up discards it.</p>
+
+<figure><img src="img/touch-calibration-step-1.png" alt="Touch calibration, first cross" style="width:210px"><figcaption>Calibration, first cross. Shown cancelled: nothing was saved.</figcaption></figure>
+
+<h2>When settings are saved</h2>
+<ul>
+  <li>SETUP options, stereo or mono, RDS, the VFO swap and memories are saved at once.</li>
+  <li>Other changes (frequency, volume, band and so on, from the radio or the web page) are saved 10 seconds after the last
+  one, so the flash is not written while the dial turns. <b>Switching off within those 10 seconds loses them.</b></li>
+</ul>
+
+<h1>10. Wi-Fi, the web page and backups</h1>
+
+<p>Wi-Fi is <b>off by default</b>, and while it is off nothing of the network stack runs. Turn it on in
+<b>SETUP &gt; WI-FI</b> (page 10).</p>
+
+<h2>First access</h2>
+<ol>
+  <li>Turn Wi-Fi on. A status window shows the state, the network and the address. <i>Status</i> on the same page reopens
+  it. With no saved network, the radio opens its access point <code>si473x-setup</code> with the WPA2 password
+  <b>12345678</b>. That password is public.</li>
+  <li>Join <code>si473x-setup</code> with a phone or a computer, and open <code>http://192.168.4.1</code>. The device may warn
+  that this network has no internet access: stay on it.</li>
+  <li>On the <b>Wi-Fi</b> tab of the page, tap <b>Scan for networks</b>, pick your network, type its password and tap
+  <b>Save and connect</b>.</li>
+  <li>Go back to your own network and open <code>http://si473x.local</code>. If your device does not resolve <code>.local</code>
+  names, use the IP address from the radio's status window.</li>
+</ol>
+
+<figure><img src="img/wifi-status-window.png" alt="Wi-Fi status window" style="width:210px"><figcaption>Wi-Fi status window (network and address masked).</figcaption></figure>
+
+<h2>The address</h2>
+<p><code>si473x</code> is the default name. Change it on SETUP page 11 (<i>WI-FI NAME</i>): tap the address row, and the keyboard
+titled <i>Address (name.local)</i> opens. You can also change it in <b>Radio address</b> on the Wi-Fi tab of the page. Use 1 to 32 letters, digits and hyphens,
+none at either end. A typed <code>.local</code> is dropped. Wi-Fi restarts, and the page is then at <code>http://&lt;name&gt;.local</code>.
+The access point keeps its name, <code>si473x-setup</code>. <i>Reset to factory</i> returns the name to <code>si473x</code>.</p>
+
+<div class="grid">
+  <figure><img src="img/wifi-name-keyboard.png" alt="Keyboard for the radio address"><figcaption>The keyboard for the radio address.</figcaption></figure>
+</div>
+
+<h2>Network on the radio</h2>
+<p>The network can also be typed on the radio: <b>SSID</b> and <b>Password</b> on SETUP page 10 open a keyboard. <b>SHOW</b> reveals
+the password while you type. A stored password is never shown.</p>
+
+<h2>Clock</h2>
+<p>Once the radio has joined a network it reads the time from the internet (NTP) and shows a clock on the main pages, in the
+UTC offset of SETUP page 2 (default -3). The clock stays after Wi-Fi is turned off, until power-off. Without a synchronised
+time there is no clock.</p>
+
+<h2>Reconnection</h2>
+<p>If the saved network cannot be joined within 15 s, or is lost for 30 s, the radio opens the access point again. While
+nobody is connected to it, it tries the saved network every two minutes. Wi-Fi is turned off by the RESET key of SETUP
+(<i>MENU CLEAR?</i>, see section 9), and <i>Reset to factory</i> also erases the saved network and its password.</p>
+
+<h2>The web page</h2>
+<p>The page works on phones and computers, in a dark and a light theme (the button at the top right). Its tabs:</p>
+<table>
+  <tr><th>Tab</th><th>Does</th></tr>
+  <tr><td>Radio</td><td>Frequency (MHz for FM and up to 30 MHz, otherwise kHz), tuning, seek, band, mode, step, filter bandwidth,
+  volume, mute, AGC and the attenuator.</td></tr>
+  <tr><td>Stations</td><td>Lists the memory bank. Stores, edits, deletes and tunes to a station.</td></tr>
+  <tr><td>Backup</td><td>Downloads and imports the stations and the settings.</td></tr>
+  <tr><td>Wi-Fi</td><td>Shows the connection, scans for networks and joins one. Sets the radio address.</td></tr>
+</table>
+<p>The page follows every change made on the radio, and the radio follows the page. While the radio waits for a YES or is
+calibrating the touch, the page's changes are answered "the radio is busy".</p>
+
+<div class="grid">
+  <figure class="wide"><img class="web" src="img/web-radio-dark-mobile.png" alt="Web page, Radio tab, phone, dark theme" style="width:150px"><figcaption>Radio tab on a phone, dark theme.</figcaption></figure>
+  <figure><img src="img/web-stations-light-desktop.png" alt="Web page, Stations tab, computer, light theme"><figcaption>Stations tab, computer, light theme.</figcaption></figure>
+  <figure><img src="img/web-backup-dark-desktop.png" alt="Web page, Backup tab, dark theme"><figcaption>Backup tab, computer, dark theme.</figcaption></figure>
+  <figure><img src="img/web-wifi-light-desktop.png" alt="Web page, Wi-Fi tab, computer, light theme"><figcaption>Wi-Fi tab, computer, light theme. The network and the address are masked.</figcaption></figure>
+  <figure><img src="img/web-wifi-dark-mobile.png" alt="Web page, Wi-Fi tab, phone, dark theme" style="width:150px"><figcaption>Wi-Fi tab, phone, dark theme.</figcaption></figure>
+  <figure><img src="img/web-radio-light-desktop.png" alt="Web page, Radio tab, computer, light theme"><figcaption>Radio tab, computer, light theme.</figcaption></figure>
+</div>
+<p class="credit">The web page screenshots come from a test server with sample data: the station names are sample names, and no password is shown.</p>
+
+<h2>Backup files</h2>
+<p>Both backups are JSON files:</p>
+<ul>
+  <li><b>Stations</b> (<code>si473x-stations.json</code>): the used slots of the memory bank. An import <b>replaces the whole bank</b>: slots that are not in the file are emptied.</li>
+  <li><b>Settings</b> (<code>si473x-settings.json</code>): the stored settings and the Si4735 options. An import writes them and restarts the radio. The Wi-Fi network, its password and the touch calibration are not in the file.</li>
+</ul>
+<p>A file is checked as a whole (format, version and every value) before anything is written. A bad file changes nothing.</p>
+
+<h2>Security</h2>
+<ul>
+  <li>The page has <b>no login</b>. Anyone on the same network can control the radio, read and replace its stations and
+  settings, and change the network it joins. Use it on a network you trust.</li>
+  <li>The page is plain HTTP. A Wi-Fi password typed on the page travels unencrypted inside your network.</li>
+  <li>The access point password is public (<code>12345678</code>). While the access point is open, anyone in range can join
+  it and control the radio. Turn Wi-Fi off when you are not using it.</li>
+  <li>Other web sites open in your browser cannot drive the radio: requests must carry the radio's own name or address,
+  and changes must be sent as JSON.</li>
+  <li>The Wi-Fi password is never returned by the page and never written to a backup.</li>
+  <li>Wi-Fi may add noise to weak signals, on LW, MW and SW above all. Turn it off when you do not need it.</li>
+</ul>
+
+<h1>11. Original V4.05 hardware</h1>
+
+<p>The <code>original</code> build runs this firmware on the radio board that the V4.05 sketch was written for. It is not a
+CYD: its pins and its display are different, and the build is selected separately. The full pin table is in the main README
+(section Original radio). The main differences are:</p>
+
+<table>
+  <tr><th>Topic</th><th>On the original hardware</th></tr>
+  <tr><td>Screenshots</td><td>None in this manual: the original board cannot be read back for screen dumps.</td></tr>
+  <tr><td>Interface</td><td>English only. The retro dial interface and its button are gone.</td></tr>
+  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The EEPROM layout changed (see the README, Settings).</td></tr>
+  <tr><td>Display</td><td>The panel cannot be read back, so screen dumps of the UI test do not work.</td></tr>
+  <tr><td>Touch and encoder button</td><td>The touch shares the display's SPI bus, and it is polled, with no interrupt line. The encoder button reads as an analog level on a divider.</td></tr>
+  <tr><td>Sleep</td><td>The ESP32 wakes ten times a second to look at the touch and the button: hold them briefly to wake it.</td></tr>
+  <tr><td>Battery</td><td>The battery reading is not updated while Wi-Fi is on; the last value stays.</td></tr>
+  <tr><td>Wi-Fi and power</td><td>Field note: Wi-Fi may reboot the board on a weak USB supply. Use a USB port or a supply that gives enough current when Wi-Fi is on. (This is the maintainer's note; the source has no code for it.)</td></tr>
+  <tr><td>Reset</td><td>After a reset while the firmware was running, the radio reset line can still be high. The board may then reset for about 9 s before it boots. Wait that long before sending serial commands.</td></tr>
+  <tr><td>Flashing</td><td>Flashing can fail with "MD5 of file does not match". <code>pio run -e original -t upload</code> forces the flash to 3.3 V first. Keep a backup of the flash before the first upload.</td></tr>
+</table>
+
+<h1>12. Troubleshooting</h1>
+
+<table>
+  <tr><th>Symptom</th><th>What to do</th></tr>
+  <tr><td>The splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>.</td><td>No receiver answers. Check the wiring of the receiver (SDA, SCL, RESET) against the main README, Pins. Without a receiver the radio stays in demo mode.</td></tr>
+  <tr><td>Touches land off target.</td><td>Calibrate the touch (SETUP page 5). Touch the four crosses.</td></tr>
+  <tr><td>The radio ignores the touch and the encoder.</td><td>LOCK may be on. Hold LOCK on the second page for 5 s.</td></tr>
+  <tr><td>Settings are lost after power-off.</td><td>Changes other than SETUP options are saved 10 s after the last change. Wait 10 s before switching off.</td></tr>
+  <tr><td>The memory bank is empty or shows the defaults.</td><td>A blank bank gets the built-in default memories. <i>Default memories</i> on SETUP page 12 loads them again, after a YES.</td></tr>
+  <tr><td>The web page does not open.</td><td>Check that Wi-Fi is on (SETUP page 10) and that the Status window shows Connected. Use the IP address from the status window if <code>.local</code> does not resolve.</td></tr>
+  <tr><td>The access point <code>si473x-setup</code> opens again.</td><td>The saved network could not be joined within 15 s, or was lost for 30 s. Check the network name and password on SETUP page 10.</td></tr>
+  <tr><td>There is no clock on the main screen.</td><td>The radio has no time yet. It needs Wi-Fi joined to a network with internet access.</td></tr>
+  <tr><td>No RDS name, or it takes a long time.</td><td>Weak signals and scrolling stations need time (section 7). Check the RDS key on the second page is ON.</td></tr>
+  <tr><td>Noise on LW, MW or SW.</td><td>Wi-Fi adds noise to weak signals. Turn Wi-Fi off in SETUP page 10.</td></tr>
+  <tr><td>The screen is blank or the colours are wrong.</td><td>The firmware is for the ILI9341 panel. A CYD with an ST7789 panel is not supported.</td></tr>
+</table>
+
+<h1>13. Credits and licence</h1>
+
+<p>This project is licensed under the GNU General Public License v3.0 (see the LICENSE file). The licence does not cover the
+SSB patch in <code>include/patch_full.h</code>, nor the schematic image in <code>docs/</code>, which belongs to its author.</p>
+
+<ul>
+  <li><b>PU2CLR SI4735 Library for Arduino</b>, by Ricardo Caratti. The sketch is based on it.</li>
+  <li><b>SI4735-Radio-ESP32 touchscreen firmware</b>, by Gert Baak (PE0MGB).</li>
+  <li>Redesign by Binns (V4.0), V4.05 Dark by the QEX Team. Squelch by Lyle Hancock, RDS services by IU4ALH.</li>
+  <li>Rotary encoder class by Ben Buxton, GNU GPL v3.</li>
+  <li>SSB patch, adapted from the patch by Vadim Afonkin. The patch is not part of the library, and the library's author does not encourage commercial use of it.</li>
+  <li>Fonts Lato (Lukasz Dziedzic) and Noto Sans (Google), both under the SIL Open Font License 1.1.</li>
+  <li><b>CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+</ul>
+
+<p class="credit">QEX Team MOD. This manual describes the firmware of the lvgl branch of cyd-si473x.</p>
+
+</body>
+</html>

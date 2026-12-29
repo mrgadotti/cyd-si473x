@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>SI4735-Radio-Firmware - Benutzerhandbuch (Deutsch)</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<section class="cover">
+  <p class="title">SI4735-Radio-Firmware</p>
+  <p class="subtitle">Benutzerhandbuch</p>
+  <p class="mod">QEX Team MOD</p>
+  <p class="subtitle">ESP32 Cheap Yellow Display (CYD, ESP32-2432S028R) mit Si4735- oder Si4732-Empfänger, LVGL-Oberfläche</p>
+  <div class="note note-demo">
+    Die Bildschirmfotos in diesem Handbuch wurden auf einer Platine im <b>Demo-Modus</b> aufgenommen, ohne angeschlossenen
+    Si4735. Die Frequenzen, Signalpegel, RDS-Texte, die Uhrzeit und die Sendernamen darin sind <b>Demo-Werte</b>. Ihr Radio
+    zeigt das echte Signal.
+  </div>
+  <p class="credit">Oberfläche (LVGL), CYD-Anpassung und Webseite: PP5MGT - Marcelo Gadotti, pp5mgt@outlook.com</p>
+  <p class="credit">Frühere Arbeiten: siehe Abschnitt 13, Danksagungen und Lizenz.</p>
+</section>
+
+<h1>1. Über dieses Radio und dieses Handbuch</h1>
+
+<p>Die Firmware macht das ESP32 Cheap Yellow Display zum Bedienteil eines Si4735- (oder Si4732-) Empfängers. Sie deckt AM
+(LW, MW, KW, CB und die übrigen Bänder), FM sowie SSB (LSB, USB) und CW im Chip ab. Der Bildschirm wird mit LVGL gezeichnet
+und per Touch sowie mit einem Drehgeber mit Drucktaste bedient.</p>
+
+<p>Dieses Handbuch beschreibt den Zweig <code>lvgl</code> des Projekts. Wo ein Bildschirm eine Taste zeigt, ist der
+Tastenname genau so geschrieben, wie er auf dem Bildschirm steht, in Großbuchstaben, zum Beispiel
+<span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span> oder <span class="keys">A=B</span>. Tastennamen werden
+nicht übersetzt.</p>
+
+<h2>Bildschirmfotos</h2>
+<p>Die meisten Fotos sind 320 x 240 Pixel, quer. Hochformat-Fotos (240 x 320) sind entsprechend gekennzeichnet. Es sind
+Kopien des Bildschirms der Platine, sie zeigen also die Farben des gerade verwendeten Designs.</p>
+
+<div class="note note-demo">
+  Demo-Werte: Auf den Fotos ist kein Empfänger angeschlossen. Signal, RDS-Daten, Uhrzeit und Sendernamen sind simuliert.
+  WLAN-Netzwerknamen, Adressen und Passwörter sind dort, wo sie vorkommen, unkenntlich gemacht.
+</div>
+
+<h2>Was Sie brauchen</h2>
+<ul>
+  <li>Eine CYD-Platine (ESP32-2432S028R, ILI9341-Display, resistiver Touch) und einen Si4735- oder Si4732-Empfänger, der daran
+  angeschlossen ist (siehe Abschnitt Pins in der README im Hauptverzeichnis).</li>
+  <li>Einen Drehgeber mit Schalter an den Pins der von Ihnen verwendeten Version.</li>
+  <li>Für die Webseite und die Sicherungen: ein WLAN-Netz und ein Telefon oder einen Computer in diesem Netz.</li>
+</ul>
+
+<h2>Inhalt</h2>
+<ol class="toc">
+  <li>Über dieses Radio und dieses Handbuch</li>
+  <li>Bedienelemente</li>
+  <li>Einschalten und Hauptbildschirm</li>
+  <li>Abstimmung</li>
+  <li>Betriebsarten, Filter, AGC, Dämpfung, BFO und Rauschsperre</li>
+  <li>VFOs, CB-Kanäle und Speicher</li>
+  <li>Bildschirme NEW, RSSI, FM RDS und Spektrum</li>
+  <li>LOCK und SLEEP</li>
+  <li>SETUP</li>
+  <li>WLAN, Webseite und Sicherungen</li>
+  <li>Originalhardware V4.05</li>
+  <li>Fehlerbehebung</li>
+  <li>Danksagungen und Lizenz</li>
+</ol>
+
+<h1>2. Bedienelemente</h1>
+
+<h2>Touchscreen</h2>
+<p>Tippen Sie auf eine Taste, um sie zu drücken. Eine Taste mit einer zweiten Funktion reagiert auf einen langen Druck von
+etwa 0,8 s anders: zum Beispiel kopiert <span class="keys">A/B</span> den VFO, wenn die Taste gehalten wird. Ein Tipp auf die
+Kopfzeile einer Liste oder des Frequenztastenfelds schließt es.</p>
+
+<h2>Drehgeber</h2>
+<p>Der Drehgeber hat eine Drehbewegung und einen Druckschalter. Seine Gesten hängen vom Bildschirm ab:</p>
+
+<table>
+  <tr><th>Geste</th><th>Aktion</th></tr>
+  <tr><td>Drehen</td><td>Stimmt ab oder ändert die gerade geöffnete Einstellung: Lautstärke, Rauschsperre, Dämpfung, Dimmer, den
+  BFO-Versatz, die FM-Voreinstellung, eine SETUP-Zeile, eine Speicherzeile oder einen gewählten Antennenkondensator.</td></tr>
+  <tr><td>Kurzer Druck</td><td>Schließt eine geöffnete FM-Voreinstellung, Dimmer- oder Dämpfungseinstellung. Sonst wechselt er
+  zwischen Lautstärke, Rauschsperre und aus. Auf dem Speicherbildschirm ruft er den gewählten Eintrag ab.</td></tr>
+  <tr><td>Doppeldruck</td><td>Sucht aufwärts, auf der Haupt-, zweiten und dritten Seite sowie auf NEW, RSSI und FM. Nicht bei SSB
+  oder CW.</td></tr>
+  <tr><td>Dreifachdruck</td><td>Sucht abwärts, unter denselben Bedingungen.</td></tr>
+  <tr><td>Langer Druck (etwa 1 s)</td><td>Auf dem Speicherbildschirm wechselt zwischen Speicherbank und PRESETS. Auf den anderen
+  Bildschirmen schaltet er den BFO-Dialog in SSB und CW ein oder aus.</td></tr>
+  <tr><td>Langer Druck mit Berührung</td><td>Dreht den Bildschirm zwischen Quer- und Hochformat.</td></tr>
+</table>
+
+<p>Mehrere Drücke zählen als eine Geste, solange jeder dem vorherigen innerhalb von 400 ms folgt.</p>
+
+<h1>3. Einschalten und Hauptbildschirm</h1>
+
+<h2>Einschalten</h2>
+<p>Beim Einschalten zeigt der Startbildschirm den Firmware-Namen, die Nennung des QEX Team MOD und die Erkennung des
+Empfängers. Wird der Drehgeber-Schalter beim Einschalten gedrückt gehalten, werden die Standardeinstellungen geschrieben und
+die Touch-Kalibrierung verworfen.</p>
+
+<p>Antwortet kein Si4735, zeigt der Startbildschirm <i>Si4735/32 not detected</i> und <i>DEMO MODE</i>. Die Oberfläche läuft
+dann mit simulierten Daten: ein Signalpeak alle 400 kHz auf FM und alle 40 kHz auf AM, und der RDS-Sendername <i>DEMO</i>.
+Der Demo-Modus ist das, was die Fotos in diesem Handbuch zeigen.</p>
+
+<h2>Der Hauptbildschirm</h2>
+<p>Der Hauptbildschirm ist der, den Sie am häufigsten verwenden. Von oben links:</p>
+<ul>
+  <li>Das Bandkennzeichen (zum Beispiel <b>20M</b>) und das Betriebsartkennzeichen (<b>USB</b>, <b>AM</b>, <b>FM</b>, <b>LSB</b>, <b>CW-U</b>).</li>
+  <li>Die Frequenz in großen Ziffern: in MHz für FM, SSB sowie die Kurzwellen- und CB-Bänder, in kHz für LW und MW.</li>
+  <li>Das S-Meter, von S1 bis S9 und dann +20, +40 und +60 dB, darunter die Werte <i>RSSI</i> und <i>SNR</i>.</li>
+  <li>Der BFO-Versatz mit dem Feld TUNE, wenn der BFO-Versatz nicht null ist (SSB und CW).</li>
+  <li>Der Filter-Durchlassbereich rechts neben dem S-Meter.</li>
+  <li>Die Uhrzeit, wenn das Radio sie aus dem Internet hat (siehe WLAN, Abschnitt 10).</li>
+  <li>Das Tastenfeld unten.</li>
+</ul>
+
+<figure class="wide"><img src="img/main-hf-ssb-usb.png" alt="Hauptbildschirm auf KW, USB, 14,200 MHz" style="width:320px">
+<figcaption>Hauptbildschirm im 20-m-Band, USB. Die Tasten sind ATT, AGC, WIDTH und STEP, dann HAM, BAND, FREQ und MODE, dann
+BFO, MUTE, AF und NEXT. STEP ist bei SSB ausgegraut.</figcaption></figure>
+
+<div class="grid">
+  <figure><img src="img/main-fm-mono.png" alt="Hauptbildschirm auf FM, MONO"><figcaption>FM, Mono durch die Taste MODE erzwungen.
+  Die Taste BFO ist bei FM ausgegraut.</figcaption></figure>
+  <figure><img class="p" src="img/main-portrait-fm.png" alt="Hauptbildschirm im Hochformat, FM"><figcaption>Hochformat
+  (SETUP Seite 3, Vertical screen ein), FM Mono.</figcaption></figure>
+  <figure><img src="img/main-icom-theme.png" alt="Hauptbildschirm im CB-Band, ICOM-Design"><figcaption>ICOM-Design im CB-Band.
+  Die Farben ändern sich, das Layout nicht.</figcaption></figure>
+</div>
+
+<h2>Tasten des Hauptbildschirms</h2>
+<table>
+  <tr><th>Taste</th><th>Aktion</th></tr>
+  <tr><td><span class="keys">HAM</span></td><td>Öffnet die Liste der Amateurfunkbänder (siehe Abstimmung).</td></tr>
+  <tr><td><span class="keys">BAND</span></td><td>Öffnet die Bandliste.</td></tr>
+  <tr><td><span class="keys">FREQ</span></td><td>Öffnet das Frequenztastenfeld.</td></tr>
+  <tr><td><span class="keys">MODE</span></td><td>Öffnet die Betriebsartenliste. Bei FM wechselt sie zwischen STEREO und MONO
+  (Mono erzwungen) und zeigt die Einstellung auf der Taste.</td></tr>
+  <tr><td><span class="keys">BFO</span></td><td>Nur SSB und CW: öffnet den BFO-Dialog (Abschnitt 5).</td></tr>
+  <tr><td><span class="keys">MUTE</span></td><td>Schaltet die Stummschaltung des Audios ein und aus.</td></tr>
+  <tr><td><span class="keys">AF</span></td><td>Öffnet das Lautstärke-Fenster. Zeigt die Lautstärke.</td></tr>
+  <tr><td><span class="keys">NEXT</span></td><td>Wechselt zur zweiten Tastenseite (die dritte steht in Abschnitt 7).</td></tr>
+  <tr><td><span class="keys">ATT</span></td><td>Öffnet das Dämpfungsfenster (Abschnitt 5).</td></tr>
+  <tr><td><span class="keys">AGC</span></td><td>Schaltet die automatische Verstärkungsregelung aus und ein. Zeigt OFF oder ON.</td></tr>
+  <tr><td><span class="keys">WIDTH</span></td><td>Öffnet die Filterliste (Bandbreite) der Betriebsart.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>Öffnet die Schrittweitenliste auf AM und FM. Bei SSB ausgegraut, dort werden die Abstimmstellen genutzt.</td></tr>
+</table>
+
+<h1>4. Abstimmung</h1>
+
+<h2>Drehen am Dial</h2>
+<p>Das Drehen des Drehgebers stimmt um die Schrittweite des Bandes ab (AM- und FM-Schritte werden mit <span class="keys">STEP</span>
+eingestellt). Schnelles Drehen macht größere Sprünge: SETUP Seite 9 stellt die Beschleunigung (<i>Tune accel.</i>) auf LOW,
+MED, HIGH oder OFF. Bei einem Richtungswechsel beginnt die Zählung wieder bei einem Schritt, und eine schnelle Drehung hält an
+der Bandgrenze an, statt zu springen.</p>
+
+<h2>Abstimmstellen bei SSB</h2>
+<p>Bei SSB hat die Frequenz drei Abstimmstellen: 1 kHz, 100 Hz und 10 Hz. Tippen Sie auf eine der drei Stellen in der
+Frequenzanzeige, um die Stelle zu wählen, die der Drehgeber verändert. Dieselbe Wahl trifft <span class="keys">STEP</span> auf
+dem NEW-Bildschirm, der 1 kHz, 100 Hz und 10 Hz durchschaltet.</p>
+
+<h2>Die Schrittweitenliste</h2>
+<p>Auf FM listet die Taste <span class="keys">STEP</span> 100 kHz und 10 kHz. Auf AM listet sie 1 kHz, 5 kHz, 9 kHz und 10 kHz.
+Die gewählte Schrittweite steht auf der Taste.</p>
+
+<figure><img src="img/step-list-fm.png" alt="Schrittweitenliste auf FM"><figcaption>STEP-Liste auf FM: 100 kHz (gewählt) oder 10 kHz.</figcaption></figure>
+
+<h2>Bandliste, Amateurfunkbänder und Bandspeicher</h2>
+<div class="grid">
+  <figure><img src="img/band-list.png" alt="Bandliste"><figcaption>BAND-Liste: FM, LW, MW, die Kurzwellenbänder, CB und GEN.
+  Es sind die Bänder, die der Empfänger abdeckt.</figcaption></figure>
+  <figure><img src="img/ham-band-list.png" alt="Liste der Amateurfunkbänder"><figcaption>HAM-Liste: NDB, 630M, 160M, 80M, 60M, 40M, 30M, 20M
+  (gewählt), 17M, 15M, 12M und 10M.</figcaption></figure>
+</div>
+<p>Wenn Sie in der Liste BAND oder HAM das Band wählen, in dem Sie sich bereits befinden, wird durch die letzten drei Sender
+dieses Bandes geschaltet. Der Speicher wird von beiden VFOs gemeinsam genutzt.</p>
+
+<h2>Das Frequenztastenfeld</h2>
+<p>Die Taste <span class="keys">FREQ</span> öffnet das Tastenfeld. Geben Sie die Frequenz ein und drücken Sie
+<span class="keys">ENT</span>, um darauf abzustimmen:</p>
+<ul>
+  <li>Geben Sie die Ziffern ein; <span class="keys">DEL</span> löscht die letzte Ziffer, <span class="keys">CE</span> leert die
+  Eingabe, und <span class="keys">BACK</span> (oder ein Tipp auf die Kopfzeile) schließt das Feld ohne abzustimmen.</li>
+  <li>FM wird in MHz eingegeben, zum Beispiel <code>95.3</code>.</li>
+  <li>KW (unter 153) wird in MHz eingegeben, zum Beispiel <code>14.2</code> für 14,200 MHz. Werte ab 153 sind kHz, zum
+  Beispiel <code>1008</code> für 1008 kHz auf MW.</li>
+  <li>Eine Eingabe außerhalb der Bänder des Empfängers wird abgelehnt: Das Feld zeigt eine Meldung und einen Warnton und
+  schließt nach etwa einer Sekunde.</li>
+</ul>
+
+<figure><img src="img/freq-keypad.png" alt="Frequenztastenfeld" style="width:210px"><figcaption>Das Feld FREQUENCY.</figcaption></figure>
+
+<h1>5. Betriebsarten, Filter, AGC, Dämpfung, BFO und Rauschsperre</h1>
+
+<h2>Betriebsart</h2>
+<p>Auf allen Bändern außer FM öffnet die Taste <span class="keys">MODE</span> die Betriebsartenliste: LSB, USB, AM und CW-U.
+Die Taste zeigt die aktuelle Betriebsart. Jedes Band hat eine bevorzugte Betriebsart, die das Radio bei einem Bandwechsel wählt.</p>
+
+<div class="grid">
+  <figure><img src="img/mode-list-ssb.png" alt="Betriebsartenliste bei SSB"><figcaption>MODE-Liste auf KW, USB gewählt.</figcaption></figure>
+  <figure><img class="p" src="img/mode-list-portrait.png" alt="Betriebsartenliste im Hochformat"><figcaption>MODE-Liste im Hochformat.</figcaption></figure>
+</div>
+
+<h2>Filter (WIDTH)</h2>
+<p>Die Taste <span class="keys">WIDTH</span> öffnet die Filterliste der Betriebsart. Die Bandbreiten sind:</p>
+<table>
+  <tr><th>Betriebsart</th><th>Bandbreiten</th></tr>
+  <tr><td>SSB (LSB, USB, CW)</td><td>0,5; 1,0; 1,2; 2,2; 3,0; 4,0 kHz</td></tr>
+  <tr><td>AM</td><td>1,0; 1,8; 2,0; 2,5; 3,0; 4,0; 6,0 kHz</td></tr>
+  <tr><td>FM</td><td>AUTO, 110, 84, 60, 40 kHz</td></tr>
+</table>
+
+<div class="grid">
+  <figure><img src="img/filter-list-ssb.png" alt="Filterliste bei SSB"><figcaption>WIDTH-Liste bei SSB, 2,2 kHz gewählt.</figcaption></figure>
+</div>
+
+<h2>AGC und Dämpfung (ATT)</h2>
+<p><span class="keys">AGC</span> schaltet die automatische Verstärkungsregelung aus und ein. Mit eingeschalteter AGC regelt der
+Chip die Verstärkung selbst.</p>
+<p><span class="keys">ATT</span> öffnet das Dämpfungsfenster. Drehen Sie den Drehgeber, um die Dämpfung einzustellen, von 0 bis
+zum Höchstwert der Betriebsart. Das Fenster schließt sich mit einem kurzen Druck auf den Drehgeber oder mit einer anderen Taste.</p>
+<div class="note">
+  <b>Gespeicherte Dämpfung.</b> Bei ausgeschalteter AGC wendet das Öffnen des ATT-Fensters sofort den gespeicherten
+  Dämpfungswert an, und der Dämpfer übernimmt danach die Verstärkungsregelung. Stellen Sie den gewünschten Wert im Fenster ein,
+  bevor Sie sich darauf verlassen.
+</div>
+
+<div class="grid">
+  <figure><img src="img/att-adjust.png" alt="ATT-Fenster"><figcaption>ATT-Fenster, Wert 2, bei AGC OFF.</figcaption></figure>
+  <figure><img src="img/volume-adjust.png" alt="AF-Lautstärkefenster"><figcaption>AF-Fenster: die Lautstärke, 42.</figcaption></figure>
+  <figure><img src="img/squelch-adjust.png" alt="SQL-Rauschsperrenfenster"><figcaption>SQL-Fenster auf Seite 2: der
+  Pegel der Rauschsperre, hier 0.</figcaption></figure>
+</div>
+
+<h2>BFO (SSB und CW)</h2>
+<p>Die Taste <span class="keys">BFO</span> öffnet den BFO-Dialog. Er verschiebt den Versatz des Überlagerungsoszillators des
+Empfängers, von -999 Hz bis +999 Hz. Verwenden Sie <b>-</b> und <b>+</b> oder drehen Sie den Drehgeber, um den Versatz zu
+verändern. Die Taste in der Mitte zeigt die Schrittweite und schaltet 1 Hz, 10 Hz und 25 Hz durch.
+<span class="keys">CLOSE</span> oder ein kurzer Druck auf den Drehgeber schließt den Dialog.</p>
+<p>Solange der Versatz nicht null ist, zeigt der Hauptbildschirm ihn als <i>BFO +30 Hz</i> neben dem Feld TUNE an. Ein langer
+Druck auf den Drehgeber (etwa 1 s) schaltet den Dialog ebenfalls ein oder aus.</p>
+
+<figure><img src="img/bfo-dialog-ssb.png" alt="BFO-Dialog" style="width:210px"><figcaption>BFO-Dialog: Versatz +30 Hz, Schrittweite 1 Hz.</figcaption></figure>
+
+<h2>Lautstärke, Stummschaltung und Rauschsperre</h2>
+<ul>
+  <li><span class="keys">AF</span> öffnet das Lautstärkefenster. Der Drehgeber stellt die Lautstärke ein. Das Fenster schließt
+  sich von selbst nach etwa 30 s ohne Drehung.</li>
+  <li><span class="keys">MUTE</span> schaltet die Stummschaltung um.</li>
+  <li><span class="keys">SQL</span> (Seite 2) öffnet das Fenster der Rauschsperre. Ihr Pegel steht auf der Taste. Es schließt sich
+  ebenfalls nach etwa 30 s ohne Drehung.</li>
+  <li>Ein kurzer Druck auf den Drehgeber wechselt zwischen dem Lautstärkefenster, dem Rauschsperrenfenster und aus.</li>
+</ul>
+
+<h1>6. VFOs, CB-Kanäle und Speicher</h1>
+
+<h2>VFO A und VFO B</h2>
+<p>Es gibt zwei VFOs. Jeder behält sein eigenes Band, seine Frequenz, Betriebsart, Schrittweite, Filterbreite und seinen BFO.
+Der Buchstabe links vom S-Meter und die VFO-Kennzeichen des NEW-Bildschirms zeigen, welcher gerade aktiv ist.</p>
+<table>
+  <tr><th>Taste</th><th>Aktion</th></tr>
+  <tr><td><span class="keys">A/B</span>, Tipp</td><td>Wechselt zum anderen VFO.</td></tr>
+  <tr><td><span class="keys">A/B</span>, gehalten (etwa 0,8 s)</td><td>Kopiert den aktiven VFO in den anderen.</td></tr>
+  <tr><td><span class="keys">A=B</span></td><td>Dieselbe Kopie, als Taste.</td></tr>
+</table>
+<p>Die Tasten <span class="keys">A/B</span> und <span class="keys">A=B</span> stehen auf der dritten Tastenseite und auf dem
+NEW-Bildschirm.</p>
+
+<h2>Abruf (Doppeltipp)</h2>
+<p>Zwei Tipps auf den Bereich von S-Meter und Frequenz innerhalb von 0,5 s ergeben einen Doppeltipp. Der erste Doppeltipp speichert
+den aktuellen Sender als Abrufsender. Jeder weitere Doppeltipp tauscht den aktuellen Sender mit dem Abrufsender.</p>
+
+<h2>CB-Kanäle</h2>
+<p>Im CB-Band zeigt die Taste <span class="keys">CB</span> des NEW-Bildschirms die Kanalnummer statt der Frequenz, und der
+Drehgeber schaltet durch die Kanäle. Drücken Sie die Taste erneut, um die Frequenz zu sehen. Zwischen zwei Kanälen steht
+<code>--</code>, und die erste Raste geht in die Richtung zum Kanal. SETUP Seite 1 wählt das Kanalraster:</p>
+<table>
+  <tr><th>Raster</th><th>Kanäle</th></tr>
+  <tr><td>40</td><td>1 bis 40, 26,965 bis 27,405 MHz (FCC und CEPT)</td></tr>
+  <tr><td>EU</td><td>Die 40, und die deutschen 41 bis 80, 26,565 bis 26,955 MHz</td></tr>
+  <tr><td>BR</td><td>80 Kanäle, 26,965 bis 27,855 MHz (ANATEL Resolução 444/2006, Tabelle 1)</td></tr>
+</table>
+<p>Die brasilianische Tabelle stammt aus einer Verordnung, die inzwischen aufgehoben wurde; eine neuere Kanaltabelle wurde nicht
+gefunden. Prüfen Sie die Angaben anhand der aktuellen Vorschriften Ihres Landes.</p>
+
+<div class="grid">
+  <figure><img src="img/cb-on-main.png" alt="Hauptbildschirm im CB-Band"><figcaption>Hauptbildschirm im CB-Band, AM 27,025 MHz.</figcaption></figure>
+  <figure><img src="img/cb-on-rssi.png" alt="RSSI-Bildschirm im CB-Band"><figcaption>RSSI-Bildschirm im CB-Band.</figcaption></figure>
+</div>
+
+<h2>Speicher</h2>
+<p>Die Speicherbank hat benannte Einträge. <span class="keys">M-LIST</span> auf der zweiten Seite öffnet die Speicherliste. Jede
+Zeile zeigt Nummer, Name, Frequenz, Band und Betriebsart. Ein Tipp auf die Zeile oder der Drehgeber ruft den Eintrag ab. Tasten:</p>
+<table>
+  <tr><th>Taste</th><th>Aktion</th></tr>
+  <tr><td><span class="keys">NAME</span></td><td>Bearbeitet Namen und Frequenz des gewählten Eintrags. Im Editor wird daraus <span class="keys">OK</span>, das speichert.</td></tr>
+  <tr><td><span class="keys">STORE</span></td><td>Speichert den aktuellen Sender in der gewählten Zeile und öffnet den Namenseditor. Drehen Sie den Drehgeber, um jedes Zeichen zu wählen; ein kurzer Druck setzt den Cursor auf die nächste Stelle. Im Editor leert <span class="keys">ERASE</span> das Zeichen unter dem Cursor, oder springt zurück, wenn es schon leer ist. <span class="keys">OK</span> speichert, <span class="keys">CANCEL</span> speichert nicht.</td></tr>
+  <tr><td><span class="keys">ERASE</span></td><td>Fragt nach einer Bestätigung: <span class="keys">OK</span> löscht den Eintrag, <span class="keys">CANCEL</span> behält ihn. In einer leeren Zeile gibt es nichts zu löschen.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Kehrt zur zweiten Tastenseite zurück. Bei laufender Bearbeitung oder Löschung wird zuerst diese abgebrochen.</td></tr>
+</table>
+<p>Ein langer Druck auf den Drehgeber (etwa 1 s) auf dem Speicherbildschirm wechselt zwischen der Speicherbank und den
+PRESETS, den eingebauten Senderlisten. Die Tasten für Name, Speichern und Löschen wirken nur auf die Speicherbank.</p>
+
+<div class="grid">
+  <figure><img src="img/memory-list.png" alt="Liste der Speicherkanäle"><figcaption>MEMORY CH LIST mit NAME, STORE, ERASE und BACK.</figcaption></figure>
+  <figure><img src="img/memory-name-editor.png" alt="Namenseditor des Speichers"><figcaption>Der Namenseditor: OK und CANCEL
+  ersetzen NAME und BACK. Dieses Foto wurde abgebrochen, es wurde nichts gespeichert.</figcaption></figure>
+</div>
+
+<h1>7. Bildschirme NEW, RSSI, FM RDS und Spektrum</h1>
+
+<h2>Die dritte Tastenseite</h2>
+<p>Die Taste <span class="keys">NEXT</span> auf der zweiten Seite öffnet die dritte. Sie enthält <span class="keys">NEW</span>,
+<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">FM RDS</span> und <span class="keys">BACK</span>. <span class="keys">BACK</span> führt zurück zum
+Hauptbildschirm. <span class="keys">FM RDS</span> ist ausgegraut und hat keine Wirkung, wenn das Band nicht FM ist.</p>
+
+<figure><img src="img/key-page-3.png" alt="Dritte Tastenseite" style="width:210px"><figcaption>Die dritte Tastenseite bei SSB: FM RDS ist ausgegraut.</figcaption></figure>
+
+<h2>Die zweite Tastenseite</h2>
+<p>Die zweite Seite enthält <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
+<span class="keys">DIMMER</span>, <span class="keys">UP &gt;&gt;</span>, <span class="keys">SCOPE</span>, <span class="keys">M-LIST</span>,
+<span class="keys">SETUP</span>, <span class="keys">&lt;&lt; DOWN</span>, <span class="keys">LOCK</span>, <span class="keys">INFO</span>
+und <span class="keys">NEXT</span>.</p>
+
+<div class="grid">
+  <figure><img src="img/key-page-2.png" alt="Zweite Tastenseite"><figcaption>Die zweite Tastenseite, bei SSB.</figcaption></figure>
+  <figure><img src="img/info.png" alt="INFO-Bildschirm"><figcaption>INFO: ein Tipp schließt den Bildschirm. Er zeigt Betriebsart,
+  RSSI, SNR, die Filterbreiten, die Schrittweite, die Auslastung von EEPROM und Speicher sowie die Versorgung.</figcaption></figure>
+</div>
+
+<h2>NEW-Bildschirm</h2>
+<p><span class="keys">NEW</span> auf der dritten Seite öffnet den NEW-Bildschirm. Er hat ein Zeigerinstrument als S-Meter, beide
+VFOs mit ihren Kennzeichen, Kästen für ATT, AGC, WIDTH und STEP, den Filter-Durchlassbereich und zwei Tastenseiten.
+<span class="keys">NEXT</span> wechselt die Seite, <span class="keys">BACK</span> kehrt zur dritten Tastenseite zurück.</p>
+<ul>
+  <li>Seite 1: <span class="keys">A/B</span>, <span class="keys">A=B</span>, <span class="keys">CB</span> (außerhalb des CB-Bandes ausgegraut), <span class="keys">FREQ</span>, <span class="keys">HAM</span>, <span class="keys">BAND</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+  <li>Seite 2: <span class="keys">MODE</span>, <span class="keys">WIDTH</span>, <span class="keys">STEP</span>, <span class="keys">BFO</span>, <span class="keys">ATT</span>, <span class="keys">AGC</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+</ul>
+<p>Der Zeiger liest S1 bis S9, dann +20, +40 und +60 dB. Bei SSB steht der BFO-Versatz unter dem Instrument.</p>
+
+<div class="grid">
+  <figure><img src="img/new-page-1.png" alt="NEW-Bildschirm, Seite 1"><figcaption>NEW, Seite 1, bei SSB.</figcaption></figure>
+  <figure><img src="img/new-page-2.png" alt="NEW-Bildschirm, Seite 2"><figcaption>NEW, Seite 2.</figcaption></figure>
+  <figure><img class="p" src="img/new-page-1-portrait.png" alt="NEW-Bildschirm, Seite 1, im Hochformat"><figcaption>NEW, Seite 1, Hochformat.</figcaption></figure>
+  <figure><img src="img/new-icom-page-1.png" alt="NEW-Bildschirm im CB-Band, ICOM-Design"><figcaption>NEW im CB-Band, ICOM-Design. Die Taste CB leuchtet.</figcaption></figure>
+</div>
+
+<h2>RSSI-Bildschirm</h2>
+<p><span class="keys">RSSI</span> auf der dritten Seite öffnet den RSSI-Bildschirm: das S-Meter mit Zeiger und den Zahlen RSSI
+und SNR, eine große Frequenz mit Betriebsart und Abruffrequenz, Kästen für ATT, AGC, WIDTH und STEP sowie ein Diagramm von RSSI
+(cyan) und SNR (orange) über die Zeit. Der Verlauf bleibt erhalten, während Sie auf anderen Bildschirmen sind, und geht beim
+Ausschalten verloren.</p>
+
+<table>
+  <tr><th>Taste</th><th>Aktion</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>Das Zeitfenster des Diagramms: 30, 60, 120 oder 300 s.</td></tr>
+  <tr><td><span class="keys">SPEED</span></td><td>Die Reaktion des Zeigers: FAST oder SLOW.</td></tr>
+  <tr><td><span class="keys">HOLD</span></td><td>Friert das Diagramm ein.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Kehrt zur dritten Tastenseite zurück.</td></tr>
+</table>
+<p>Der Drehgeber stimmt wie auf dem Hauptbildschirm ab. SPAN, SPEED und HOLD werden nicht gespeichert.</p>
+
+<figure><img src="img/rssi-screen.png" alt="RSSI-Bildschirm" style="width:210px"><figcaption>RSSI-Bildschirm bei SSB, mit dem Diagramm von RSSI und SNR.</figcaption></figure>
+
+<h2>FM-RDS-Bildschirm</h2>
+<p>Auf FM öffnet <span class="keys">FM RDS</span> auf der dritten Seite den FM-Bildschirm. Er ist der RSSI-Bildschirm, bei dem
+statt des Zeiger-S-Meters die RDS-Daten des Senders stehen:</p>
+<ul>
+  <li>Der Sendername (PS), groß, oben.</li>
+  <li>Der Radiotext (RT), auf bis zu drei Zeilen umbrochen und gescrollt, wenn er mehr braucht.</li>
+  <li>Die Programmart (PTY) als Wort, der PI-Code, sowie Uhrzeit und Datum, die der Sender sendet.</li>
+  <li>Ein Kennzeichen <b>SYNC</b>, solange RDS synchronisiert ist, und <b>STEREO</b> oder <b>MONO</b>.</li>
+</ul>
+<p>Ein Feld, zu dem noch nichts empfangen wurde, zeigt <code>--</code>. RDS wird mit der Taste <span class="keys">RDS</span>
+auf der zweiten Seite ein- und ausgeschaltet. Bei ausgeschaltetem RDS zeigt der Bildschirm <i>RDS OFF</i> und keine Daten. Die
+Daten werden gelöscht, wenn sich Frequenz oder Band ändern.</p>
+
+<div class="note">
+  <b>Nur bestätigte Daten werden angezeigt.</b> Der Sendername erscheint, sobald er zweimal hintereinander vollständig
+  empfangen wurde, damit ein Sender, der Meldungen durchlaufen lässt, keine gemischten Namen liefert. Bei schwachem Signal
+  erscheint der Name eines laufenden Senders unter Umständen nie, und der Radiotext kann eine Minute oder länger brauchen.
+  Akzentbuchstaben werden ohne Akzente angezeigt. Ein kurzer Signalverlust behält die Daten; sie werden 20 s nach der letzten
+  brauchbaren Gruppe gelöscht. Der FM-Bildschirm kehrt zum Hauptbildschirm zurück, wenn das Band auf ein anderes wechselt.
+</div>
+
+<div class="grid">
+  <figure><img src="img/fm-rds-landscape.png" alt="FM-RDS-Bildschirm"><figcaption>FM-RDS-Bildschirm mit RDS-Daten (Demo-Werte).</figcaption></figure>
+  <figure><img src="img/fm-rds-off-landscape.png" alt="FM-RDS-Bildschirm mit RDS aus"><figcaption>FM-RDS-Bildschirm mit RDS OFF.</figcaption></figure>
+  <figure><img class="p" src="img/fm-rds-portrait.png" alt="FM-RDS-Bildschirm im Hochformat"><figcaption>FM-RDS-Bildschirm, Hochformat.</figcaption></figure>
+</div>
+
+<h2>Bandspektrum</h2>
+<p><span class="keys">SCOPE</span> auf der zweiten Seite öffnet das Bandspektrum: ein Durchlauf des Bandes um die Frequenz, mit
+den Anzeigen für Schrittweite, Betriebsart sowie RSSI und SNR am Cursor. Tasten:</p>
+<table>
+  <tr><th>Taste</th><th>Aktion</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>Zoomt den Bereich schrittweise heran.</td></tr>
+  <tr><td><span class="keys">STOP</span></td><td>Hält den Durchlauf an und setzt ihn fort.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>Auf AM und FM öffnet die Schrittweitenliste. Bei SSB ändert sie die BFO-Schrittweite (1, 10, 25 Hz), solange der BFO-Dialog offen ist; sonst ist sie ausgegraut.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Kehrt zur zweiten Tastenseite zurück.</td></tr>
+</table>
+
+<figure><img src="img/scope.png" alt="Bandspektrum" style="width:210px"><figcaption>Bandspektrum im 20-m-Band, mit SPAN, STOP, STEP (bei SSB ausgegraut) und BACK.</figcaption></figure>
+
+<h1>8. LOCK und SLEEP</h1>
+
+<h2>LOCK</h2>
+<p><span class="keys">LOCK</span> auf der zweiten Seite sperrt Bildschirm und Drehgeber mit einem Tipp. Die Taste leuchtet und
+zeigt <i>LOCK ON</i>, und die Seite bleibt. Solange gesperrt ist:</p>
+<ul>
+  <li>Tipps an anderer Stelle, Drehungen und Drucke des Drehgebers bewirken nichts.</li>
+  <li>Das Radio spielt weiter, die Anzeigen werden weiter aktualisiert, und die Webseite kann das Radio weiterhin steuern.</li>
+  <li>Der Bildschirmschoner und die Displaybeleuchtung laufen weiter, und die Berührung oder Drehung, die den Bildschirm weckt, bewirkt nur das.</li>
+</ul>
+<p><b>Zum Entsperren halten Sie LOCK 5 Sekunden gedrückt</b>, ohne den Finger abzuheben. Das Radio piept (wenn der Summer
+eingeschaltet ist), und die Taste zeigt wieder <i>LOCK OFF</i>. Die Sperre wird nicht gespeichert: Nach einem Aus- und
+Einschalten ist das Radio entsperrt.</p>
+
+<div class="grid">
+  <figure><img src="img/lock-active-landscape.png" alt="Zweite Tastenseite mit LOCK ON"><figcaption>Zweite Seite mit LOCK ON.</figcaption></figure>
+  <figure><img class="p" src="img/lock-active-portrait.png" alt="Zweite Tastenseite mit LOCK ON, Hochformat"><figcaption>Dasselbe, Hochformat.</figcaption></figure>
+</div>
+
+<h2>SLEEP</h2>
+<p><span class="keys">SLEEP</span> auf der dritten Seite versetzt den ESP32 in den Leichtschlaf, um das Rauschen zu verringern,
+das er dem Empfang hinzufügt. Das Radio spielt weiter. Der Bildschirm, von dem aus die Taste benutzt wurde (Haupt-, NEW-, RSSI-
+oder FM-Bildschirm), bleibt eingefroren auf dem Display, und die Hintergrundbeleuchtung ist voll hell.</p>
+<ul>
+  <li>Eine Berührung, eine Drehung des Drehgebers oder ein Druck auf seinen Schalter weckt das Radio und bewirkt nichts anderes.</li>
+  <li>Im Schlaf stehen Rauschsperre, RDS, Uhrzeit und Anzeigen still, und das WLAN ist aus. Das WLAN kehrt beim Wecken zurück.</li>
+  <li>Beim Originalradio haben Berührung und Drehgeber-Taster keine Wecklinie: Der ESP32 prüft beide zehnmal pro Sekunde, halten
+  Sie sie also kurz gedrückt. Siehe Abschnitt 11.</li>
+</ul>
+<p>Nach einem Aus- und Einschalten kehren die Bildschirme NEW, RSSI und FM zurück, wenn sie offen waren (FM nur, wenn das Radio
+auf FM startet). Jeder andere Bildschirm kehrt zum Hauptbildschirm zurück.</p>
+
+<h1>9. SETUP</h1>
+
+<p>Öffnen Sie SETUP mit der Taste <span class="keys">SETUP</span> auf der zweiten Seite. Der Titel zeigt die Seite, zum Beispiel
+<i>SI473X 1/12</i>. Die Tasten unten:</p>
+<ul>
+  <li><span class="keys">PREV</span> und <span class="keys">NEXT</span> wechseln die Seite.</li>
+  <li>Ein Tipp auf eine Option schaltet sie um oder öffnet ihre Liste. Einige Zeilen werden anders bedient: Für einen
+  Antennenkondensator tippen Sie auf die Zeile und drehen den Drehgeber (AUTO, dann 1 bis 6143); ein erneuter Tipp auf die
+  Zeile gibt den Drehgeber wieder frei.</li>
+  <li><span class="keys">RESET</span> fragt <i>MENU CLEAR?</i>. Mit <span class="keys">YES</span> werden alle SETUP-Optionen auf
+  ihre Standardwerte zurückgesetzt, einschließlich WLAN aus. Speicher und Touch-Kalibrierung bleiben unverändert.</li>
+  <li><span class="keys">BACK</span> kehrt zur zweiten Tastenseite zurück.</li>
+</ul>
+<p>Jede Änderung wirkt sofort und wird sofort gespeichert. Eine Änderung von <i>Vertical screen</i> fragt vorher mit
+<span class="keys">OK</span> und <span class="keys">CANCEL</span> nach. Jede Option kann in jedem Band und jeder Betriebsart
+eingestellt werden: Eine Option, die zu einem anderen Band oder einer anderen Betriebsart gehört, wirkt, wenn Sie dorthin
+wechseln. <i>DEF</i> bedeutet den üblichen Standardwert der Firmware.</p>
+
+<h2>Seiten</h2>
+<table>
+  <tr><th>Seite</th><th>Optionen</th></tr>
+  <tr><td>1 SI473X</td><td>FM start 64 MHz (ON/OFF), Seek AM 1 kHz (ON/OFF), CB channels (Raster 40, EU oder BR)</td></tr>
+  <tr><td>2 USAGE</td><td>RDS only FM button, Memory in preset, Theme (YAESU oder ICOM), UTC offset (-12 bis +14, Standard -3)</td></tr>
+  <tr><td>3 DISPLAY</td><td>Screen saver, Display light off, Saver time in min, Vertical screen</td></tr>
+  <tr><td>4 SCOPE</td><td>Minimum span, Maximum span, Auto span, Scope accuracy</td></tr>
+  <tr><td>5 HARDWARE</td><td>Calibrate touch (&gt;), Battery show, Beeper On, Dimmer disabled</td></tr>
+  <tr><td>6 TUNING</td><td>Ant. cap MW/LW und SW (AM und SSB), AVC max gain (AM und SSB), AM line filter (AM)</td></tr>
+  <tr><td>7 AUDIO</td><td>AM soft mute und dessen SNR-Schwelle (AM und SSB), FM soft mute, FM de-emphasis (50 oder 75 us)</td></tr>
+  <tr><td>8 SEEK</td><td>SNR- und RSSI-Schwellen der FM- und AM-Suche</td></tr>
+  <tr><td>9 STEPS/ANT</td><td>MW seek step (9 oder 10 kHz), FM seek step (100, 200 oder 50 kHz), Tune accel. (MED, HIGH, OFF oder LOW), Ant switch</td></tr>
+  <tr><td>10 WI-FI</td><td>WLAN ein oder aus, das gespeicherte Netz (SSID und Password, die eine Tastatur öffnen) und Status (das Statusfenster). Siehe Abschnitt 10.</td></tr>
+  <tr><td>11 WI-FI NAME</td><td>Der Name des Radios im Netz, als <i>Name.local</i>. Siehe Abschnitt 10.</td></tr>
+  <tr><td>12 RESET</td><td>Default memories und Reset to factory. Beide fragen nach einem YES und starten das Radio danach neu.</td></tr>
+</table>
+
+<h2>Die Seiten auf dem Bildschirm</h2>
+<div class="grid">
+  <figure><img src="img/setup-page-01.png" alt="SETUP Seite 1"><figcaption>1 SI473X</figcaption></figure>
+  <figure><img src="img/setup-page-02.png" alt="SETUP Seite 2"><figcaption>2 USAGE</figcaption></figure>
+  <figure><img src="img/setup-page-03.png" alt="SETUP Seite 3"><figcaption>3 DISPLAY</figcaption></figure>
+  <figure><img src="img/setup-page-04.png" alt="SETUP Seite 4"><figcaption>4 SCOPE</figcaption></figure>
+  <figure><img src="img/setup-page-05.png" alt="SETUP Seite 5"><figcaption>5 HARDWARE</figcaption></figure>
+  <figure><img src="img/setup-page-06.png" alt="SETUP Seite 6"><figcaption>6 TUNING</figcaption></figure>
+  <figure><img src="img/setup-page-07.png" alt="SETUP Seite 7"><figcaption>7 AUDIO</figcaption></figure>
+  <figure><img src="img/setup-page-08.png" alt="SETUP Seite 8"><figcaption>8 SEEK</figcaption></figure>
+  <figure><img src="img/setup-page-09.png" alt="SETUP Seite 9"><figcaption>9 STEPS/ANT</figcaption></figure>
+  <figure><img src="img/setup-page-10-wifi.png" alt="SETUP Seite 10, WLAN"><figcaption>10 WI-FI (die Netzzeile ist unkenntlich gemacht)</figcaption></figure>
+  <figure><img src="img/setup-page-11.png" alt="SETUP Seite 11"><figcaption>11 WI-FI NAME</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP Seite 12"><figcaption>12 RESET</figcaption></figure>
+</div>
+
+<h2>Design</h2>
+<p>SETUP Seite 2, <i>Theme</i>, schaltet die Farben aller Bildschirme und Dialoge zwischen <b>YAESU</b> (Standard) und
+<b>ICOM</b> um. Es wirkt sofort. Die Webseite hat ein eigenes dunkles und helles Design und folgt dem Radio nicht.</p>
+
+<h2>Hochformat-Anzeige</h2>
+<p>Seite 3, <i>Vertical screen</i>, dreht das Display ins Hochformat (240 x 320). Der Dialog fragt vorher nach. <span class="keys">OK</span>
+wechselt; <span class="keys">CANCEL</span> behält das Querformat. Ein langer Druck auf den Drehgeber bei gleichzeitiger
+Berührung des Bildschirms dreht die Ausrichtung sofort, ohne Dialog.</p>
+
+<div class="grid">
+  <figure><img src="img/vertical-screen-dialog.png" alt="Dialog zum Wechsel ins Hochformat"><figcaption>SWITCH TO PORTRAIT?</figcaption></figure>
+  <figure><img class="p" src="img/vertical-screen-dialog-portrait.png" alt="Dialog zum Wechsel ins Querformat, im Hochformat"><figcaption>SWITCH TO LANDSCAPE?, im Hochformat.</figcaption></figure>
+</div>
+
+<h2>Touch-Kalibrierung</h2>
+<p>Resistive Panels unterscheiden sich. Wenn Berührungen das Ziel verfehlen, verwenden Sie <i>Calibrate touch</i> auf Seite 5
+(SETUP &gt; HARDWARE). Tippen Sie nacheinander auf die vier Kreuze: Der Bildschirm zeigt <i>Touch the cross 1/4</i>, und der
+Drehgeber bricht ab. Ein verfehltes Kreuz behält die alten Werte. Das Ergebnis wird gespeichert und übersteht einen
+Werksreset. Den Drehgeber-Schalter beim Einschalten gedrückt zu halten verwirft die Kalibrierung.</p>
+
+<figure><img src="img/touch-calibration-step-1.png" alt="Touch-Kalibrierung, erstes Kreuz" style="width:210px"><figcaption>Kalibrierung, erstes Kreuz. Abgebrochen gezeigt: Es wurde nichts gespeichert.</figcaption></figure>
+
+<h2>Wann Einstellungen gespeichert werden</h2>
+<ul>
+  <li>SETUP-Optionen, Stereo oder Mono, RDS, der VFO-Tausch und die Speicher werden sofort gespeichert.</li>
+  <li>Andere Änderungen (Frequenz, Lautstärke, Band und so weiter, am Radio oder auf der Webseite) werden 10 Sekunden nach der
+  letzten gespeichert, damit der Flash-Speicher nicht beschrieben wird, während der Dial läuft. <b>Ausschalten innerhalb dieser
+  10 Sekunden verwirft sie.</b></li>
+</ul>
+
+<h1>10. WLAN, Webseite und Sicherungen</h1>
+
+<p>Das WLAN ist <b>standardmäßig aus</b>, und solange es aus ist, läuft nichts vom Netzwerkstack. Schalten Sie es in
+<b>SETUP &gt; WI-FI</b> (Seite 10) ein.</p>
+
+<h2>Erster Zugriff</h2>
+<ol>
+  <li>Schalten Sie das WLAN ein. Ein Statusfenster zeigt den Zustand, das Netz und die Adresse. <i>Status</i> auf derselben
+  Seite öffnet es erneut. Ohne gespeichertes Netz öffnet das Radio seinen Zugangspunkt <code>si473x-setup</code> mit dem
+  WPA2-Passwort <b>12345678</b>. Dieses Passwort ist öffentlich.</li>
+  <li>Verbinden Sie sich mit <code>si473x-setup</code> über ein Telefon oder einen Computer und öffnen Sie
+  <code>http://192.168.4.1</code>. Das Gerät kann warnen, dass dieses Netz keinen Internetzugang hat: Bleiben Sie darin.</li>
+  <li>Tippen Sie auf der Registerkarte <b>Wi-Fi</b> der Seite auf <b>Scan for networks</b>, wählen Sie Ihr Netz, geben Sie das
+  Passwort ein und tippen Sie auf <b>Save and connect</b>.</li>
+  <li>Wechseln Sie zurück in Ihr Netz und öffnen Sie <code>http://si473x.local</code>. Wenn Ihr Gerät <code>.local</code>-Namen
+  nicht auflösen kann, verwenden Sie die IP-Adresse aus dem Statusfenster des Radios.</li>
+</ol>
+
+<figure><img src="img/wifi-status-window.png" alt="WLAN-Statusfenster" style="width:210px"><figcaption>WLAN-Statusfenster (Netz und Adresse unkenntlich gemacht).</figcaption></figure>
+
+<h2>Die Adresse</h2>
+<p><code>si473x</code> ist der Standardname. Ändern Sie ihn auf SETUP Seite 11 (<i>WI-FI NAME</i>): Tippen Sie auf die
+Adresszeile, dann öffnet sich die Tastatur mit dem Titel <i>Address (name.local)</i>. Sie können ihn auch unter <b>Radio
+address</b> auf der Registerkarte Wi-Fi der Seite ändern. Verwenden Sie 1 bis 32 Buchstaben, Ziffern und Bindestriche, weder am
+Anfang noch am Ende einen Bindestrich. Ein eingegebenes <code>.local</code> wird verworfen. Das WLAN startet neu, und die Seite
+ist dann unter <code>http://&lt;Name&gt;.local</code> erreichbar. Der Zugangspunkt behält seinen Namen <code>si473x-setup</code>.
+<i>Reset to factory</i> setzt den Namen auf <code>si473x</code> zurück.</p>
+
+<div class="grid">
+  <figure><img src="img/wifi-name-keyboard.png" alt="Tastatur für die Radioadresse"><figcaption>Die Tastatur für die Radioadresse.</figcaption></figure>
+</div>
+
+<h2>Netz am Radio eingeben</h2>
+<p>Das Netz kann auch am Radio eingegeben werden: <b>SSID</b> und <b>Password</b> auf SETUP Seite 10 öffnen eine Tastatur.
+<b>SHOW</b> zeigt das Passwort während der Eingabe. Ein gespeichertes Passwort wird nie angezeigt.</p>
+
+<h2>Uhrzeit</h2>
+<p>Sobald das Radio einem Netz beigetreten ist, liest es die Uhrzeit aus dem Internet (NTP) und zeigt eine Uhr auf den
+Hauptbildschirmen an, mit dem UTC-Versatz von SETUP Seite 2 (Standard -3). Die Uhr bleibt auch nach dem Ausschalten des WLAN bis
+zum Ausschalten des Radios. Ohne synchronisierte Zeit gibt es keine Uhr.</p>
+
+<h2>Wiederverbindung</h2>
+<p>Kann das gespeicherte Netz nicht innerhalb von 15 s erreicht werden oder fällt es 30 s lang aus, öffnet das Radio den
+Zugangspunkt erneut. Solange niemand damit verbunden ist, versucht es alle zwei Minuten das gespeicherte Netz. Die Taste RESET
+von SETUP schaltet das WLAN aus (<i>MENU CLEAR?</i>, siehe Abschnitt 9), und <i>Reset to factory</i> löscht außerdem das
+gespeicherte Netz und sein Passwort.</p>
+
+<h2>Die Webseite</h2>
+<p>Die Seite funktioniert auf Telefonen und Computern, in einem dunklen und einem hellen Design (die Schaltfläche oben rechts).
+Ihre Registerkarten:</p>
+<table>
+  <tr><th>Registerkarte</th><th>Funktion</th></tr>
+  <tr><td>Radio</td><td>Frequenz (in MHz für FM und bis 30 MHz, sonst in kHz), Abstimmung, Suche, Band, Betriebsart, Schrittweite,
+  Filterbreite, Lautstärke, Stummschaltung, AGC und Dämpfung.</td></tr>
+  <tr><td>Stations</td><td>Listet die Speicherbank. Speichert, bearbeitet, löscht und stimmt auf einen Sender ab.</td></tr>
+  <tr><td>Backup</td><td>Lädt die Sender und die Einstellungen herunter und importiert sie.</td></tr>
+  <tr><td>Wi-Fi</td><td>Zeigt die Verbindung, sucht Netze und verbindet sich mit einem. Setzt die Adresse des Radios.</td></tr>
+</table>
+<p>Die Seite folgt jeder Änderung am Radio, und das Radio folgt der Seite. Solange das Radio auf ein YES wartet oder den Touch
+kalibriert, werden Änderungen von der Seite mit der Meldung "das Radio ist beschäftigt" beantwortet.</p>
+
+<div class="grid">
+  <figure class="wide"><img class="web" src="img/web-radio-dark-mobile.png" alt="Webseite, Registerkarte Radio, Telefon, dunkles Design" style="width:150px"><figcaption>Registerkarte Radio auf einem Telefon, dunkles Design.</figcaption></figure>
+  <figure><img src="img/web-stations-light-desktop.png" alt="Webseite, Registerkarte Stations, Computer, helles Design"><figcaption>Registerkarte Stations, Computer, helles Design.</figcaption></figure>
+  <figure><img src="img/web-backup-dark-desktop.png" alt="Webseite, Registerkarte Backup, dunkles Design"><figcaption>Registerkarte Backup, Computer, dunkles Design.</figcaption></figure>
+  <figure><img src="img/web-wifi-light-desktop.png" alt="Webseite, Registerkarte Wi-Fi, Computer, helles Design"><figcaption>Registerkarte Wi-Fi, Computer, helles Design. Netz und Adresse sind unkenntlich gemacht.</figcaption></figure>
+  <figure><img src="img/web-wifi-dark-mobile.png" alt="Webseite, Registerkarte Wi-Fi, Telefon, dunkles Design" style="width:150px"><figcaption>Registerkarte Wi-Fi, Telefon, dunkles Design.</figcaption></figure>
+  <figure><img src="img/web-radio-light-desktop.png" alt="Webseite, Registerkarte Radio, Computer, helles Design"><figcaption>Registerkarte Radio, Computer, helles Design.</figcaption></figure>
+</div>
+<p class="credit">Die Fotos der Webseite stammen von einem Testserver mit Beispieldaten: Die Sendernamen sind Beispielnamen, und es
+wird kein Passwort angezeigt.</p>
+
+<h2>Sicherungsdateien</h2>
+<p>Beide Sicherungen sind JSON-Dateien:</p>
+<ul>
+  <li><b>Sender</b> (<code>si473x-stations.json</code>): die belegten Plätze der Speicherbank. Ein Import <b>ersetzt die ganze
+  Bank</b>: Plätze, die nicht in der Datei stehen, werden geleert.</li>
+  <li><b>Einstellungen</b> (<code>si473x-settings.json</code>): die gespeicherten Einstellungen und die Optionen des Si4735-Chips.
+  Ein Import schreibt sie und startet das Radio neu. WLAN-Netz, Passwort und Touch-Kalibrierung stehen nicht in der Datei.</li>
+</ul>
+<p>Eine Datei wird als Ganzes geprüft (Format, Version und jeder Wert), bevor etwas geschrieben wird. Eine fehlerhafte Datei
+ändert nichts.</p>
+
+<h2>Sicherheit</h2>
+<ul>
+  <li>Die Seite hat <b>keine Anmeldung</b>. Jeder im selben Netz kann das Radio steuern, seine Sender und Einstellungen lesen
+  und ersetzen und das Netz ändern, mit dem es sich verbindet. Verwenden Sie sie nur in einem Netz, dem Sie vertrauen.</li>
+  <li>Die Seite nutzt einfaches HTTP. Ein auf der Seite eingegebenes WLAN-Passwort wird im eigenen Netz unverschlüsselt übertragen.</li>
+  <li>Das Passwort des Zugangspunkts ist öffentlich (<code>12345678</code>). Solange der Zugangspunkt offen ist, kann sich jeder
+  in Reichweite damit verbinden und das Radio steuern. Schalten Sie das WLAN aus, wenn Sie es nicht brauchen.</li>
+  <li>Andere Webseiten in Ihrem Browser können das Radio nicht steuern: Anfragen müssen den eigenen Namen oder die eigene Adresse
+  des Radios tragen, und Änderungen müssen als JSON gesendet werden.</li>
+  <li>Das WLAN-Passwort wird von der Seite nie zurückgegeben und nie in eine Sicherung geschrieben.</li>
+  <li>WLAN kann schwachen Signalen Rauschen hinzufügen, vor allem auf LW, MW und KW. Schalten Sie es aus, wenn Sie es nicht brauchen.</li>
+</ul>
+
+<h1>11. Originalhardware V4.05</h1>
+
+<p>Die Version <code>original</code> führt diese Firmware auf der Radioplatine aus, für die der V4.05-Sketch geschrieben wurde.
+Sie ist kein CYD: Pins und Display sind anders, und die Version wird separat gewählt. Die vollständige Pinbelegung steht in der
+README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschiede sind:</p>
+
+<table>
+  <tr><th>Thema</th><th>Auf der Originalhardware</th></tr>
+  <tr><td>Bildschirmfotos</td><td>Keine in diesem Handbuch: Die Originalplatine lässt sich für Bildschirmabzüge nicht zurücklesen.</td></tr>
+  <tr><td>Oberfläche</td><td>Nur Englisch. Die Retro-Dial-Oberfläche und ihr Taster sind entfallen.</td></tr>
+  <tr><td>Einstellungen</td><td>Der erste Start nach dem V4.05-Sketch schreibt die Standardeinstellungen. Ihre Speicherbank hat dasselbe Layout und bleibt erhalten. Das EEPROM-Layout hat sich geändert (siehe README, Abschnitt Settings).</td></tr>
+  <tr><td>Display</td><td>Das Panel kann nicht zurückgelesen werden, daher funktionieren Bildschirmabzüge des UI-Tests nicht.</td></tr>
+  <tr><td>Touch und Drehgeber-Taster</td><td>Der Touch teilt den SPI-Bus mit dem Display und wird abgefragt, ohne Interrupt-Leitung. Der Taster des Drehgebers liefert über einen Spannungsteiler einen analogen Pegel.</td></tr>
+  <tr><td>Schlaf</td><td>Der ESP32 wacht zehnmal pro Sekunde auf, um Touch und Taster zu prüfen: Halten Sie sie kurz gedrückt, um ihn zu wecken.</td></tr>
+  <tr><td>Batterie</td><td>Die Batterieanzeige wird nicht aktualisiert, solange das WLAN eingeschaltet ist; der letzte Wert bleibt.</td></tr>
+  <tr><td>WLAN und Stromversorgung</td><td>Praxishinweis: Das WLAN kann die Platine bei einer schwachen USB-Versorgung neu starten. Verwenden Sie einen USB-Anschluss oder ein Netzteil, das bei eingeschaltetem WLAN genug Strom liefert. (Dies ist ein Hinweis des Betreuers; der Quellcode enthält dafür keinen Code.)</td></tr>
+  <tr><td>Neustart</td><td>Nach einem Reset bei laufender Firmware kann die Reset-Leitung des Radios noch auf hohem Pegel liegen. Die Platine kann dann etwa 9 s neu starten, bevor sie hochfährt. Warten Sie diese Zeit, bevor Sie Befehle über die serielle Schnittstelle senden.</td></tr>
+  <tr><td>Flashen</td><td>Das Flashen kann mit "MD5 of file does not match" fehlschlagen. <code>pio run -e original -t upload</code> erzwingt vorher 3,3 V am Flash. Sichern Sie den Flash vor dem ersten Upload.</td></tr>
+</table>
+
+<h1>12. Fehlerbehebung</h1>
+
+<table>
+  <tr><th>Symptom</th><th>Was zu tun ist</th></tr>
+  <tr><td>Der Startbildschirm zeigt <i>Si4735/32 not detected</i> und <i>DEMO MODE</i>.</td><td>Kein Empfänger antwortet. Prüfen Sie die Verdrahtung des Empfängers (SDA, SCL, RESET) anhand des Abschnitts Pins in der README im Hauptverzeichnis. Ohne Empfänger bleibt das Radio im Demo-Modus.</td></tr>
+  <tr><td>Berührungen treffen das Ziel nicht.</td><td>Kalibrieren Sie den Touch (SETUP Seite 5). Tippen Sie auf die vier Kreuze.</td></tr>
+  <tr><td>Das Radio ignoriert Touch und Drehgeber.</td><td>LOCK ist möglicherweise eingeschaltet. Halten Sie LOCK auf der zweiten Seite 5 s lang gedrückt.</td></tr>
+  <tr><td>Einstellungen gehen nach dem Ausschalten verloren.</td><td>Andere Änderungen als SETUP-Optionen werden 10 s nach der letzten gespeichert. Warten Sie 10 s, bevor Sie ausschalten.</td></tr>
+  <tr><td>Die Speicherbank ist leer oder zeigt die Standardwerte.</td><td>Eine leere Bank erhält die eingebauten Standardspeicher. <i>Default memories</i> auf SETUP Seite 12 lädt sie nach einem YES erneut.</td></tr>
+  <tr><td>Die Webseite öffnet sich nicht.</td><td>Prüfen Sie, ob das WLAN eingeschaltet ist (SETUP Seite 10) und das Statusfenster Connected zeigt. Verwenden Sie die IP-Adresse aus dem Statusfenster, wenn <code>.local</code> nicht aufgelöst wird.</td></tr>
+  <tr><td>Der Zugangspunkt <code>si473x-setup</code> öffnet sich erneut.</td><td>Das gespeicherte Netz konnte nicht innerhalb von 15 s erreicht werden oder fiel 30 s lang aus. Prüfen Sie Netzname und Passwort auf SETUP Seite 10.</td></tr>
+  <tr><td>Auf dem Hauptbildschirm fehlt die Uhr.</td><td>Das Radio hat noch keine Uhrzeit. Es braucht ein WLAN-Netz mit Internetzugang.</td></tr>
+  <tr><td>Kein RDS-Name, oder er dauert lange.</td><td>Schwache Signale und laufende Sender brauchen Zeit (Abschnitt 7). Prüfen Sie, ob die Taste RDS auf der zweiten Seite auf ON steht.</td></tr>
+  <tr><td>Rauschen auf LW, MW oder KW.</td><td>Das WLAN fügt schwachen Signalen Rauschen hinzu. Schalten Sie es auf SETUP Seite 10 aus.</td></tr>
+  <tr><td>Der Bildschirm ist schwarz oder die Farben stimmen nicht.</td><td>Die Firmware ist für das ILI9341-Display. Ein CYD mit ST7789-Display wird nicht unterstützt.</td></tr>
+</table>
+
+<h1>13. Danksagungen und Lizenz</h1>
+
+<p>Dieses Projekt steht unter der GNU General Public License v3.0 (siehe Datei LICENSE). Die Lizenz gilt nicht für den SSB-Patch in
+<code>include/patch_full.h</code> und nicht für das Schaltbild in <code>docs/</code>, das seinem Autor gehört.</p>
+
+<ul>
+  <li><b>PU2CLR SI4735 Library for Arduino</b>, von Ricardo Caratti. Der Sketch basiert darauf.</li>
+  <li><b>SI4735-Radio-ESP32 touchscreen firmware</b>, von Gert Baak (PE0MGB).</li>
+  <li>Neugestaltung durch Binns (V4.0), V4.05 Dark durch das QEX Team. Rauschsperre von Lyle Hancock, RDS-Dienste von IU4ALH.</li>
+  <li>Klasse für den Drehgeber von Ben Buxton, GNU GPL v3.</li>
+  <li>SSB-Patch, angepasst aus dem Patch von Vadim Afonkin. Der Patch ist nicht Teil der Bibliothek, und der Autor der Bibliothek rät von kommerzieller Nutzung ab.</li>
+  <li>Schriften Lato (Lukasz Dziedzic) und Noto Sans (Google), beide unter der SIL Open Font License 1.1.</li>
+  <li><b>CYD-Anpassung, LVGL-Oberfläche und Webseite: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+</ul>
+
+<p class="credit">QEX Team MOD. Dieses Handbuch beschreibt die Firmware des Zweigs lvgl von cyd-si473x.</p>
+
+</body>
+</html>

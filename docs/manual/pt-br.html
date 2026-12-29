@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Firmware do rádio SI4735 - Manual do usuário (português)</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<section class="cover">
+  <p class="title">Firmware do rádio SI4735</p>
+  <p class="subtitle">Manual do usuário</p>
+  <p class="mod">QEX Team MOD</p>
+  <p class="subtitle">ESP32 Cheap Yellow Display (CYD, ESP32-2432S028R) com receptor Si4735 ou Si4732, interface LVGL</p>
+  <div class="note note-demo">
+    As telas deste manual foram capturadas em uma placa no <b>modo demonstração</b>, sem Si4735 conectado. A frequência,
+    o nível de sinal, o texto RDS, o relógio e os nomes de estação que aparecem nelas são <b>valores de demonstração</b>.
+    No seu rádio aparece o sinal real.
+  </div>
+  <p class="credit">Interface (LVGL), porte para o CYD e página web: PP5MGT - Marcelo Gadotti, pp5mgt@outlook.com</p>
+  <p class="credit">Trabalhos anteriores: veja a seção 13, Créditos e licença.</p>
+</section>
+
+<h1>1. Sobre este rádio e este manual</h1>
+
+<p>O firmware transforma o ESP32 Cheap Yellow Display em painel de controle de um receptor Si4735 (ou Si4732). Ele cobre AM
+(OL, MW, OC, CB e as outras faixas), FM, e SSB (LSB, USB) e CW no próprio chip. A tela é desenhada com LVGL e é operada por
+toque e por um encoder rotativo com chave de pressão.</p>
+
+<p>Este manual descreve o ramo <code>lvgl</code> do projeto. Quando uma tela mostra uma tecla, o nome dela aparece exatamente
+como na tela, em maiúsculas, por exemplo <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span> ou
+<span class="keys">A=B</span>. Os nomes das teclas não são traduzidos.</p>
+
+<h2>Capturas de tela</h2>
+<p>A maioria das capturas tem 320 por 240 pixels, na horizontal. As capturas na vertical (240 por 320) estão marcadas como
+tal. São cópias da tela da placa, por isso mostram as cores do tema em uso.</p>
+
+<div class="note note-demo">
+  Valores de demonstração: nas capturas o receptor não está conectado. O sinal, os dados RDS, o relógio e os nomes das
+  estações são simulados. Nomes de rede Wi-Fi, endereços e senhas aparecem mascarados quando aparecem.
+</div>
+
+<h2>O que você precisa</h2>
+<ul>
+  <li>Uma placa CYD (ESP32-2432S028R, painel ILI9341, toque resistivo) e um receptor Si4735 ou Si4732 ligado a ela (veja no
+  README principal a seção Pins).</li>
+  <li>Um encoder com a chave nos pinos da versão que você usa.</li>
+  <li>Para a página web e as cópias de segurança: uma rede Wi-Fi e um celular ou computador nessa rede.</li>
+</ul>
+
+<h2>Conteúdo</h2>
+<ol class="toc">
+  <li>Sobre este rádio e este manual</li>
+  <li>Controles</li>
+  <li>Ligar e tela principal</li>
+  <li>Sintonia</li>
+  <li>Modos, filtros, AGC, atenuador, BFO e silenciador</li>
+  <li>VFOs, canais CB e memórias</li>
+  <li>Telas NEW, RSSI, FM RDS e varredura</li>
+  <li>LOCK e SLEEP</li>
+  <li>SETUP</li>
+  <li>Wi-Fi, página web e cópias de segurança</li>
+  <li>Hardware V4.05 original</li>
+  <li>Solução de problemas</li>
+  <li>Créditos e licença</li>
+</ol>
+
+<h1>2. Controles</h1>
+
+<h2>Tela de toque</h2>
+<p>Toque em uma tecla para acioná-la. Uma tecla com uma segunda ação responde de outra forma a um toque longo, mantido por
+cerca de 0,8 s: por exemplo, <span class="keys">A/B</span> copia o VFO quando é mantida. Tocar no cabeçalho de uma lista ou
+do teclado de frequência fecha a tela.</p>
+
+<h2>Encoder rotativo</h2>
+<p>O encoder tem o giro e a chave de pressão. Os gestos dependem da tela:</p>
+
+<table>
+  <tr><th>Gesto</th><th>Ação</th></tr>
+  <tr><td>Girar</td><td>Sintoniza, ou altera o ajuste que está aberto: volume, silenciador, atenuador, dimmer, o deslocamento do BFO,
+  o preset FM, uma linha do SETUP, uma linha da memória, ou um capacitor de antena selecionado.</td></tr>
+  <tr><td>Pressão curta</td><td>Fecha um ajuste aberto de preset FM, dimmer ou atenuador. Fora disso, percorre volume,
+  silenciador e desligado. Na tela de memórias, recupera a entrada selecionada.</td></tr>
+  <tr><td>Pressão dupla</td><td>Busca para cima, nas telas principal, segunda e terceira páginas e em NEW, RSSI e FM. Não
+  em SSB ou CW.</td></tr>
+  <tr><td>Pressão tripla</td><td>Busca para baixo, nas mesmas condições.</td></tr>
+  <tr><td>Pressão longa (cerca de 1 s)</td><td>Na tela de memórias, alterna entre o banco de memórias e os PRESETS. Nas outras
+  telas, liga ou desliga o diálogo do BFO em SSB e CW.</td></tr>
+  <tr><td>Pressão longa com toque</td><td>Gira a tela entre horizontal e vertical.</td></tr>
+</table>
+
+<p>As pressões contam como um só gesto enquanto cada uma seguir a anterior em até 400 ms.</p>
+
+<h1>3. Ligar e tela principal</h1>
+
+<h2>Ligando</h2>
+<p>Ao ligar, a tela de abertura mostra o nome do firmware, os créditos da QEX Team MOD e a detecção do receptor. Manter a chave
+do encoder pressionada na ligação grava os ajustes padrão e descarta a calibração do toque.</p>
+
+<p>Se nenhum Si4735 responder, a tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>. A interface passa
+então a funcionar com dados simulados: um pico de sinal a cada 400 kHz em FM e a cada 40 kHz em AM, e o nome RDS
+<i>DEMO</i>. O modo demonstração é o que aparece nas capturas deste manual.</p>
+
+<h2>A tela principal</h2>
+<p>A tela principal é a mais usada. De cima à esquerda:</p>
+<ul>
+  <li>O indicador de faixa (por exemplo <b>20M</b>) e o indicador de modo (<b>USB</b>, <b>AM</b>, <b>FM</b>, <b>LSB</b>, <b>CW-U</b>).</li>
+  <li>A frequência em algarismos grandes: em MHz para FM, SSB e as faixas de onda curta e CB, e em kHz para OL e OM.</li>
+  <li>O S-meter, de S1 a S9 e depois +20, +40 e +60 dB, com os números <i>RSSI</i> e <i>SNR</i> embaixo.</li>
+  <li>O deslocamento do BFO, com a caixa TUNE, quando o deslocamento não é zero (SSB e CW).</li>
+  <li>A faixa de passagem do filtro, à direita do S-meter.</li>
+  <li>O relógio, quando o rádio tem a hora da internet (veja Wi-Fi, seção 10).</li>
+  <li>O painel de teclas embaixo.</li>
+</ul>
+
+<figure class="wide"><img src="img/main-hf-ssb-usb.png" alt="Tela principal em HF, USB, 14,200 MHz" style="width:320px">
+<figcaption>Tela principal na faixa de 20 m, USB. As teclas são ATT, AGC, WIDTH e STEP, depois HAM, BAND, FREQ e MODE, depois
+BFO, MUTE, AF e NEXT. STEP fica apagada em SSB.</figcaption></figure>
+
+<div class="grid">
+  <figure><img src="img/main-fm-mono.png" alt="Tela principal em FM, MONO"><figcaption>FM, mono forçado pela tecla MODE. A
+  tecla BFO fica apagada em FM.</figcaption></figure>
+  <figure><img class="p" src="img/main-portrait-fm.png" alt="Tela principal na vertical, FM"><figcaption>Tela na vertical
+  (SETUP página 3, Vertical screen ligado), FM mono.</figcaption></figure>
+  <figure><img src="img/main-icom-theme.png" alt="Tela principal na faixa CB, tema ICOM"><figcaption>Tema ICOM na faixa CB.
+  As cores mudam; o layout não.</figcaption></figure>
+</div>
+
+<h2>Teclas da tela principal</h2>
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">HAM</span></td><td>Abre a lista de faixas de radioamador (veja Sintonia).</td></tr>
+  <tr><td><span class="keys">BAND</span></td><td>Abre a lista de faixas.</td></tr>
+  <tr><td><span class="keys">FREQ</span></td><td>Abre o teclado de frequência.</td></tr>
+  <tr><td><span class="keys">MODE</span></td><td>Abre a lista de modos. Em FM alterna STEREO e MONO (mono forçado) e mostra
+  o ajuste na tecla.</td></tr>
+  <tr><td><span class="keys">BFO</span></td><td>Somente SSB e CW: abre o diálogo do BFO (seção 5).</td></tr>
+  <tr><td><span class="keys">MUTE</span></td><td>Liga e desliga o mudo do áudio.</td></tr>
+  <tr><td><span class="keys">AF</span></td><td>Abre o indicador de volume. Mostra o volume.</td></tr>
+  <tr><td><span class="keys">NEXT</span></td><td>Vai para a segunda página de teclas (a terceira está na seção 7).</td></tr>
+  <tr><td><span class="keys">ATT</span></td><td>Abre o indicador do atenuador (seção 5).</td></tr>
+  <tr><td><span class="keys">AGC</span></td><td>Liga e desliga o controle automático de ganho. Mostra OFF ou ON.</td></tr>
+  <tr><td><span class="keys">WIDTH</span></td><td>Abre a lista de filtros (largura de banda) do modo.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>Abre a lista de passos de sintonia em AM e FM. Fica apagada em SSB, onde se usam os dígitos de sintonia.</td></tr>
+</table>
+
+<h1>4. Sintonia</h1>
+
+<h2>Girando o dial</h2>
+<p>Girar o encoder sintoniza pelo passo da faixa (os passos de AM e FM são escolhidos com <span class="keys">STEP</span>). Girar
+rápido dá saltos maiores: o SETUP página 9 define a aceleração (<i>Tune accel.</i>) em LOW, MED, HIGH ou OFF. Ao mudar de
+sentido, a contagem recomeça em um passo, e um giro rápido para no limite da faixa, em vez de dar a volta.</p>
+
+<h2>Dígitos de sintonia em SSB</h2>
+<p>Em SSB a frequência tem três dígitos de sintonia: 1 kHz, 100 Hz e 10 Hz. Toque em uma das três posições de dígito na
+leitura da frequência para escolher o dígito que o encoder move. A mesma escolha é feita com <span class="keys">STEP</span> na
+tela NEW, que percorre 1 kHz, 100 Hz e 10 Hz.</p>
+
+<h2>A lista de passos</h2>
+<p>Em FM a tecla <span class="keys">STEP</span> lista 100 kHz e 10 kHz. Em AM lista 1 kHz, 5 kHz, 9 kHz e 10 kHz. O passo
+escolhido aparece na tecla.</p>
+
+<figure><img src="img/step-list-fm.png" alt="Lista de passos em FM"><figcaption>Lista STEP em FM: 100 kHz (selecionado) ou 10 kHz.</figcaption></figure>
+
+<h2>Lista de faixas, faixas de radioamador e pilha de estações</h2>
+<div class="grid">
+  <figure><img src="img/band-list.png" alt="Lista de faixas"><figcaption>Lista BAND: FM, OL, OM, as faixas de onda curta, CB e GEN.
+  São as faixas que o receptor cobre.</figcaption></figure>
+  <figure><img src="img/ham-band-list.png" alt="Lista de faixas de radioamador"><figcaption>Lista HAM: NDB, 630M, 160M, 80M, 60M, 40M, 30M, 20M
+  (selecionada), 17M, 15M, 12M e 10M.</figcaption></figure>
+</div>
+<p>Escolher a faixa em que você já está, na lista BAND ou HAM, percorre as três últimas estações dessa faixa. A pilha é
+compartilhada pelos dois VFOs.</p>
+
+<h2>O teclado de frequência</h2>
+<p>A tecla <span class="keys">FREQ</span> abre o teclado. Digite a frequência e pressione <span class="keys">ENT</span> para
+sintonizá-la:</p>
+<ul>
+  <li>Digite os algarismos; <span class="keys">DEL</span> apaga o último, <span class="keys">CE</span> limpa a entrada, e
+  <span class="keys">BACK</span> (ou um toque no cabeçalho) fecha o teclado sem sintonizar.</li>
+  <li>FM é digitado em MHz, por exemplo <code>95.3</code>.</li>
+  <li>HF (abaixo de 153) é digitado em MHz, por exemplo <code>14.2</code> para 14,200 MHz. Valores de 153 para cima são kHz,
+  por exemplo <code>1008</code> para 1008 kHz em OM.</li>
+  <li>Uma entrada fora das faixas do receptor é recusada: o teclado mostra uma mensagem e um aviso sonoro, e fecha depois de
+  cerca de um segundo.</li>
+</ul>
+
+<figure><img src="img/freq-keypad.png" alt="Teclado de frequência" style="width:210px"><figcaption>O teclado FREQUENCY.</figcaption></figure>
+
+<h1>5. Modos, filtros, AGC, atenuador, BFO e silenciador</h1>
+
+<h2>Modo</h2>
+<p>Em todas as faixas, exceto FM, a tecla <span class="keys">MODE</span> abre a lista de modos: LSB, USB, AM e CW-U. A tecla
+mostra o modo atual. Cada faixa tem um modo preferido, que o rádio escolhe quando você muda de faixa.</p>
+
+<div class="grid">
+  <figure><img src="img/mode-list-ssb.png" alt="Lista de modos em SSB"><figcaption>Lista MODE em HF, USB selecionado.</figcaption></figure>
+  <figure><img class="p" src="img/mode-list-portrait.png" alt="Lista de modos na vertical"><figcaption>Lista MODE na vertical.</figcaption></figure>
+</div>
+
+<h2>Filtro (WIDTH)</h2>
+<p>A tecla <span class="keys">WIDTH</span> abre a lista de filtros do modo. As larguras são:</p>
+<table>
+  <tr><th>Modo</th><th>Larguras</th></tr>
+  <tr><td>SSB (LSB, USB, CW)</td><td>0,5; 1,0; 1,2; 2,2; 3,0; 4,0 kHz</td></tr>
+  <tr><td>AM</td><td>1,0; 1,8; 2,0; 2,5; 3,0; 4,0; 6,0 kHz</td></tr>
+  <tr><td>FM</td><td>AUTO, 110, 84, 60, 40 kHz</td></tr>
+</table>
+
+<div class="grid">
+  <figure><img src="img/filter-list-ssb.png" alt="Lista de filtros em SSB"><figcaption>Lista WIDTH em SSB, 2,2 kHz selecionado.</figcaption></figure>
+</div>
+
+<h2>AGC e atenuador (ATT)</h2>
+<p><span class="keys">AGC</span> liga e desliga o controle automático de ganho. Com o AGC ligado, o próprio chip ajusta o ganho.</p>
+<p><span class="keys">ATT</span> abre o indicador do atenuador. Gire o encoder para ajustar a atenuação, de 0 até o máximo do
+modo. O indicador fecha com uma pressão curta do encoder ou com outra tecla.</p>
+<div class="note">
+  <b>Atenuação gravada.</b> Com o AGC desligado, abrir o indicador ATT aplica de imediato o valor de atenuação gravado, e o
+  atenuador passa a controlar o ganho a partir daí. Ajuste o valor desejado no indicador antes de depender dele.
+</div>
+
+<div class="grid">
+  <figure><img src="img/att-adjust.png" alt="Indicador ATT"><figcaption>Indicador ATT, valor 2, com AGC OFF.</figcaption></figure>
+  <figure><img src="img/volume-adjust.png" alt="Indicador de volume AF"><figcaption>Indicador AF: o volume, 42.</figcaption></figure>
+  <figure><img src="img/squelch-adjust.png" alt="Indicador de silenciador SQL"><figcaption>Indicador SQL, na página 2: o nível
+  do silenciador, 0 aqui.</figcaption></figure>
+</div>
+
+<h2>BFO (SSB e CW)</h2>
+<p>A tecla <span class="keys">BFO</span> abre o diálogo do BFO. Ele move o deslocamento do oscilador de batimento do receptor,
+de -999 Hz a +999 Hz. Use <b>-</b> e <b>+</b>, ou gire o encoder, para mover o deslocamento. A tecla do meio mostra o passo e
+percorre 1 Hz, 10 Hz e 25 Hz. <span class="keys">CLOSE</span>, ou uma pressão curta do encoder, fecha o diálogo.</p>
+<p>Enquanto o deslocamento não é zero, a tela principal mostra <i>BFO +30 Hz</i> ao lado da caixa TUNE. Uma pressão longa do
+encoder (cerca de 1 s) também liga ou desliga o diálogo.</p>
+
+<figure><img src="img/bfo-dialog-ssb.png" alt="Diálogo do BFO" style="width:210px"><figcaption>Diálogo do BFO: deslocamento +30 Hz, passo 1 Hz.</figcaption></figure>
+
+<h2>Volume, mudo e silenciador</h2>
+<ul>
+  <li><span class="keys">AF</span> abre o indicador de volume. O encoder ajusta o volume. O indicador fecha sozinho depois de
+  cerca de 30 s sem giro.</li>
+  <li><span class="keys">MUTE</span> liga e desliga o mudo do áudio.</li>
+  <li><span class="keys">SQL</span> (página 2) abre o indicador do silenciador. O nível aparece na tecla. Também fecha depois de
+  cerca de 30 s sem giro.</li>
+  <li>Uma pressão curta do encoder percorre o indicador de volume, o do silenciador e desligado.</li>
+</ul>
+
+<h1>6. VFOs, canais CB e memórias</h1>
+
+<h2>VFO A e VFO B</h2>
+<p>Há dois VFOs. Cada um guarda a própria faixa, frequência, modo, passo, largura de filtro e BFO. A letra à esquerda do
+S-meter, e os indicadores VFO da tela NEW, mostram qual está em uso.</p>
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">A/B</span>, toque</td><td>Troca para o outro VFO.</td></tr>
+  <tr><td><span class="keys">A/B</span>, mantido (cerca de 0,8 s)</td><td>Copia o VFO em uso para o outro.</td></tr>
+  <tr><td><span class="keys">A=B</span></td><td>A mesma cópia, como tecla.</td></tr>
+</table>
+<p>As teclas <span class="keys">A/B</span> e <span class="keys">A=B</span> estão na terceira página de teclas e na tela NEW.</p>
+
+<h2>Recuperação (toque duplo)</h2>
+<p>Dois toques na área do S-meter e da frequência, dentro de 0,5 s, formam um toque duplo. O primeiro toque duplo guarda a
+estação atual como estação de recuperação. Cada toque duplo seguinte troca a estação atual com a de recuperação.</p>
+
+<h2>Canais CB</h2>
+<p>Na faixa CB, a tecla <span class="keys">CB</span> da tela NEW mostra o número do canal no lugar da frequência, e o encoder
+percorre os canais. Pressione a tecla de novo para ver a frequência. Entre dois canais a leitura é <code>--</code>, e o
+primeiro passo vai para o canal naquele sentido. A SETUP página 1 escolhe a grade de canais:</p>
+<table>
+  <tr><th>Grade</th><th>Canais</th></tr>
+  <tr><td>40</td><td>1 a 40, 26,965 a 27,405 MHz (FCC e CEPT)</td></tr>
+  <tr><td>EU</td><td>Os 40, e os 41 a 80 da Alemanha, 26,565 a 26,955 MHz</td></tr>
+  <tr><td>BR</td><td>80 canais, 26,965 a 27,855 MHz (ANATEL Resolução 444/2006, tabela 1)</td></tr>
+</table>
+<p>A tabela brasileira vem de uma resolução que foi revogada desde então; não foi encontrada uma tabela de canais mais nova.
+Confira com as regras atuais do seu país.</p>
+
+<div class="grid">
+  <figure><img src="img/cb-on-main.png" alt="Tela principal na faixa CB"><figcaption>Tela principal na faixa CB, AM 27,025 MHz.</figcaption></figure>
+  <figure><img src="img/cb-on-rssi.png" alt="Tela RSSI na faixa CB"><figcaption>Tela RSSI na faixa CB.</figcaption></figure>
+</div>
+
+<h2>Memórias</h2>
+<p>O banco de memórias tem entradas com nome. <span class="keys">M-LIST</span> na segunda página abre a lista de memórias. Cada
+linha mostra o número, o nome, a frequência, a faixa e o modo. Um toque na linha, ou o encoder, recupera a entrada. Teclas:</p>
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">NAME</span></td><td>Edita o nome e a frequência da entrada selecionada. No editor vira <span class="keys">OK</span> e grava.</td></tr>
+  <tr><td><span class="keys">STORE</span></td><td>Grava a estação atual na linha selecionada e abre o editor de nomes. Gire o encoder para escolher cada caractere; uma pressão curta move o cursor para a posição seguinte. No editor, <span class="keys">ERASE</span> apaga o caractere do cursor, ou volta uma posição se ele já estiver em branco. <span class="keys">OK</span> grava, e <span class="keys">CANCEL</span> deixa sem gravar.</td></tr>
+  <tr><td><span class="keys">ERASE</span></td><td>Pede confirmação: <span class="keys">OK</span> apaga a entrada, <span class="keys">CANCEL</span> a mantém. Em uma linha vazia não há o que apagar.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a segunda página de teclas. Durante uma edição ou uma exclusão, cancela essa operação primeiro.</td></tr>
+</table>
+<p>Uma pressão longa do encoder (cerca de 1 s) na tela de memórias alterna entre o banco de memórias e os PRESETS, as listas
+de estações de fábrica. As teclas de nome, gravação e apagar funcionam só no banco de memórias.</p>
+
+<div class="grid">
+  <figure><img src="img/memory-list.png" alt="Lista de canais de memória"><figcaption>MEMORY CH LIST com NAME, STORE, ERASE e BACK.</figcaption></figure>
+  <figure><img src="img/memory-name-editor.png" alt="Editor de nomes da memória"><figcaption>O editor de nomes: OK e CANCEL
+  substituem NAME e BACK. Esta captura foi cancelada, nada foi gravado.</figcaption></figure>
+</div>
+
+<h1>7. Telas NEW, RSSI, FM RDS e varredura</h1>
+
+<h2>A terceira página de teclas</h2>
+<p>A tecla <span class="keys">NEXT</span> da segunda página abre a terceira. Ela tem <span class="keys">NEW</span>,
+<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">FM RDS</span> e <span class="keys">BACK</span>. <span class="keys">BACK</span> volta para a tela principal.
+<span class="keys">FM RDS</span> fica apagada, e não faz nada, quando a faixa não é FM.</p>
+
+<figure><img src="img/key-page-3.png" alt="Terceira página de teclas" style="width:210px"><figcaption>A terceira página de teclas em SSB: FM RDS fica apagada.</figcaption></figure>
+
+<h2>A segunda página de teclas</h2>
+<p>A segunda página tem <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
+<span class="keys">DIMMER</span>, <span class="keys">UP &gt;&gt;</span>, <span class="keys">SCOPE</span>, <span class="keys">M-LIST</span>,
+<span class="keys">SETUP</span>, <span class="keys">&lt;&lt; DOWN</span>, <span class="keys">LOCK</span>, <span class="keys">INFO</span>
+e <span class="keys">NEXT</span>.</p>
+
+<div class="grid">
+  <figure><img src="img/key-page-2.png" alt="Segunda página de teclas"><figcaption>A segunda página de teclas, em SSB.</figcaption></figure>
+  <figure><img src="img/info.png" alt="Tela INFO"><figcaption>INFO: um toque fecha a tela. Mostra o modo, RSSI, SNR, as larguras
+  de filtro, o passo, o uso da EEPROM e da memória, e a alimentação.</figcaption></figure>
+</div>
+
+<h2>Tela NEW</h2>
+<p><span class="keys">NEW</span> na terceira página abre a tela NEW. Ela tem um S-meter de agulha, os dois VFOs com seus
+indicadores, caixas para ATT, AGC, WIDTH e STEP, a faixa de passagem do filtro e duas páginas de teclas.
+<span class="keys">NEXT</span> troca de página e <span class="keys">BACK</span> volta para a terceira página de teclas.</p>
+<ul>
+  <li>Página 1: <span class="keys">A/B</span>, <span class="keys">A=B</span>, <span class="keys">CB</span> (apagada fora da faixa CB), <span class="keys">FREQ</span>, <span class="keys">HAM</span>, <span class="keys">BAND</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+  <li>Página 2: <span class="keys">MODE</span>, <span class="keys">WIDTH</span>, <span class="keys">STEP</span>, <span class="keys">BFO</span>, <span class="keys">ATT</span>, <span class="keys">AGC</span>, <span class="keys">NEXT</span>, <span class="keys">BACK</span>.</li>
+</ul>
+<p>A agulha lê S1 a S9, depois +20, +40 e +60 dB. Em SSB, o deslocamento do BFO aparece embaixo do medidor.</p>
+
+<div class="grid">
+  <figure><img src="img/new-page-1.png" alt="Tela NEW, página 1"><figcaption>NEW, página 1, em SSB.</figcaption></figure>
+  <figure><img src="img/new-page-2.png" alt="Tela NEW, página 2"><figcaption>NEW, página 2.</figcaption></figure>
+  <figure><img class="p" src="img/new-page-1-portrait.png" alt="Tela NEW, página 1, na vertical"><figcaption>NEW, página 1, vertical.</figcaption></figure>
+  <figure><img src="img/new-icom-page-1.png" alt="Tela NEW na faixa CB, tema ICOM"><figcaption>NEW na faixa CB, tema ICOM. A tecla CB está acesa.</figcaption></figure>
+</div>
+
+<h2>Tela RSSI</h2>
+<p><span class="keys">RSSI</span> na terceira página abre a tela RSSI: o S-meter de agulha com os números de RSSI e SNR, uma
+frequência grande com o modo e a frequência de recuperação, caixas para ATT, AGC, WIDTH e STEP, e um gráfico de RSSI (ciano)
+e SNR (laranja) ao longo do tempo. O histórico continua enquanto você está em outras telas e se perde ao desligar.</p>
+
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>A janela de tempo do gráfico: 30, 60, 120 ou 300 s.</td></tr>
+  <tr><td><span class="keys">SPEED</span></td><td>A resposta da agulha: FAST ou SLOW.</td></tr>
+  <tr><td><span class="keys">HOLD</span></td><td>Congela o gráfico.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a terceira página de teclas.</td></tr>
+</table>
+<p>O encoder sintoniza como na tela principal. SPAN, SPEED e HOLD não são gravados.</p>
+
+<figure><img src="img/rssi-screen.png" alt="Tela RSSI" style="width:210px"><figcaption>Tela RSSI em SSB, com o gráfico de RSSI e SNR.</figcaption></figure>
+
+<h2>Tela FM RDS</h2>
+<p>Em FM, <span class="keys">FM RDS</span> na terceira página abre a tela FM. É a tela RSSI com os dados RDS da estação no
+lugar do S-meter de agulha:</p>
+<ul>
+  <li>O nome da estação (PS), grande, no alto.</li>
+  <li>O texto de rádio (RT), quebrado em até três linhas, e rolado quando precisa de mais.</li>
+  <li>O tipo de programa (PTY) por extenso, o código PI, e a hora e a data que a estação envia.</li>
+  <li>Um indicador <b>SYNC</b> enquanto o RDS está sincronizado, e <b>STEREO</b> ou <b>MONO</b>.</li>
+</ul>
+<p>Um campo que ainda não recebeu nada mostra <code>--</code>. O RDS é ligado e desligado pela tecla <span class="keys">RDS</span>
+da segunda página. Com o RDS desligado, a tela mostra <i>RDS OFF</i> e nenhum dado. Os dados são apagados quando a frequência ou
+a faixa muda.</p>
+
+<div class="note">
+  <b>Só dados confirmados são mostrados.</b> O nome da estação aparece depois de ser recebido inteiro duas vezes seguidas, para
+  que uma estação que rola mensagens não mostre nomes misturados. Com sinal fraco, o nome de uma estação que rola pode nunca
+  aparecer, e o texto de rádio pode levar um minuto ou mais. Letras acentuadas são mostradas sem acento. Uma perda curta de
+  sinal mantém os dados; eles são apagados 20 s depois do último grupo útil. A tela FM volta para a tela principal quando a
+  faixa muda para outra.
+</div>
+
+<div class="grid">
+  <figure><img src="img/fm-rds-landscape.png" alt="Tela FM RDS"><figcaption>Tela FM RDS com dados RDS (valores de demonstração).</figcaption></figure>
+  <figure><img src="img/fm-rds-off-landscape.png" alt="Tela FM RDS com RDS desligado"><figcaption>Tela FM RDS com RDS OFF.</figcaption></figure>
+  <figure><img class="p" src="img/fm-rds-portrait.png" alt="Tela FM RDS na vertical"><figcaption>Tela FM RDS, vertical.</figcaption></figure>
+</div>
+
+<h2>Varredura da faixa</h2>
+<p><span class="keys">SCOPE</span> na segunda página abre a varredura da faixa: uma varredura da faixa em torno da frequência,
+com as leituras do passo, do modo e de RSSI e SNR no cursor. Teclas:</p>
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">SPAN</span></td><td>Aproxima a faixa varrida, em passos.</td></tr>
+  <tr><td><span class="keys">STOP</span></td><td>Pausa e retoma a varredura.</td></tr>
+  <tr><td><span class="keys">STEP</span></td><td>Em AM e FM, abre a lista de passos. Em SSB muda o passo do BFO (1, 10, 25 Hz) enquanto o diálogo do BFO estiver aberto; fora disso fica apagada.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a segunda página de teclas.</td></tr>
+</table>
+
+<figure><img src="img/scope.png" alt="Varredura da faixa" style="width:210px"><figcaption>Varredura da faixa em 20 m, com SPAN, STOP, STEP (apagada em SSB) e BACK.</figcaption></figure>
+
+<h1>8. LOCK e SLEEP</h1>
+
+<h2>LOCK</h2>
+<p><span class="keys">LOCK</span> na segunda página trava a tela e o encoder com um toque. A tecla acende e mostra
+<i>LOCK ON</i>, e a página continua. Enquanto estiver travado:</p>
+<ul>
+  <li>Toques em outros pontos, giros e pressões do encoder não fazem nada.</li>
+  <li>O rádio continua tocando, as leituras continuam sendo atualizadas, e a página web continua podendo controlá-lo.</li>
+  <li>O protetor de tela e a luz do display continuam funcionando, e o toque ou o giro que acorda a tela faz só isso.</li>
+</ul>
+<p><b>Para destravar, mantenha LOCK pressionado por 5 segundos</b>, sem tirar o dedo. O rádio apita (se o aviso sonoro estiver
+ligado) e a tecla volta a mostrar <i>LOCK OFF</i>. O bloqueio não é gravado: depois de desligar e ligar, o rádio fica
+destravado.</p>
+
+<div class="grid">
+  <figure><img src="img/lock-active-landscape.png" alt="Segunda página com LOCK ON"><figcaption>Segunda página com LOCK ON.</figcaption></figure>
+  <figure><img class="p" src="img/lock-active-portrait.png" alt="Segunda página com LOCK ON, vertical"><figcaption>A mesma, vertical.</figcaption></figure>
+</div>
+
+<h2>SLEEP</h2>
+<p><span class="keys">SLEEP</span> na terceira página coloca o ESP32 em sono leve, para reduzir o ruído que ele acrescenta à
+recepção. O rádio continua tocando. A tela de onde a tecla foi usada (principal, NEW, RSSI ou FM) fica no painel, congelada,
+com a luz de fundo em brilho total.</p>
+<ul>
+  <li>Um toque, um giro do encoder ou uma pressão da chave acorda o rádio, e não faz mais nada.</li>
+  <li>Enquanto dorme, o silenciador, o RDS, o relógio e as leituras ficam parados, e o Wi-Fi fica desligado. O Wi-Fi volta ao acordar.</li>
+  <li>No rádio original o toque e o botão do encoder não têm linha de acordar: o ESP32 verifica os dois dez vezes por segundo,
+  então mantenha o toque ou o botão por um instante. Veja a seção 11.</li>
+</ul>
+<p>Depois de desligar e ligar, as telas NEW, RSSI e FM voltam se estavam abertas (FM só quando o rádio liga na faixa FM).
+Qualquer outra tela volta para a tela principal.</p>
+
+<h1>9. SETUP</h1>
+
+<p>Abra o SETUP com a tecla <span class="keys">SETUP</span> da segunda página. O título mostra a página, por exemplo
+<i>SI473X 1/12</i>. As teclas embaixo:</p>
+<ul>
+  <li><span class="keys">PREV</span> e <span class="keys">NEXT</span> mudam de página.</li>
+  <li>Um toque em uma opção a liga ou desliga, ou abre a sua lista. Algumas linhas funcionam de outro jeito: para um capacitor
+  de antena, toque na linha e gire o encoder (AUTO, depois 1 a 6143), e toque de novo na linha para devolver o encoder.</li>
+  <li><span class="keys">RESET</span> pergunta <i>MENU CLEAR?</i>. Com <span class="keys">YES</span>, todas as opções do SETUP
+  voltam ao padrão, inclusive o Wi-Fi desligado. As memórias e a calibração do toque não são alteradas.</li>
+  <li><span class="keys">BACK</span> volta para a segunda página de teclas.</li>
+</ul>
+<p>Cada mudança vale na hora e é gravada na hora. Uma mudança de <i>Vertical screen</i> pergunta antes com <span class="keys">OK</span>
+e <span class="keys">CANCEL</span>. Qualquer opção pode ser ajustada em qualquer faixa e modo: uma opção que pertence a outra
+faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor habitual do firmware.</p>
+
+<h2>Páginas</h2>
+<table>
+  <tr><th>Página</th><th>Opções</th></tr>
+  <tr><td>1 SI473X</td><td>FM start 64 MHz (ON/OFF), Seek AM 1 kHz (ON/OFF), CB channels (grade 40, EU ou BR)</td></tr>
+  <tr><td>2 USAGE</td><td>RDS only FM button, Memory in preset, Theme (YAESU ou ICOM), UTC offset (-12 a +14, padrão -3)</td></tr>
+  <tr><td>3 DISPLAY</td><td>Screen saver, Display light off, Saver time in min, Vertical screen</td></tr>
+  <tr><td>4 SCOPE</td><td>Minimum span, Maximum span, Auto span, Scope accuracy</td></tr>
+  <tr><td>5 HARDWARE</td><td>Calibrate touch (&gt;), Battery show, Beeper On, Dimmer disabled</td></tr>
+  <tr><td>6 TUNING</td><td>Ant. cap MW/LW e SW (AM e SSB), AVC max gain (AM e SSB), AM line filter (AM)</td></tr>
+  <tr><td>7 AUDIO</td><td>AM soft mute e seu limiar de SNR (AM e SSB), FM soft mute, FM de-emphasis (50 ou 75 us)</td></tr>
+  <tr><td>8 SEEK</td><td>Limiares de SNR e RSSI da busca em FM e em AM</td></tr>
+  <tr><td>9 STEPS/ANT</td><td>MW seek step (9 ou 10 kHz), FM seek step (100, 200 ou 50 kHz), Tune accel. (MED, HIGH, OFF ou LOW), Ant switch</td></tr>
+  <tr><td>10 WI-FI</td><td>Wi-Fi ligado ou desligado, a rede gravada (SSID e Password, que abrem um teclado) e Status (a janela de estado). Veja a seção 10.</td></tr>
+  <tr><td>11 WI-FI NAME</td><td>O nome do rádio na rede, como <i>nome.local</i>. Veja a seção 10.</td></tr>
+  <tr><td>12 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
+</table>
+
+<h2>As páginas na tela</h2>
+<div class="grid">
+  <figure><img src="img/setup-page-01.png" alt="SETUP página 1"><figcaption>1 SI473X</figcaption></figure>
+  <figure><img src="img/setup-page-02.png" alt="SETUP página 2"><figcaption>2 USAGE</figcaption></figure>
+  <figure><img src="img/setup-page-03.png" alt="SETUP página 3"><figcaption>3 DISPLAY</figcaption></figure>
+  <figure><img src="img/setup-page-04.png" alt="SETUP página 4"><figcaption>4 SCOPE</figcaption></figure>
+  <figure><img src="img/setup-page-05.png" alt="SETUP página 5"><figcaption>5 HARDWARE</figcaption></figure>
+  <figure><img src="img/setup-page-06.png" alt="SETUP página 6"><figcaption>6 TUNING</figcaption></figure>
+  <figure><img src="img/setup-page-07.png" alt="SETUP página 7"><figcaption>7 AUDIO</figcaption></figure>
+  <figure><img src="img/setup-page-08.png" alt="SETUP página 8"><figcaption>8 SEEK</figcaption></figure>
+  <figure><img src="img/setup-page-09.png" alt="SETUP página 9"><figcaption>9 STEPS/ANT</figcaption></figure>
+  <figure><img src="img/setup-page-10-wifi.png" alt="SETUP página 10, Wi-Fi"><figcaption>10 WI-FI (a linha da rede está mascarada)</figcaption></figure>
+  <figure><img src="img/setup-page-11.png" alt="SETUP página 11"><figcaption>11 WI-FI NAME</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP página 12"><figcaption>12 RESET</figcaption></figure>
+</div>
+
+<h2>Tema</h2>
+<p>SETUP página 2, <i>Theme</i>, troca as cores de todas as telas e diálogos entre <b>YAESU</b> (o padrão) e <b>ICOM</b>. Vale
+na hora. A página web tem tema escuro e claro próprios e não acompanha o rádio.</p>
+
+<h2>Tela vertical</h2>
+<p>Página 3, <i>Vertical screen</i>, gira o display para a vertical (240 por 320). O diálogo pergunta antes. <span class="keys">OK</span>
+troca; <span class="keys">CANCEL</span> mantém a tela horizontal. Uma pressão longa do encoder com um toque na tela troca a
+orientação na hora, sem o diálogo.</p>
+
+<div class="grid">
+  <figure><img src="img/vertical-screen-dialog.png" alt="Diálogo para trocar para a vertical"><figcaption>SWITCH TO PORTRAIT?</figcaption></figure>
+  <figure><img class="p" src="img/vertical-screen-dialog-portrait.png" alt="Diálogo para trocar para a horizontal, na vertical"><figcaption>SWITCH TO LANDSCAPE?, na vertical.</figcaption></figure>
+</div>
+
+<h2>Calibração do toque</h2>
+<p>Painéis resistivos variam. Se os toques caem fora do alvo, use <i>Calibrate touch</i> na página 5 (SETUP &gt; HARDWARE). Toque
+nas quatro cruzes, uma de cada vez: a tela mostra <i>Touch the cross 1/4</i>, e o encoder cancela. Uma cruz que você não acertar
+mantém os valores antigos. O resultado é gravado e sobrevive a um reset de fábrica. Manter a chave do encoder pressionada na
+ligação descarta a calibração.</p>
+
+<figure><img src="img/touch-calibration-step-1.png" alt="Calibração do toque, primeira cruz" style="width:210px"><figcaption>Calibração, primeira cruz. Mostrada cancelada: nada foi gravado.</figcaption></figure>
+
+<h2>Quando os ajustes são gravados</h2>
+<ul>
+  <li>As opções do SETUP, estéreo ou mono, RDS, a troca de VFO e as memórias são gravadas na hora.</li>
+  <li>Outras mudanças (frequência, volume, faixa e assim por diante, pelo rádio ou pela página web) são gravadas 10 segundos
+  depois da última, para não gravar a memória flash enquanto o dial gira. <b>Desligar nesses 10 segundos perde as mudanças.</b></li>
+</ul>
+
+<h1>10. Wi-Fi, página web e cópias de segurança</h1>
+
+<p>O Wi-Fi vem <b>desligado de fábrica</b>, e enquanto estiver desligado nada da pilha de rede roda. Ligue-o em
+<b>SETUP &gt; WI-FI</b> (página 10).</p>
+
+<h2>Primeiro acesso</h2>
+<ol>
+  <li>Ligue o Wi-Fi. Uma janela de estado mostra a situação, a rede e o endereço. <i>Status</i> na mesma página a reabre. Sem rede
+  gravada, o rádio abre o seu ponto de acesso <code>si473x-setup</code> com a senha WPA2 <b>12345678</b>. Essa senha é pública.</li>
+  <li>Conecte-se a <code>si473x-setup</code> com um celular ou computador e abra <code>http://192.168.4.1</code>. O aparelho pode
+  avisar que essa rede não tem internet: fique nela.</li>
+  <li>Na aba <b>Wi-Fi</b> da página, toque em <b>Scan for networks</b>, escolha a sua rede, digite a senha e toque em
+  <b>Save and connect</b>.</li>
+  <li>Volte para a sua rede e abra <code>http://si473x.local</code>. Se o seu aparelho não resolver nomes <code>.local</code>,
+  use o endereço IP da janela de estado do rádio.</li>
+</ol>
+
+<figure><img src="img/wifi-status-window.png" alt="Janela de estado do Wi-Fi" style="width:210px"><figcaption>Janela de estado do Wi-Fi (rede e endereço mascarados).</figcaption></figure>
+
+<h2>O endereço</h2>
+<p><code>si473x</code> é o nome padrão. Troque-o na SETUP página 11 (<i>WI-FI NAME</i>): toque na linha do endereço, e abre o
+teclado com o título <i>Address (name.local)</i>. Também é possível trocar em <b>Radio address</b> na aba Wi-Fi da página. Use de
+1 a 32 letras, algarismos e hífens, sem hífen no começo nem no fim. Um <code>.local</code> digitado é descartado. O Wi-Fi reinicia,
+e a página passa a ficar em <code>http://&lt;nome&gt;.local</code>. O ponto de acesso mantém o nome <code>si473x-setup</code>.
+<i>Reset to factory</i> devolve o nome para <code>si473x</code>.</p>
+
+<div class="grid">
+  <figure><img src="img/wifi-name-keyboard.png" alt="Teclado para o endereço do rádio"><figcaption>O teclado para o endereço do rádio.</figcaption></figure>
+</div>
+
+<h2>Rede pelo próprio rádio</h2>
+<p>A rede também pode ser digitada no rádio: <b>SSID</b> e <b>Password</b> na SETUP página 10 abrem um teclado. <b>SHOW</b>
+mostra a senha enquanto você digita. Uma senha gravada nunca é mostrada.</p>
+
+<h2>Relógio</h2>
+<p>Depois que o rádio entra em uma rede, ele lê a hora da internet (NTP) e mostra um relógio nas telas principais, no
+deslocamento de UTC da SETUP página 2 (padrão -3). O relógio continua depois de desligar o Wi-Fi, até desligar o rádio. Sem a
+hora sincronizada não há relógio.</p>
+
+<h2>Reconexão</h2>
+<p>Se a rede gravada não puder ser alcançada em 15 s, ou for perdida por 30 s, o rádio abre o ponto de acesso de novo. Enquanto
+ninguém estiver conectado a ele, tenta a rede gravada a cada dois minutos. O Wi-Fi é desligado pela tecla RESET do SETUP
+(<i>MENU CLEAR?</i>, veja a seção 9), e <i>Reset to factory</i> também apaga a rede gravada e a senha.</p>
+
+<h2>A página web</h2>
+<p>A página funciona em celulares e computadores, em tema escuro e claro (o botão no canto superior direito). Suas abas:</p>
+<table>
+  <tr><th>Aba</th><th>Função</th></tr>
+  <tr><td>Radio</td><td>Frequência (em MHz para FM e até 30 MHz, senão em kHz), sintonia, busca, faixa, modo, passo, largura de
+  filtro, volume, mudo, AGC e atenuador.</td></tr>
+  <tr><td>Stations</td><td>Lista o banco de memórias. Grava, edita, apaga e sintoniza uma estação.</td></tr>
+  <tr><td>Backup</td><td>Baixa e importa as estações e os ajustes.</td></tr>
+  <tr><td>Wi-Fi</td><td>Mostra a conexão, procura redes e entra em uma delas. Define o endereço do rádio.</td></tr>
+</table>
+<p>A página acompanha todas as mudanças feitas no rádio, e o rádio acompanha a página. Enquanto o rádio espera um YES ou calibra
+o toque, as mudanças feitas pela página recebem a resposta "o rádio está ocupado".</p>
+
+<div class="grid">
+  <figure class="wide"><img class="web" src="img/web-radio-dark-mobile.png" alt="Página web, aba Radio, celular, tema escuro" style="width:150px"><figcaption>Aba Radio em celular, tema escuro.</figcaption></figure>
+  <figure><img src="img/web-stations-light-desktop.png" alt="Página web, aba Stations, computador, tema claro"><figcaption>Aba Stations, computador, tema claro.</figcaption></figure>
+  <figure><img src="img/web-backup-dark-desktop.png" alt="Página web, aba Backup, tema escuro"><figcaption>Aba Backup, computador, tema escuro.</figcaption></figure>
+  <figure><img src="img/web-wifi-light-desktop.png" alt="Página web, aba Wi-Fi, computador, tema claro"><figcaption>Aba Wi-Fi, computador, tema claro. A rede e o endereço estão mascarados.</figcaption></figure>
+  <figure><img src="img/web-wifi-dark-mobile.png" alt="Página web, aba Wi-Fi, celular, tema escuro" style="width:150px"><figcaption>Aba Wi-Fi, celular, tema escuro.</figcaption></figure>
+  <figure><img src="img/web-radio-light-desktop.png" alt="Página web, aba Radio, computador, tema claro"><figcaption>Aba Radio, computador, tema claro.</figcaption></figure>
+</div>
+<p class="credit">As capturas da página web vêm de um servidor de teste com dados de exemplo: os nomes das estações são de exemplo, e
+nenhuma senha aparece.</p>
+
+<h2>Arquivos de cópia</h2>
+<p>As duas cópias são arquivos JSON:</p>
+<ul>
+  <li><b>Estações</b> (<code>si473x-stations.json</code>): as posições usadas do banco de memórias. Uma importação <b>substitui o
+  banco inteiro</b>: as posições que não estão no arquivo são esvaziadas.</li>
+  <li><b>Ajustes</b> (<code>si473x-settings.json</code>): os ajustes gravados e as opções do chip Si4735. Uma importação os grava e
+  reinicia o rádio. A rede Wi-Fi, a senha e a calibração do toque não estão no arquivo.</li>
+</ul>
+<p>Um arquivo é verificado por inteiro (formato, versão e cada valor) antes de qualquer coisa ser gravada. Um arquivo ruim não
+muda nada.</p>
+
+<h2>Segurança</h2>
+<ul>
+  <li>A página <b>não tem login</b>. Qualquer pessoa na mesma rede pode controlar o rádio, ler e substituir as estações e os
+  ajustes, e trocar a rede à qual ele se conecta. Use em uma rede em que você confia.</li>
+  <li>A página usa HTTP simples. Uma senha de Wi-Fi digitada na página viaja sem criptografia dentro da sua rede.</li>
+  <li>A senha do ponto de acesso é pública (<code>12345678</code>). Enquanto o ponto de acesso estiver aberto, qualquer um ao
+  alcance pode entrar nele e controlar o rádio. Desligue o Wi-Fi quando não o estiver usando.</li>
+  <li>Outros sites abertos no seu navegador não conseguem controlar o rádio: as requisições precisam levar o nome ou o endereço
+  do próprio rádio, e as mudanças precisam ser enviadas como JSON.</li>
+  <li>A senha do Wi-Fi nunca é devolvida pela página nem gravada em uma cópia de segurança.</li>
+  <li>O Wi-Fi pode acrescentar ruído a sinais fracos, principalmente em OL, OM e OC. Desligue-o quando não precisar.</li>
+</ul>
+
+<h1>11. Hardware V4.05 original</h1>
+
+<p>A versão <code>original</code> roda este firmware na placa de rádio para a qual foi escrito o sketch V4.05. Não é um CYD:
+os pinos e o display são outros, e a versão é escolhida à parte. A tabela completa de pinos está no README principal (seção
+Original radio). As principais diferenças são:</p>
+
+<table>
+  <tr><th>Assunto</th><th>No hardware original</th></tr>
+  <tr><td>Capturas de tela</td><td>Nenhuma neste manual: a placa original não permite ler o display de volta, então as capturas de tela não funcionam.</td></tr>
+  <tr><td>Interface</td><td>Somente em inglês. A interface de dial retrô e o botão dela foram removidos.</td></tr>
+  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. O layout da EEPROM mudou (veja a seção Settings do README).</td></tr>
+  <tr><td>Display</td><td>O painel não pode ser lido de volta, então as capturas de tela do teste de interface não funcionam.</td></tr>
+  <tr><td>Toque e botão do encoder</td><td>O toque divide o barramento SPI do display, e é lido por consulta, sem linha de interrupção. O botão do encoder lê um nível analógico em um divisor.</td></tr>
+  <tr><td>Sono</td><td>O ESP32 acorda dez vezes por segundo para verificar o toque e o botão: mantenha-os por um instante para acordá-lo.</td></tr>
+  <tr><td>Bateria</td><td>A leitura da bateria não é atualizada enquanto o Wi-Fi está ligado; o último valor fica.</td></tr>
+  <tr><td>Wi-Fi e alimentação</td><td>Observação de campo: o Wi-Fi pode reiniciar a placa com uma alimentação USB fraca. Use uma porta ou uma fonte USB que forneça corrente suficiente com o Wi-Fi ligado. (Esta é uma observação do mantenedor; o código-fonte não tem nada específico para isso.)</td></tr>
+  <tr><td>Reinício</td><td>Depois de um reset com o firmware rodando, a linha de reset do rádio pode continuar em nível alto. A placa pode então reiniciar por cerca de 9 s antes de iniciar. Espere esse tempo antes de enviar comandos pela serial.</td></tr>
+  <tr><td>Gravação</td><td>A gravação pode falhar com "MD5 of file does not match". <code>pio run -e original -t upload</code> força a flash para 3,3 V antes. Faça uma cópia da flash antes da primeira gravação.</td></tr>
+</table>
+
+<h1>12. Solução de problemas</h1>
+
+<table>
+  <tr><th>Sintoma</th><th>O que fazer</th></tr>
+  <tr><td>A tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>.</td><td>Nenhum receptor responde. Confira a ligação do receptor (SDA, SCL, RESET) com o README principal, seção Pins. Sem receptor, o rádio fica no modo demonstração.</td></tr>
+  <tr><td>Os toques caem fora do alvo.</td><td>Calibre o toque (SETUP página 5). Toque nas quatro cruzes.</td></tr>
+  <tr><td>O rádio ignora o toque e o encoder.</td><td>O LOCK pode estar ligado. Mantenha LOCK pressionado por 5 s na segunda página.</td></tr>
+  <tr><td>Os ajustes se perdem depois de desligar.</td><td>Mudanças que não são opções do SETUP são gravadas 10 s depois da última. Espere 10 s antes de desligar.</td></tr>
+  <tr><td>O banco de memórias está vazio ou mostra os padrões.</td><td>Um banco vazio recebe as memórias padrão embutidas. <i>Default memories</i> na SETUP página 12 as carrega de novo, depois de um YES.</td></tr>
+  <tr><td>A página web não abre.</td><td>Confira se o Wi-Fi está ligado (SETUP página 10) e se a janela de estado mostra Connected. Use o endereço IP da janela de estado se <code>.local</code> não resolver.</td></tr>
+  <tr><td>O ponto de acesso <code>si473x-setup</code> volta a abrir.</td><td>A rede gravada não pôde ser alcançada em 15 s, ou foi perdida por 30 s. Confira o nome e a senha da rede na SETUP página 10.</td></tr>
+  <tr><td>Não há relógio na tela principal.</td><td>O rádio ainda não tem a hora. Precisa estar conectado a uma rede com acesso à internet.</td></tr>
+  <tr><td>Não aparece o nome RDS, ou demora muito.</td><td>Sinais fracos e estações que rolam mensagens precisam de tempo (seção 7). Confira se a tecla RDS da segunda página está ON.</td></tr>
+  <tr><td>Ruído em OL, OM ou OC.</td><td>O Wi-Fi acrescenta ruído a sinais fracos. Desligue o Wi-Fi na SETUP página 10.</td></tr>
+  <tr><td>A tela está apagada ou as cores estão erradas.</td><td>O firmware é para o painel ILI9341. Um CYD com painel ST7789 não é suportado.</td></tr>
+</table>
+
+<h1>13. Créditos e licença</h1>
+
+<p>Este projeto é licenciado sob a GNU General Public License v3.0 (veja o arquivo LICENSE). A licença não cobre o patch SSB em
+<code>include/patch_full.h</code>, nem a imagem do esquema em <code>docs/</code>, que pertence ao seu autor.</p>
+
+<ul>
+  <li><b>PU2CLR SI4735 Library for Arduino</b>, de Ricardo Caratti. O sketch é baseado nela.</li>
+  <li><b>SI4735-Radio-ESP32 touchscreen firmware</b>, de Gert Baak (PE0MGB).</li>
+  <li>Redesenho por Binns (V4.0), V4.05 Dark pela QEX Team. Silenciador por Lyle Hancock, serviços RDS por IU4ALH.</li>
+  <li>Classe do encoder rotativo por Ben Buxton, GNU GPL v3.</li>
+  <li>Patch SSB, adaptado do patch de Vadim Afonkin. O patch não faz parte da biblioteca, e o autor da biblioteca não incentiva o uso comercial dele.</li>
+  <li>Fontes Lato (Lukasz Dziedzic) e Noto Sans (Google), ambas sob a SIL Open Font License 1.1.</li>
+  <li><b>Porte para o CYD, interface LVGL e página web: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+</ul>
+
+<p class="credit">QEX Team MOD. Este manual descreve o firmware do ramo lvgl do cyd-si473x.</p>
+
+</body>
+</html>
