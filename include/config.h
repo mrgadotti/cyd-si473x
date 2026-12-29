@@ -114,7 +114,6 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define BUTTON_PAGE2_SETUP     7
 #define BUTTON_PAGE2_SQUELCH   8  // LWH - was B_CHIP
 #define BUTTON_PAGE2_SCAN      9
-#define BUTTON_PAGE2_MONO      10
 #define BUTTON_PAGE2_NEXT     11
 
 #define BUTTON_PAGE3_RSSI      0

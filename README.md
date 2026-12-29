@@ -130,13 +130,13 @@ sketch:
 - At boot, a stored marker that differs from `EEPROM_LAYOUT_MARKER` (an older build) writes the default settings. The
   memory bank is kept.
 - Holding the encoder switch at power-up also writes the defaults.
-- The chip options (SETUP pages 6 to 9, MONO) have their own EEPROM block (`ChipSettings`), so older settings stay
+- The chip options (SETUP pages 6 to 9, stereo/mono) have their own EEPROM block (`ChipSettings`), so older settings stay
   valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
 - The inactive VFO, the band stack, the CB settings, the theme, the UTC offset and the open screen are kept in NVS
   (namespace `radio`), not in the EEPROM. The web backup does not include them. Reset to factory returns them to their
   defaults.
-- SETUP options, MONO and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
+- SETUP options, stereo/mono and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
   Other changes (frequency, volume and so on) are saved at most every 5 s.
 
 ## Key pages
@@ -342,8 +342,9 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | 12 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
-meanwhile. Tap the row again to give the encoder back to the pages. The **MONO** key on the second page forces mono on
-FM.
+meanwhile. Tap the row again to give the encoder back to the pages. On FM the **MODE** key, on the main page and on the
+second key page of the NEW screen, switches between STEREO and MONO (forced) and shows the setting; the STEREO/MONO
+badge shows what is received. Off FM it opens the mode list.
 
 **Tune accel.** multiplies the steps of a fast turn, when tuning (SSB dial included) and when turning an antenna
 capacitor: up to 4x (LOW), 8x (MED) or 16x (HIGH). A change of direction starts at 1x again, and a fast turn stops on

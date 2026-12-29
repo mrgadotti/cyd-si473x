@@ -25,10 +25,10 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
     case LAYOUT_MAIN_PAGE:
       if (buttonId == BUTTON_MAIN_BFO) return !isSsb;
       if (buttonId == BUTTON_MAIN_STEP) return isSsb;
-      return buttonId == BUTTON_MAIN_MODE and g_currentMode == MODE_FM;
+      return false;
     case LAYOUT_SECOND_PAGE:
       if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsb;
-      if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS or buttonId == BUTTON_PAGE2_MONO) return g_currentMode != MODE_FM;
+      if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS) return g_currentMode != MODE_FM;
       return buttonId == BUTTON_PAGE2_LIGHT and g_isBrightnessControlDisabled;
     case LAYOUT_THIRD_PAGE:
       return buttonId == BUTTON_PAGE3_FM and g_currentMode != MODE_FM;
@@ -217,7 +217,10 @@ static void pressMainKey(int n) {
               g_isModeListShown = true;
               g_isMainPageShown = false;
               g_isSubScreenShown = true;
-            } else errorBeep();
+            } else { // FM has one mode: the key forces mono
+              changeChipSetting(CS_MONO);
+              saveSettings();
+            }
           }
 
           if (n == BUTTON_MAIN_BANDWIDTH) { //========================= BANDWIDTH
@@ -582,7 +585,7 @@ void handleSecondPageButtons() {
             refreshFrequency();
           }
 
-          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT and n != BUTTON_PAGE2_MONO) {
+          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT) {
             g_isFmPresetModeActive = false; // Preset stopped after other button is pressed
             refreshFrequency();
             wasPresetModeExited = true;
@@ -595,11 +598,6 @@ void handleSecondPageButtons() {
 
 //check button
           if (n == BUTTON_PAGE2_FM) onFmButton(wasPresetModeExited); //============================== FM button
-
-          if (n == BUTTON_PAGE2_MONO) {
-            changeChipSetting(CS_MONO);
-            saveSettings();
-          }
 
           if (n == BUTTON_PAGE2_MEMORY) openMemoScreen();
 

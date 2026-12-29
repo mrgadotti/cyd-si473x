@@ -51,7 +51,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - Support for the CYD board: ILI9341 display, XPT2046 touch on its own SPI bus, backlight PWM on GPIO 21.
 - Pin map for the CYD in `include/config.h`: encoder A/B and switch on GPIO 18/19/23, I2C SDA/SCL on GPIO 27/22, radio reset on GPIO 5, battery ADC on GPIO 35, beeper on GPIO 26.
 - `cyd-si4732` environment for macsbug's SI4732 wiring: same as `cyd`, with the radio reset on GPIO 16 (green LED pad).
-- Si473x options that were fixed before: SETUP pages TUNING (antenna capacitor, AVC maximum gain, AM power line filter), AUDIO (AM and FM soft mute, FM de-emphasis), SEEK (SNR and RSSI thresholds) and STEPS/ANT (seek steps), and a MONO key for FM.
+- Si473x options that were fixed before: SETUP pages TUNING (antenna capacitor, AVC maximum gain, AM power line filter), AUDIO (AM and FM soft mute, FM de-emphasis), SEEK (SNR and RSSI thresholds) and STEPS/ANT (seek steps), and a forced mono setting for FM.
 - A third key page with RSSI (needle S-meter, RSSI and SNR numbers and graph) and NEW (needle S-meter, both VFOs and two
   pages of function keys). Both come back after a power cycle.
 - Two VFOs (A/B: tap swaps, hold copies; A=B) and a band stack of three stations per band, as on the FT-710.
@@ -63,6 +63,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Changed
 
+- On FM the MODE key, greyed out before, switches between stereo and forced mono and shows STEREO or MONO; the MONO key
+  of the second page is gone and its place is empty.
 - SETUP "Vertical screen" asks for confirmation before it turns the display.
 - Screen changes take about half the time (main screen 330 to 160 ms): the program flash runs in quad mode at
   80 MHz, the TFT SPI clock is 80 MHz (was 40), and LVGL invalidation is off while a screen is being rebuilt.

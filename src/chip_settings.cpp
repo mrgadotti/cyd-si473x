@@ -177,7 +177,7 @@ void resetChipSettings() {
   //=======================================================================================
   g_selectedSetting = -1;
   for (int id = 0; id < CS_COUNT; id++) {
-    if (id == CS_MONO or !g_chip.value[id]) continue; // MONO is a key, not a SETUP option
+    if (id == CS_MONO or !g_chip.value[id]) continue; // MONO is set by the MODE key, not in SETUP
     g_chip.value[id] = 0;
     sendChipSetting(id);
   }

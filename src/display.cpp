@@ -191,9 +191,15 @@ bool isTwoLineKey(uint8_t layout, uint8_t id) {
            id == BUTTON_MAIN_MODE || id == BUTTON_MAIN_VOLUME;
   if (layout == LAYOUT_THIRD_PAGE) return id == BUTTON_PAGE3_SWAP;
   if (layout == LAYOUT_SECOND_PAGE)
-    return id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_MONO || id == BUTTON_PAGE2_FM || id == BUTTON_PAGE2_SQUELCH ||
+    return id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_FM || id == BUTTON_PAGE2_SQUELCH ||
            id == BUTTON_PAGE2_LIGHT;
   return false;
+}
+
+// The MODE key shows the mode, in FM the stereo/mono setting
+const char *modeKeyText(const UiState &s) {
+  if (s.mode != MODE_FM) return s.modeName;
+  return (s.onKeys >> BUTTON_MAIN_MODE) & 1 ? "MONO" : "STEREO";
 }
 
 void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
@@ -204,11 +210,11 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
     if (id == BUTTON_MAIN_BANDWIDTH) formatBandwidth(value, s);
     else if (id == BUTTON_MAIN_STEP) formatStep(value, s, "kHz");
-    if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
+    if (id == BUTTON_MAIN_MODE) strlcpy(value, modeKeyText(s), sizeof(value));
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
   }
   if (layout == LAYOUT_SECOND_PAGE) {
-    if (id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_MONO) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
+    if (id == BUTTON_PAGE2_RDS) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_FM) strcpy(value, s.isFmPresetMode ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_SQUELCH) snprintf(value, sizeof(value), "%u", s.squelch);
     if (id == BUTTON_PAGE2_LIGHT) snprintf(value, sizeof(value), "%u%%", s.dimmerPercent);
@@ -228,7 +234,11 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
     if (!key.button) {
       key = isDarkLayout(layout) ? uiKey(parent, r.x, r.y, r.w, r.h, isTwoLineKey(layout, button.id))
                                  : uiPopKey(parent, r.x, r.y, r.w, r.h, isTabLayout(layout));
+      // "STEREO" is as wide as a portrait key of the NEW screen
+      if (layout == LAYOUT_NEW2 && button.id == BUTTON_MAIN_MODE) lv_obj_set_style_text_letter_space(key.caption, -1, 0);
     }
+    // the keys of the NEW screen have no value line
+    if (layout == LAYOUT_NEW2 && button.id == BUTTON_MAIN_MODE && s.mode == MODE_FM) label = modeKeyText(s);
     if (layout == LAYOUT_MEMORY && (s.isMemoryEdit || s.isMemoryDelete)) {
       if (button.id == 0) label = "OK";
       if (button.id == 3) label = "CANCEL";

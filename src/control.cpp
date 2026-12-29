@@ -85,10 +85,12 @@ static void fillKeys(UiState &s) {
     set(s.encoderKeys, BUTTON_MAIN_VOLUME, g_isVolumeAdjustActive);
     set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
   }
+  if (s.layout == LAYOUT_MAIN_PAGE or s.layout == LAYOUT_NEW2) {
+    set(s.onKeys, BUTTON_MAIN_MODE, g_currentMode == MODE_FM and chipOption(CS_MONO));
+  }
   if (s.layout == LAYOUT_SECOND_PAGE) {
     set(s.onKeys, BUTTON_PAGE2_RDS, g_isRdsEnabled);
     set(s.onKeys, BUTTON_PAGE2_FM, g_isFmPresetModeActive);
-    set(s.onKeys, BUTTON_PAGE2_MONO, chipOption(CS_MONO));
     set(s.encoderKeys, BUTTON_PAGE2_SQUELCH, g_isSquelchButtonActive);
     set(s.encoderKeys, BUTTON_PAGE2_LIGHT, g_isBrightnessAdjustActive);
   }

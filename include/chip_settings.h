@@ -1,6 +1,6 @@
 #pragma once
 
-// SI473x properties and later options the user can change: the chip SETUP pages and the MONO key.
+// SI473x properties and later options the user can change: the chip SETUP pages and stereo/mono (MODE key in FM).
 // Values apply at once and are stored in their own EEPROM block.
 
 #include <stddef.h>
