@@ -7,7 +7,7 @@ PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3
 
 ## Screens
 
-Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. The NEW screen is
+Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. NEW and RSSI are
 on the third key page. The portrait view is the same screens turned: SETUP 3 DISPLAY, Vertical screen.
 
 | Main | Second page | SCOPE |
@@ -21,8 +21,10 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 | ![Tuning page](docs/screens/setup-tuning.png) | ![Audio page](docs/screens/setup-audio.png) | ![Seek page](docs/screens/setup-seek.png) |
 | **SETUP 9 STEPS/ANT** | **SETUP 10 WI-FI (off)** | **BFO (SSB)** |
 | ![Seek step page](docs/screens/setup-seekstep.png) | ![Wi-Fi page with Wi-Fi off](docs/screens/setup-wifi.png) | ![BFO offset beside TUNE](docs/screens/bfo.png) |
-| **NEW** | | |
-| ![NEW screen](docs/screens/new.png) | | |
+| **Third page** | **NEW** | **RSSI** |
+| ![Third key page](docs/screens/page3.png) | ![NEW screen](docs/screens/new.png) | ![RSSI screen](docs/screens/rssi.png) |
+| **NEW, portrait** | | |
+| ![NEW screen in portrait](docs/screens/new-portrait.png) | | |
 
 ## Features
 
@@ -33,7 +35,9 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 - Squelch, volume, attenuator, AGC and a dimmer.
 - Encoder acceleration, and an output for an external [antenna switch](#antenna-switch).
 - Band scope (SCOPE) with span and auto scale.
-- A third key page with NEW, a screen in the style of the Yaesu FT-DX10 (see [NEW screen](#new-screen)).
+- Two VFOs and a band stack (see [VFOs](#vfos)), and [CB channels](#cb-channels).
+- A [NEW screen](#new-screen) with a needle S-meter, both VFOs and function keys, and an [RSSI screen](#rssi-screen)
+  with a signal graph.
 - Interface drawn with LVGL 9.
 - Portrait or landscape screen, screen saver, battery readout, beeper.
 - Optional Wi-Fi with a [web page](#web-page): control, memory editor, backup and restore. Off by default.
@@ -92,20 +96,59 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 - The chip options (SETUP pages 6 to 9, MONO) have their own EEPROM block (`ChipSettings`), so older settings stay
   valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
+- The inactive VFO, the band stack, the CB settings and the open screen are kept in NVS (namespace `radio`), not in the
+  EEPROM. The web backup does not include them.
 - SETUP options, MONO and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
   Other changes (frequency, volume and so on) are saved at most every 5 s.
 
 ## Key pages
 
-NEXT goes from the main page to the second page, and from there to the third, which holds NEW. BACK on the third page
-returns to the main page.
+NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B and A=B. BACK
+on the third page returns to the main page.
+
+NEW and RSSI come back after a power cycle if they were open. Any other screen comes back to the main page.
+
+## VFOs
+
+There are two VFOs, each with its own band, frequency, mode, step, filter width and BFO. The letter left of the S-meter
+on the main screen and the badges of NEW show which one is in use. Keypad entry, seek, memory recall and the band lists
+act on it.
+
+| Key | Action |
+|-----|--------|
+| A/B, tap | Changes to the other VFO |
+| A/B, hold | Copies the VFO in use to the other one |
+| A=B | The same copy |
+
+Band stack: choosing the band you are already on, in the BAND or HAM list, steps through the last three stations of that
+band. The stack is shared by both VFOs.
+
+## CB channels
+
+On the CB band, the CB key of NEW shows the channel number in place of the frequency, and the encoder steps through the
+channels. Press it again to see the frequency. Between two channels the readout is `--`, and the first detent goes to
+the channel in that direction. SETUP 1 chooses the grid:
+
+| Grid | Channels |
+|------|----------|
+| 40 | 1 to 40, 26.965 to 27.405 MHz (FCC and CEPT) |
+| EU | the 40, and the German 41 to 80, 26.565 to 26.955 MHz |
+| BR | 80 channels, 26.965 to 27.855 MHz (ANATEL Resolução 444/2006, table 1) |
+
+The Brazilian table comes from a resolution that has since been revoked; no newer channel table was found.
 
 ## NEW screen
 
-A needle S-meter (S1 to S9, then +20, +40 and +60 dB) with RSSI and SNR as numbers under it, a large frequency with the
-mode and the recall frequency, boxes for ATT, AGC, filter width and step, the filter passband, and a graph of RSSI (cyan)
-and SNR (orange) over time. The graph holds only what the radio reported; it has a gap for the time spent in SCOPE, INFO,
-the screen saver or the calibration. The history is kept while you are on other screens and lost at power off.
+The needle S-meter (S1 to S9, then +20, +40 and +60 dB), both VFOs, boxes for ATT, AGC, filter width and step, the
+filter passband, and two pages of keys: A/B, A=B, CB, FREQ, HAM and BAND on the first; MODE, WIDTH, STEP, BFO, ATT and
+AGC on the second. NEXT changes the key page and BACK returns to the main page.
+
+## RSSI screen
+
+The needle S-meter with RSSI and SNR as numbers under it, a large frequency with the mode and the recall frequency,
+boxes for ATT, AGC, filter width and step, the filter passband, and a graph of RSSI (cyan) and SNR (orange) over time.
+The graph holds only what the radio reported; it has a gap for the time spent in SCOPE, INFO, the screen saver or the
+calibration. The history is kept while you are on other screens and lost at power off.
 
 | Key | Action |
 |-----|--------|
@@ -200,7 +243,7 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 
 | Page | Options |
 |------|---------|
-| 1 | FM start 64 MHz, Seek AM 1 kHz |
+| 1 | FM start 64 MHz, Seek AM 1 kHz, CB channels |
 | 2 | RDS only FM button, Memory in preset |
 | 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
 | 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
@@ -249,8 +292,10 @@ antenna to FMI or to AMI.
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
-| `src/display_new.cpp` | the NEW screen and the signal history of its graph |
-| `src/ui_fonts.cpp` | the bitmap fonts as LVGL fonts, scaled and slanted for the NEW screen |
+| `src/display_new.cpp` | the NEW screen |
+| `src/display_rssi.cpp` | the RSSI screen and the signal history of its graph |
+| `src/vfo.cpp`, `include/vfo.h`, `include/cb.h` | the VFOs, band stack, CB grids and the stored screen |
+| `src/ui_fonts.cpp` | the bitmap fonts as LVGL fonts, scaled and slanted for the NEW and RSSI screens |
 | `include/lv_conf.h` | LVGL options: memory pool, widgets, colour formats |
 | `src/display_task.cpp` | the display task and its mailbox (declared in `display.h`) |
 | `src/ui_widgets.cpp` | keys, S-meter, labels, filter shape and scope graph; colours in `include/ui_theme.h` |
@@ -318,7 +363,7 @@ While the offset is not zero, the main pages show it beside the TUNE box.
 The script needs pyserial. Commands run in order:
 
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
-- `touch X Y` and `enc N` (negative N turns counter-clockwise): one touch or N detents.
+- `touch X Y`, `hold X Y` and `enc N` (negative N turns counter-clockwise): one touch, one long touch or N detents.
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of

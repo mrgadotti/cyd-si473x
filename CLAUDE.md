@@ -11,7 +11,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
 - Host tests: `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt` (include/tuning.h), and for the web
   data (include/web_data.h): `g++ -Wall -I include -I ~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/json/cJSON
-  tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`.
+  tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`. VFO and CB logic (include/vfo.h,
+  include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   The UI test (`tools/uitest.py shot|touch|enc|perf|http|stress`) is the automated check on the board. `enc` is never
   accelerated. `http` asks the board's own web server over loopback, so it needs no network, only Wi-Fi on.
 - Uploads and serial access need the board. Opening the serial port can reboot it. A screen dump takes about 14 s.
@@ -45,7 +46,7 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size
   0x5000.
 - **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
-  src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_` state, except the scope
+  src/display_rssi.cpp, src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_` state, except the scope
   arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
@@ -65,6 +66,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
   Keep the field order and sizes, and keep the reserved fields (`reserved1`, `reserved2`) and bit 0 of `optionFlags`.
   Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the default
   settings, and the memory bank is kept.
+- **NVS `radio` namespace** (src/vfo.cpp): what did not fit the EEPROM. `Vfo` and the band stack are stored as raw
+  bytes: a change of layout or size drops the old value. `CbGrid` values are append only. A factory reset clears it.
 - **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
 - **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
   index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls
