@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pio run)",
+      "Bash(pio run -e cyd)",
+      "Bash(pio run -e cyd-si4732)",
+      "Bash(pio run -e cyd-uitest)",
+      "Bash(g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt)",
+      "Bash(/tmp/tt)",
+      "Bash(g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv)",
+      "Bash(/tmp/tv)",
+      "Bash(python3 tools/uitest.py selftest)"
+    ]
+  }
+}
