@@ -29,6 +29,7 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   w.vfo = uiBadge(p, 2, 94, 44, 15, UI_BADGE_GREY);
   w.mode = uiBadge(p, v ? 50 : 2, v ? 94 : 110, 44, 15, UI_DX_BADGE);
   w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, rightX - 158, baseline, 158, UI_RIGHT);
+  lv_label_set_long_mode(w.frequency, LV_LABEL_LONG_MODE_WRAP);  // CLIP would cut the slant past the last cell
   w.mark = uiRect(p, 0, baseline + 2, 16, 2, UI_ORANGE);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, rightX + 2, baseline, 28);
 

@@ -154,7 +154,8 @@ void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
   lv_label_set_text(uiBadge(p, 2, 94, 48, 17, UI_BADGE_GREY), "VFO-A");
   w.mode = uiBadge(p, 54, 94, 44, 17, UI_DX_BADGE);
   w.name = uiLabel(p, uiFontSmall, UI_GREY, v ? 102 : 120, v ? 107 : 89, v ? 136 : 80, v ? UI_RIGHT : UI_CENTER);
-  w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 128, v ? 140 : 119, v ? 234 : 158, UI_RIGHT);
+  w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 128, v ? 140 : 119, v ? 233 : 158, UI_RIGHT);  // portrait: 5 px left for the slant
+  lv_label_set_long_mode(w.frequency, LV_LABEL_LONG_MODE_WRAP);  // CLIP would cut the slant past the last cell
   w.mark = uiRect(p, 0, v ? 142 : 121, 16, 2, UI_ORANGE);
   w.recall = uiLabel(p, v ? uiFontKey : uiFontSmall, UI_GREY, 2, v ? 157 : 121, v ? 196 : 124, v ? UI_RIGHT : UI_LEFT);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, width - (v ? 34 : 32), v ? 157 : 119, 32, v ? UI_RIGHT : UI_LEFT);
