@@ -21,7 +21,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - SLEEP key on the third key page: light sleep of the ESP32 while the radio goes on playing, woken by a touch or the
   encoder.
 - FM screen: the RSSI screen with the RDS data of the station in place of the S-meter (station name, radio text,
-  programme type, PI code, clock and date, SYNC, STEREO or MONO). Opened by the FM key on the third page, which is
+  programme type, PI code, clock and date, SYNC, STEREO or MONO). Opened by the FM RDS key on the third page, which is
   greyed out off FM. NEW, RSSI and FM come back after a power cycle, FM only when the radio starts on FM.
 - SETUP "Theme" (page USAGE): YAESU (the look so far, default) or ICOM (the colours of the Icom IC-7300), on every
   screen and dialog. Applies at once and is kept in NVS.

@@ -142,7 +142,7 @@ sketch:
 ## Key pages
 
 NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B, SLEEP and
-FM. BACK on the third page returns to the main page. FM is greyed out and does nothing off FM.
+FM RDS. BACK on the third page returns to the main page. FM RDS is greyed out and does nothing off FM.
 
 **SLEEP** stops the ESP32 (light sleep) to reduce the noise it adds to reception. The radio goes on playing. The tuning
 screen the pages were opened from (main, NEW, RSSI or FM) stays on the panel, frozen, with the backlight at full brightness.
@@ -213,7 +213,7 @@ the station sends, a SYNC badge lit while RDS is synchronised, and STEREO or MON
 keys are those of the RSSI screen. A field with nothing received yet shows `--`. With RDS switched off on the second page
 the screen shows `RDS OFF` and no data. The data is cleared when the frequency or the band changes.
 
-The FM key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
+The FM RDS key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
 one, from the keys, the encoder, a memory or the web page. The PTY names are the RDS table
 (EN 50067); the US RBDS names differ for some codes.
 
@@ -460,7 +460,7 @@ The script needs pyserial. Commands run in order:
   STORE or ERASE on the memory screen, the RESET key of SETUP, or a YES. Other settings do change.
 - `selftest`: checks the script itself, no board needed.
 
-The FM screen is reached from the main page in FM: NEXT, NEXT, then FM on the third page. For example, in landscape
+The FM screen is reached from the main page in FM: NEXT, NEXT, then FM RDS on the third page. For example, in landscape
 `touch 280 218 touch 280 218 touch 200 218 shot fm.png`; in portrait tap 200 298, 200 298 and 200 210 (key centres).
 
 ## Credits and licences
