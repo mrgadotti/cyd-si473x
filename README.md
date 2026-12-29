@@ -5,6 +5,8 @@ SI473x radio firmware for the ESP32 Cheap Yellow Display (ESP32-2432S028R: ILI93
 PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3.x through the pioarduino platform
 (version in `platformio.ini`). Version history: [CHANGELOG.md](CHANGELOG.md).
 
+Base project: [SI4735_2.8_TFT_QEXTeam](https://github.com/mrgadotti/SI4735_2.8_TFT_QEXTeam).
+
 ## Screens
 
 Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. NEW and RSSI are
