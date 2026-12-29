@@ -77,8 +77,7 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   uiSetText(w.value[1], s.agcMode == 1 ? "ON" : "OFF");
   formatBandwidth(value, s);
   uiSetText(w.value[2], value);
-  if (isSsbMode(s.mode)) strcpy(value, s.tuneDigit == 0 ? "1k" : s.tuneDigit == 1 ? "100" : "10");
-  else snprintf(value, sizeof(value), "%uk", s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+  formatStep(value, s, "k");
   uiSetText(w.value[3], value);
   uiSetFilter(w.filter, filterShape(s));
 

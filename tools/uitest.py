@@ -53,14 +53,31 @@ def http_request(method, path, body, host="si473x.local"):
     return b"H " + "\x01".join(head + ["", body]).encode() + b"\n"
 
 
+NO_REPLY = "no reply: is Wi-Fi on?"
+
+
 def read_http_reply(port):
     deadline = time.time() + 30
     while time.time() < deadline:
         line = port.readline()
         if line.startswith(b"REPLY "):
             reply = port.read(int(line.split()[1])).decode(errors="replace")
-            return reply or "no reply: is Wi-Fi on?"
+            return reply or NO_REPLY
     sys.exit("no reply: is the cyd-uitest firmware running?")
+
+
+def http(port, line, wait=30):
+    """Send one request. The server is up about 20 s after boot: an immediate empty reply is asked again."""
+    deadline = time.time() + wait
+    while True:
+        port.reset_input_buffer()
+        port.write(line)
+        sent = time.time()
+        reply = read_http_reply(port)
+        # a slow empty reply may have reached the server: not sent twice
+        if reply != NO_REPLY or time.time() - sent > 5 or time.time() > deadline:
+            return reply
+        time.sleep(2)
 
 
 def read_stats(port):
@@ -171,6 +188,20 @@ def selftest():
     assert read_screen(io.BytesIO(dump)) == (3, 1, bytes((255, 0, 0, 0, 255, 255, 0, 0, 255)))
     assert png(1, 1, b"\0\0\0").startswith(b"\x89PNG")
     assert read_stats(io.BytesIO(b"noise\nPERF heap=1\r\n")) == "PERF heap=1"
+    class Booting(io.BytesIO):  # the server answers the second request
+        sent = 0
+
+        def reset_input_buffer(self):
+            pass
+
+        def write(self, line):
+            self.sent += 1
+            self.seek(0)
+            self.truncate()
+            super().write(b"REPLY 0\n" if self.sent == 1 else b"REPLY 2\nok")
+            self.seek(0)
+
+    assert http(Booting(), b"H\n") == "ok"
     rng = random.Random(1)
     assert http_request("GET", "/", "").startswith(b"H GET / HTTP/1.1\x01Host: si473x.local\x01\x01")
     assert not is_safe(SCREEN_SETUP, WIFI_PAGE, 0, 0, 160, 60)
@@ -251,9 +282,7 @@ def main():
                 stress(port, value, args.seed if args.seed is not None else int(time.time()))
                 port.timeout = 30
             elif cmd == "http":
-                port.reset_input_buffer()
-                port.write(value)
-                print(read_http_reply(port))
+                print(http(port, value))
             elif cmd == "perf":
                 port.reset_input_buffer()
                 port.write(b"P\n")

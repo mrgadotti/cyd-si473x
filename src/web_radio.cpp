@@ -207,7 +207,7 @@ static void fillState(WebRadioState &s) {
   s.volume = g_volume;
   s.isMuted = g_isMuted;
   s.agcMode = g_agcMode;
-  s.attenuator = g_attenuatorIndex;
+  s.attenuator = g_agcMode ? g_attenuatorIndex : 0;  // AGC off applies 0; the index stays stored
   s.attenuatorMax = g_currentMode == MODE_FM ? g_maxAttenuatorIndexFm : g_maxAttenuatorIndexAm;
   s.rssi = g_latestRssi;
   s.snr = g_latestSnr;

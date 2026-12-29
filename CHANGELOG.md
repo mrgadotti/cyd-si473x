@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow Display".
 
+### Fixed
+
+- In SSB the STEP key and readouts showed 1 kHz whatever the step; they show 1 kHz, 100 Hz or 10 Hz.
+- With AGC off the web page reported the stored attenuation; it reports 0, as applied.
+- `tools/uitest.py http` asks again while the web server is still starting.
+
 ### Added
 
 - `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,

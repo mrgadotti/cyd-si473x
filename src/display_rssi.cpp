@@ -218,8 +218,8 @@ void rssiScreenUpdate(const UiState &s) {
   formatBandwidth(value, s);
   uiSetText(w.value[2], value);
   uiSetText(w.filterLabel, value);
-  snprintf(text, sizeof(text), "%uk", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
-  uiSetText(w.value[3], text);
+  formatStep(value, s, "k");
+  uiSetText(w.value[3], value);
 
   uiSetFilter(w.filter, filterShape(s));
 

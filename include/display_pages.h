@@ -13,6 +13,8 @@ const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType,
 UiFilter filterShape(const UiState &state);
 void formatBandwidth(char (&text)[12], const UiState &state);
 void formatAttenuator(char (&text)[12], const UiState &state);
+// The step of the knob with its unit; kilo: the text for kHz
+void formatStep(char (&text)[12], const UiState &state, const char *kilo);
 // The active VFO readout and its unit: the channel number and "CH" while CB is on
 const char *formatReadout(char (&text)[16], const UiState &state);
 // Keys of a layout in the dark page style

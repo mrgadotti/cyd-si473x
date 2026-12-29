@@ -70,6 +70,12 @@ void formatAttenuator(char (&text)[12], const UiState &s) {
   else strcpy(text, s.agcMode ? "AUTO" : "0");
 }
 
+void formatStep(char (&text)[12], const UiState &s, const char *kilo) {
+  if (!isSsbMode(s.mode)) snprintf(text, sizeof(text), "%u%s", s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10, kilo);
+  else if (s.tuneDigit == 0) snprintf(text, sizeof(text), "1%s", kilo);
+  else strcpy(text, s.tuneDigit == 1 ? "100Hz" : "10Hz");
+}
+
 // The frequency readout of the active VFO: the channel number while CB is on
 const char *formatReadout(char (&text)[16], const UiState &s) {
   if (!s.cbChannel) return formatFrequency(text, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
@@ -164,8 +170,7 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     if (id == BUTTON_MAIN_ATTENUATOR) formatAttenuator(value, s);
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
     if (id == BUTTON_MAIN_BANDWIDTH) formatBandwidth(value, s);
-    else if (id == BUTTON_MAIN_STEP)
-      snprintf(value, sizeof(value), "%ukHz", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+    else if (id == BUTTON_MAIN_STEP) formatStep(value, s, "kHz");
     if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
   }
@@ -530,9 +535,8 @@ void updateList(lv_obj_t *p, const UiState &s) {
     uiSetText(w.unit, unit);
   }
   if (isValueList(s.layout)) {
-    char value[16];
-    if (s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM)
-      snprintf(value, sizeof(value), "%ukHz", s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+    char value[12];
+    if (s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM) formatStep(value, s, "kHz");
     else snprintf(value, sizeof(value), atof(s.bandwidthName) > 0 ? "%skHz" : "%s", s.bandwidthName);
     uiSetText(w.title, value);
   }
@@ -1004,7 +1008,7 @@ void buildInfo(lv_obj_t *p, const UiState &s) {
   add("W FM", "%s kHz", s.fmBandwidthName);
   add("MW step", "%u kHz", s.mwStepKHz);
   add("AM step", "%u kHz", s.swStepKHz);
-  add("SSB dial", "1 kHz");
+  add("SSB dial", "%s", s.tuneDigit == 0 ? "1 kHz" : s.tuneDigit == 1 ? "100 Hz" : "10 Hz");
   add("FM step", "%u kHz", s.fmStep10KHz * 10);
   add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
   add("EEPROM", "%u B", s.eepromSize);
