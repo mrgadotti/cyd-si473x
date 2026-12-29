@@ -38,9 +38,11 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 - Two VFOs and a band stack (see [VFOs](#vfos)), and [CB channels](#cb-channels).
 - A [NEW screen](#new-screen) with a needle S-meter, both VFOs and function keys, and an [RSSI screen](#rssi-screen)
   with a signal graph.
-- Interface drawn with LVGL 9.
+- Interface drawn with LVGL 9, in the YAESU or ICOM colours ([Theme](#theme)).
+- Adjust popups for volume, squelch, attenuator and dimmer, and framed dialogs in the FT-710 style ([Popups](#popups-and-dialogs)).
 - Portrait or landscape screen, screen saver, battery readout, beeper.
-- Optional Wi-Fi with a [web page](#web-page): control, memory editor, backup and restore. Off by default.
+- Optional Wi-Fi, set up on the radio with a status window, and a [web page](#web-page): control, memory editor, backup
+  and restore. Off by default. With Wi-Fi joined, the main pages show a clock from NTP.
 - Demo mode when no Si473x answers (see [Demo mode](#demo-mode)).
 
 ## Build and upload
@@ -96,8 +98,9 @@ MISO 39, MOSI 32, CS 33, IRQ 36 (`include/CydTouch.h`).
 - The chip options (SETUP pages 6 to 9, MONO) have their own EEPROM block (`ChipSettings`), so older settings stay
   valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
-- The inactive VFO, the band stack, the CB settings and the open screen are kept in NVS (namespace `radio`), not in the
-  EEPROM. The web backup does not include them.
+- The inactive VFO, the band stack, the CB settings, the theme, the UTC offset and the open screen are kept in NVS
+  (namespace `radio`), not in the EEPROM. The web backup does not include them. Reset to factory returns them to their
+  defaults.
 - SETUP options, MONO and RDS are saved at once (a capacitor turned with the encoder: 0.5 s after the last detent).
   Other changes (frequency, volume and so on) are saved at most every 5 s.
 
@@ -170,8 +173,8 @@ Wi-Fi is **off by default**, and while off nothing of the network stack runs. Tu
 2. Join `si473x-setup` with a phone or computer and open `http://192.168.4.1`. The device may warn that this network
    has no internet: stay on it.
 3. On the **Wi-Fi** tab, tap **Scan for networks**, pick yours, enter its password and tap **Save and connect**.
-4. Go back to your own network and open `http://si473x.local`. The SETUP page shows the network, the name and the IP
-   address; use the address if your device does not resolve `.local` names.
+4. Go back to your own network and open `http://si473x.local`. The Wi-Fi tab of the page shows the network and the
+   address; use the IP address from the radio's status window if your device does not resolve `.local` names.
 
 The network can also be typed on the radio: **SSID** and **Password** on SETUP > WI-FI open a keyboard (SHOW reveals the
 password while typing; a stored one is never shown). It is the same stored network the web page saves.
@@ -231,6 +234,18 @@ A file is checked as a whole (format, version, every value) before anything is w
 **Upgrading** from a build without Wi-Fi changes the partition table (`min_spiffs.csv`): upload with PlatformIO, which
 writes the table too. Settings, memories and calibration stay.
 
+## Theme
+
+SETUP > USAGE **Theme** switches the colours of every screen and dialog between YAESU (the default) and ICOM (the
+colours of the Icom IC-7300). It applies at once. The web page has its own dark and light theme, set by its Theme button;
+it does not follow the radio.
+
+## Popups and dialogs
+
+On the main pages, NEW and RSSI, turning the volume (AF), squelch (SQL), attenuator (ATT) or dimmer shows a framed popup
+with a level bar. BFO, WIDTH and STEP open framed dialogs. The confirmations ask with OK and
+CANCEL.
+
 ## Encoder gestures
 
 | Gesture | Action |
@@ -253,7 +268,7 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | Page | Options |
 |------|---------|
 | 1 | FM start 64 MHz, Seek AM 1 kHz, CB channels |
-| 2 | RDS only FM button, Memory in preset |
+| 2 USAGE | RDS only FM button, Memory in preset, Theme (YAESU or ICOM), UTC offset (-12 to +14, default -3) |
 | 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
 | 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
 | 5 | Calibrate touch, Battery show, Beeper On, Dimmer disabled |

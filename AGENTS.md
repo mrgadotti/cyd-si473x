@@ -1,0 +1,136 @@
+# AGENTS.md
+
+Guidance for coding agents. README.md is the user documentation. This file says how to build, test and change the code,
+and lists what breaks when ignored.
+
+## Build and test
+
+- Environments (platformio.ini): `cyd` (default, radio RESET on GPIO5), `cyd-si4732` (radio RESET on GPIO16,
+  `BOARD_CYD_SI4732`, macsbug's wiring), `cyd-uitest` (`cyd` plus `UI_TEST`, the serial hook used by `tools/uitest.py`).
+- Build: `pio run -e cyd`.
+- Upload: always pass the port, for every environment: `pio run -e cyd -t upload --upload-port PORT`.
+- Serial monitor: `pio device monitor`, 115200 baud. Opening the serial port can reboot the board. Do not open it while
+  another session uses the board. `tools/uitest.py` clears DTR before it opens the port, for the same reason.
+- `python3 tools/uitest.py selftest` checks the script without a board. The script needs pyserial.
+- The UI test on the board: `python3 tools/uitest.py --port PORT shot|touch|hold|enc|http|perf|stress|clock|selftest`
+  (commands are listed in README.md, "UI test"). `enc` is never accelerated. `http` asks the board's own web server over
+  loopback, so it needs Wi-Fi on but no network. A screen dump takes about 14 s.
+- Host tests, no board needed:
+  - `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt` (include/tuning.h).
+  - Web data (include/web_data.h): `g++ -Wall -I include -I ~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/json/cJSON tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`.
+  - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
+- Do not claim a test passed unless you ran it and read its output.
+- `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
+
+## Layout
+
+The file table is in README.md ("Source layout"). In short:
+
+- `src/main.cpp`: `setup()`, `loop()`, boot order.
+- loopTask (core 1): `control.cpp` (`publish()` builds the snapshot), `input.cpp`, `radio.cpp`, `storage.cpp`, `vfo.cpp`
+  (VFOs, band stack, CB grid, theme and UTC offset in NVS), `netclock.cpp`, `ui_buttons.cpp`, `ui_setup.cpp`,
+  `ui_memo.cpp`, `ui_scan.cpp`, `web_radio.cpp`.
+- display task (core 0): `display.cpp`, `display_new.cpp`, `display_rssi.cpp`, `display_task.cpp`, `ui_widgets.cpp`,
+  `ui_fonts.cpp`. Colours: `include/ui_theme.h`. Key positions: `include/ui_layout.h`.
+- Wi-Fi (core 0): `net.cpp` (Wi-Fi state, mDNS, HTTP server), `web_data.cpp` (parsing and validation), `web/index.html`
+  (embedded in flash).
+- Chip: `chip_settings.cpp`, `include/DemoSI4735.h` (demo mode), `include/patch_full.h` (SSB patch, not GPL, see below).
+- Shared state: `state.cpp` and `include/state.h`. Include `state.h`, not `config.h`. Shared globals carry the `g_` prefix.
+- `tools/`: the UI test script and the host tests. `src/uitest.cpp` is the firmware side of the test hook.
+
+## Architecture
+
+- `loopTask` (core 1, Arduino `loop()`): touch, encoder, SI473x over I2C, EEPROM, battery, beeper, backlight, serial.
+  `publish()` (src/control.cpp) builds a `UiState` snapshot. When it differs from the last one, it goes to the display
+  task through a one-slot mailbox (`displaySend`). In UI_TEST builds `publish()` asserts that it runs on core 1.
+- `display` task (core 0, src/display_task.cpp): the only user of LVGL and TFT_eSPI. It calls `displayInit()`, `render()`
+  and, in UI_TEST builds, `dumpScreen()`. It redraws every 20 ms.
+- Feedback: the display records `g_shownSeq` and `g_shownScreenSeq`. `publishShown()` waits up to 500 ms for a state
+  that the next one would replace at once. `readTouch()` (src/input.cpp) takes no touch until `isScreenShown()` says
+  the screen it acts on is up, or 1 s has passed.
+- Web page: the `net` and `httpd` tasks on core 0 (src/net.cpp), started only when Wi-Fi is on. JSON is parsed and
+  validated in src/web_data.cpp; the radio and the EEPROM are reached only through `webSubmit()`, carried out by
+  `webPoll()` on loopTask (src/web_radio.cpp).
+- `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
+  Hold it to move several columns or to copy them. Never hold it to draw.
+- `saveIfDue()` writes the changed EEPROM bytes at most every 5 s. A user setting does not wait for it: call
+  `saveSettings()` after a tap, `saveSoon()` for a value that changes with every detent.
+
+## Rules that break things
+
+- **Web requests:** never touch the radio, the EEPROM or a `g_` global that changes from src/net.cpp. A new loop that
+  blocks loopTask for long calls `webPoll()`: `WEB_DEFER` and leave when `webHasChange()`, or `WEB_REFUSE`.
+- **Memory with Wi-Fi on:** static DRAM is nearly full (about 12 kB left in the static segment), so put new buffers on
+  the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
+  with the access point, far less while a request runs). Do not build large cJSON trees.
+- **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size
+  0x5000.
+- **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
+  src/display_rssi.cpp, src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_`
+  state, except the scope arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.
+- **Colours:** only the `UI_` names of include/ui_theme.h, which read the theme in use (`g_palette`): evaluate them on the
+  display task, never in a static initialiser. A new colour needs a value in every palette (YAESU and ICOM).
+- **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
+  include/ui_layout.h; a pressed or checked look comes from `UiState`.
+  The one exception is the keyboard screen: core 1 forwards the touch to an LVGL pointer device (include/lv_input.h).
+- **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding
+  widgets read `lv_mem_max` in the `perf` line. A new widget type must be enabled in lv_conf.h.
+- **Redraw:** set widgets with the `uiSet*` helpers, or compare first. An unconditional LVGL setter in an update
+  function repaints every 20 ms.
+- **New visible value:** add the field to `UiState` (include/ui_state.h), fill it in `publish()`, and set a widget from
+  it in the screen's update function. A value that moves or replaces widgets goes into the `wanted` key of `render()`.
+  `publish()` compares the whole struct with memcmp, so a new field also makes a new snapshot. `UiState` holds no
+  pointers into mutable buffers.
+- **SI473x library calls:** a library method the sketch newly calls and that touches I2C must be shadowed in
+  include/DemoSI4735.h first. Without a chip the library waits forever. Shadowed methods are not virtual, so call them
+  through `g_si4735`, which is a `DemoSI4735`.
+- **No invented data:** simulated signal, RDS and clock values exist only in demo mode (`isDemo`, include/DemoSI4735.h).
+- **EEPROM is frozen:** `StoredSettings` (164 bytes) and `MemorySlot` (24 bytes) are frozen by static_asserts in
+  include/state.h. Keep the field order and sizes, and keep the reserved fields (`reserved1`, `reserved2`) and bit 0 of
+  `optionFlags`. Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the
+  default settings, and the memory bank is kept.
+- **NVS `radio` namespace** (src/vfo.cpp): what did not fit the EEPROM. `Vfo` and the band stack are stored as raw
+  bytes: a change of layout or size drops the old value. `CbGrid` values are append only. The theme and the UTC offset
+  are kept here too. A factory reset clears it.
+- **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
+- **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
+  index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls
+  `applyChipSettings()`. The block ends where the memory bank starts: there is no room for another id.
+- **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
+  tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
+- **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. Traps:
+  - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
+  - The microSD slot cannot be used: its pins carry the radio RESET and the encoder.
+  - GPIO35 (battery sense) is input only and needs an external voltage divider.
+  - GPIO21 (backlight) is active high. `setup()` inverts the PWM (`ledcOutputInvert`), so duty 0 is the brightest.
+  - Touch runs on its own SPI bus (VSPI). `TOUCH_CS` and `TFT_BL` stay undefined in platformio.ini on purpose.
+  - The TFT runs on HSPI (`USE_HSPI_PORT`).
+- **Names:** key names follow the Yaesu FT-710. The only brand names on screen are the theme names YAESU and ICOM
+  (`THEME_NAMES`, SETUP USAGE). No logo.
+- **Wi-Fi access point password:** `AP_PASSWORD` in src/net.cpp is public and documented in README.md ("Web page").
+  Change it only together with that section.
+- **TFT readback:** the panel read is shifted by one colour channel. tools/uitest.py corrects it. Do not change the
+  firmware for it.
+
+## Traps
+
+- **Frozen EEPROM layout:** a struct change without a new `EEPROM_LAYOUT_MARKER` misreads the stored values. A new marker
+  makes the next boot write the default settings; the memory bank is kept. See "EEPROM is frozen" above.
+- **DemoSI4735 must shadow every used I2C method:** a method the sketch newly calls and that talks to the chip has to be
+  added to include/DemoSI4735.h. Otherwise the firmware waits forever when no radio is connected.
+- **Always pass `--upload-port`:** `pio run -e <env> -t upload --upload-port PORT`, for every environment.
+- **Never press MENU CLEAR or FACTORY RESET in tests:** MENU CLEAR is the RESET key of SETUP (`resetSetupToDefaults()`:
+  default settings, Wi-Fi off). FACTORY RESET is SETUP 11 "Reset to factory" (`DIALOG_FACTORY`: erases the NVS `radio`
+  and `net` namespaces, Wi-Fi network and passwords included, then reboots). Neither belongs in a test run, manual or
+  scripted. `tools/uitest.py stress` never presses them, nor NAME, STORE, ERASE or a YES (`is_safe()`).
+- **Source-only distribution:** the repository ships source code, no binaries (README.md, "Build and upload"). The SSB
+  patch in include/patch_full.h is not under the GPL (README.md, "Credits and licences"), so do not add firmware
+  binaries, or a build that contains the patch, to the repository or to a release.
+- **Wi-Fi secrets:** never write a real Wi-Fi network name or password into a file, a test, a commit or a document.
+
+## Conventions
+
+- Line endings: src/, include/ and README.md are CRLF. Other files are LF. Keep each file's ending.
+- Code, comments, identifiers, commit messages and documentation are in English.
+- Commits: plain message only. No AI co-author trailer and no "generated with" line.
+- Documentation: README.md is the user documentation; this file is for agents.
