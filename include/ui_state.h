@@ -102,7 +102,6 @@ struct UiState {
   uint8_t  bBandType, bMode;
   int16_t  bBfoHz;
   const char *bModeName;
-  uint8_t  cbGrid;           // CbGrid
   uint8_t  cbChannel;        // 0: no channel mode here; CB_BETWEEN: tuned between channels
 };
 

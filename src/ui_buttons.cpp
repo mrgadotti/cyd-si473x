@@ -15,7 +15,9 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
   bool isSsbMode = g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW;
   switch (layout) {
     case LAYOUT_NEW:
-    case LAYOUT_NEW2: // STEP picks the tuning digit in SSB
+    case LAYOUT_NEW2:
+      if (buttonId == BUTTON_NEW_CHANNEL) return g_bandIndex != BAND_CB;
+      // STEP picks the tuning digit in SSB
       return buttonId <= BUTTON_MAIN_ATTENUATOR and buttonId != BUTTON_MAIN_STEP and isButtonBlocked(LAYOUT_MAIN_PAGE, buttonId);
     case LAYOUT_MAIN_PAGE:
       if (buttonId == BUTTON_MAIN_BFO) return !isSsbMode;
@@ -97,9 +99,9 @@ void expireSquelchAdjust()  {
 //=======================================================================================
 void showMainPage()   {// Draw of first layer
   //=======================================================================================
-  // the lists and the keypad opened on the NEW screen close back to it
-  g_isMainPageShown = !g_isNewShown;
-  g_isSubScreenShown = g_isNewShown;
+  // the lists and the keypad opened on the NEW screen close back to it; at boot it may be the RSSI screen
+  g_isSubScreenShown = g_isNewShown or g_isRssiShown;
+  g_isMainPageShown = !g_isSubScreenShown;
   g_lastBatteryUpdateMs = 0;
   refreshFrequency();
   publish();

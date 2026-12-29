@@ -126,11 +126,11 @@ void buildSoftKeys(lv_obj_t *parent, const UiState &s) {
 
 void largeMeter(lv_obj_t *parent, UiNeedle &meter, bool vertical) {
   int width = vertical ? 240 : 320;
-  // as large as the "+60" label allows
-  uiNeedleMeter(parent, meter, width, 74, 28, vertical ? 168 : 240, 60, uiFontKey);
+  // as large as the "+60" label on the right and the "7" on top allow without touching the edges
+  uiNeedleMeter(parent, meter, width, 76, 32, vertical ? 160 : 232, 60, uiFontKey);
   // left of the first tick
   uiLabel(parent, uiFontLarge, UI_WHITE, 2, vertical ? 50 : 60, 18, UI_LEFT, "S");
-  uiLabel(parent, uiFontKey, UI_DX_BLUE, width - 25, 17, 24, UI_RIGHT, "dB");
+  uiLabel(parent, uiFontKey, UI_DX_BLUE, width - 28, 19, 24, UI_RIGHT, "dB");
 }
 
 void rssiScreenSample(const UiState &s) {
@@ -181,11 +181,11 @@ void rssiScreenUpdate(const UiState &s) {
   uiSetNeedle(w.meter, sMeterBarPixels(s.meterRssi, s.mode == MODE_FM), s.isNeedleSlow);
 
   char frequency[16], text[32];
-  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   uiSetTextColor(w.frequency, s.isRecallPending ? UI_BLUE : UI_WHITE);
   uiSetText(w.unit, unit);
-  uiSetShown(w.mark, isSsbMode(s.mode));
+  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
   if (isSsbMode(s.mode)) {
     int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
     int x = v ? 236 : 286, length = strlen(frequency);
@@ -194,8 +194,7 @@ void rssiScreenUpdate(const UiState &s) {
     if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
   }
   uiSetText(w.mode, s.modeName);
-  char band[8];
-  uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : formatBand(band, s));
+  uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : s.bandName);
   text[0] = 0;
   if (s.hasRecall) {
     char recall[16];
@@ -218,8 +217,7 @@ void rssiScreenUpdate(const UiState &s) {
   formatBandwidth(value, s);
   uiSetText(w.value[2], value);
   uiSetText(w.filterLabel, value);
-  if (s.cbChannel) strcpy(text, "CH");
-  else snprintf(text, sizeof(text), "%uk", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+  snprintf(text, sizeof(text), "%uk", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
   uiSetText(w.value[3], text);
 
   uiSetFilter(w.filter, filterShape(s));

@@ -195,7 +195,8 @@ extern Vfo g_recall;               // the station a double tap on the meter swap
 extern Vfo g_vfoOther;             // the inactive VFO: the active one is what the radio is tuned to
 extern bool g_isVfoB;              // the active one is VFO-B
 extern bool g_isLongPress;         // the key just released was held
-extern uint8_t g_cbGrid;           // CbGrid: CB channel mode
+extern uint8_t g_cbGrid;           // CbGrid, chosen in SETUP
+extern bool    g_isCbOn;           // CB channels: applies on the CB band
 extern bool g_isNewShown;          // the NEW screen
 extern bool g_isNewSecondPage;     // its second key page is up
 extern uint32_t g_recallTapMs;

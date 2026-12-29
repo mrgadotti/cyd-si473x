@@ -36,6 +36,7 @@ void tuneVfo(const Vfo &vfo);
 void swapVfos();
 void copyVfo();
 void stepBandStack();
+void rememberScreen();
 void loadVfos();
 void forgetVfos();
 void setCbGrid(uint8_t grid);

@@ -13,8 +13,8 @@ const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType,
 UiFilter filterShape(const UiState &state);
 void formatBandwidth(char (&text)[12], const UiState &state);
 void formatAttenuator(char (&text)[12], const UiState &state);
-// "CH19" in CB channel mode, else the band name
-const char *formatBand(char (&text)[8], const UiState &state);
+// The active VFO readout and its unit: the channel number and "CH" while CB is on
+const char *formatReadout(char (&text)[16], const UiState &state);
 // Keys of a layout in the dark page style
 void pageKeys(lv_obj_t *parent, const UiState &state, uint8_t layout);
 // Value of the setting the encoder is on (state.adjust); returns its name

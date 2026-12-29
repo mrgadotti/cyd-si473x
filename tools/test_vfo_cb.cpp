@@ -7,7 +7,7 @@
 #include "vfo.h"
 
 int main() {
-  assert(cbCount(CB_OFF) == 0 && cbCount(CB_40) == 40 && cbCount(CB_EU) == 80 && cbCount(CB_BR) == 80);
+  assert(cbCount(CB_GRID_COUNT) == 0 && cbCount(CB_40) == 40 && cbCount(CB_EU) == 80 && cbCount(CB_BR) == 80);
   assert(cbFrequency(CB_40, 1) == 26965 && cbFrequency(CB_40, 9) == 27065 && cbFrequency(CB_40, 19) == 27185);
   assert(cbFrequency(CB_40, 23) == 27255 && cbFrequency(CB_40, 24) == 27235 && cbFrequency(CB_40, 40) == 27405);
   assert(cbFrequency(CB_EU, 41) == 26565 && cbFrequency(CB_EU, 80) == 26955);
@@ -16,7 +16,7 @@ int main() {
   for (int grid = CB_40; grid < CB_GRID_COUNT; grid++)
     for (int channel = 1; channel <= cbCount(grid); channel++)
       assert(cbChannel(grid, cbFrequency(grid, channel)) == channel);
-  assert(cbChannel(CB_40, 26995) == 0 && cbChannel(CB_40, 27415) == 0 && cbChannel(CB_OFF, 27065) == 0);
+  assert(cbChannel(CB_40, 26995) == 0 && cbChannel(CB_40, 27415) == 0 && cbChannel(CB_GRID_COUNT, 27065) == 0);
 
   // the knob goes by channel number, and wraps
   assert(cbStepped(CB_40, 27225, 1) == 27255 && cbStepped(CB_40, 27255, 1) == 27235);
@@ -27,7 +27,7 @@ int main() {
   assert(cbStepped(CB_40, 27000, 2) == 27015);
   assert(cbStepped(CB_40, 27990, 1) == 27405 && cbStepped(CB_40, 26200, -1) == 26965);  // beyond the grid
   assert(cbNearest(CB_40, 27025) == 6 && cbNearest(CB_40, 27990) == 40);
-  assert(cbStepped(CB_OFF, 27000, 1) == 27000);
+  assert(cbStepped(CB_GRID_COUNT, 27000, 1) == 27000);
 
   Vfo am = {27, 3, 1, 1, 27065, 0, 0};
   assert(isVfoValid(am, false, 26200, 27990));

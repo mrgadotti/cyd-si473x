@@ -167,7 +167,6 @@ static void fillRadio(UiState &s) {
   s.bBfoHz = g_vfoOther.bfoHz;
   s.bModeName = (g_vfoOther.mode == MODE_USB and g_vfoOther.isCw) ? modeLabels[MODE_CW] : modeLabels[g_vfoOther.mode];
   s.isVfoB = g_isVfoB;
-  s.cbGrid = g_cbGrid;
   if (isCbChannelMode()) {
     int channel = cbChannel(g_cbGrid, lroundf(g_currentFrequency));
     s.cbChannel = channel ? channel : CB_BETWEEN;
@@ -235,6 +234,7 @@ static void fillSetupRows(UiState &s) {
     case 0:
       checkbox(1, "FM start 64 MHz", g_isExtendedFmEnabled);
       checkbox(2, "Seek AM 1 kHz", g_isSeekAm1KHz);
+      strcpy(item(3, "CB channels"), CB_GRID_NAMES[g_cbGrid]);
       break;
     case 1:
       checkbox(0, "RDS only FM button", !g_isRdsAlwaysOn);

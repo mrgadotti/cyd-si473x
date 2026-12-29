@@ -48,13 +48,13 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   uiSetNeedle(w.meter, sMeterBarPixels(s.meterRssi, s.mode == MODE_FM), s.isNeedleSlow);
 
   char frequency[16], text[32];
-  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   uiSetText(w.unit, unit);
   uiSetText(w.mode, s.modeName);
   uiSetText(w.vfo, s.isVfoB ? "VFO-B" : "VFO-A");
   uiSetText(w.vfoOther, s.isVfoB ? "VFO-A" : "VFO-B");
-  uiSetShown(w.mark, isSsbMode(s.mode));
+  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
   if (isSsbMode(s.mode)) { // underline of the digit the encoder steps
     int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
     int x = v ? 208 : 206, length = strlen(frequency);
@@ -62,8 +62,7 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
       x -= lv_font_get_glyph_width(&uiFontFreqNew, frequency[length - 1 - i], 0);
     if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
   }
-  char band[8];
-  uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : formatBand(band, s));
+  uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : s.bandName);
 
   formatFrequency(frequency, s.bFrequency, s.bBandType, s.bMode, s.bBfoHz);
   uiSetText(w.frequencyB, frequency);
@@ -75,8 +74,7 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   uiSetText(w.value[1], s.agcMode == 1 ? "ON" : "OFF");
   formatBandwidth(value, s);
   uiSetText(w.value[2], value);
-  if (s.cbChannel) strcpy(value, "CH");
-  else if (isSsbMode(s.mode)) strcpy(value, s.tuneDigit == 0 ? "1k" : s.tuneDigit == 1 ? "100" : "10");
+  if (isSsbMode(s.mode)) strcpy(value, s.tuneDigit == 0 ? "1k" : s.tuneDigit == 1 ? "100" : "10");
   else snprintf(value, sizeof(value), "%uk", s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
   uiSetText(w.value[3], value);
   uiSetFilter(w.filter, filterShape(s));

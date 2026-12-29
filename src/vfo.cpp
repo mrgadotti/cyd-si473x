@@ -11,6 +11,10 @@
 static const char *const NVS_NAME = "radio";
 static Vfo bandStack[64][STACK_BEHIND]; // by band index
 
+// The screens the radio comes back to after a power cycle; any other one comes back to the main page. Stored in NVS.
+enum : uint8_t { STORED_MAIN, STORED_NEW, STORED_RSSI };
+static uint8_t storedScreen = STORED_MAIN;
+
 //=======================================================================================
 static void store()  {
   //=======================================================================================
@@ -20,6 +24,7 @@ static void store()  {
   preferences.putBool("isB", g_isVfoB);
   preferences.putBytes("stack", bandStack, (LAST_BAND_INDEX + 1) * sizeof(bandStack[0]));
   preferences.putUChar("cbGrid", g_cbGrid);
+  preferences.putBool("cbOn", g_isCbOn);
   preferences.end();
 }
 
@@ -95,11 +100,15 @@ void loadVfos()  {
   preferences.begin(NVS_NAME);
   bool isStored = preferences.getBytes("vfo", &g_vfoOther, sizeof(g_vfoOther)) == sizeof(g_vfoOther);
   g_isVfoB = preferences.getBool("isB", false);
-  g_cbGrid = preferences.getUChar("cbGrid", CB_OFF);
+  g_cbGrid = preferences.getUChar("cbGrid", CB_40);
+  g_isCbOn = preferences.getBool("cbOn", false);
   if (preferences.getBytesLength("stack") == (LAST_BAND_INDEX + 1) * sizeof(bandStack[0]))
     preferences.getBytes("stack", bandStack, sizeof(bandStack));
+  storedScreen = preferences.getUChar("screen", STORED_MAIN);
   preferences.end();
-  if (g_cbGrid >= CB_GRID_COUNT) g_cbGrid = CB_OFF;
+  g_isNewShown = storedScreen == STORED_NEW;
+  g_isRssiShown = storedScreen == STORED_RSSI;
+  if (g_cbGrid >= CB_GRID_COUNT) g_cbGrid = CB_40;
   if (!isStored or !isUsable(g_vfoOther)) copyVfo();
 }
 
@@ -112,6 +121,8 @@ void forgetVfos()  {
   preferences.end();
   memset(bandStack, 0, sizeof(bandStack));
   g_isVfoB = false;
+  g_isCbOn = false;
+  g_cbGrid = CB_40;
 }
 
 //=======================================================================================
@@ -124,7 +135,7 @@ void setCbGrid(uint8_t grid)  {
 //=======================================================================================
 bool isCbChannelMode()  {
   //=======================================================================================
-  return g_cbGrid != CB_OFF and g_bandIndex == BAND_CB;
+  return g_isCbOn and g_bandIndex == BAND_CB;
 }
 
 //=======================================================================================
@@ -148,19 +159,21 @@ void stepCbChannel(int steps)  {
 }
 
 //=======================================================================================
-// The CH key: from another band to CB in channel mode; on CB, the next grid, then off.
+// The CB key, blocked off the CB band: the readout shows the channel and the knob steps channels, or not
 void onChannelKey()  {
   //=======================================================================================
-  uint8_t grid = g_cbGrid;
-  if (g_bandIndex == BAND_CB) grid = (grid + 1) % CB_GRID_COUNT;
-  else {
-    selectBandMode(BAND_CB, g_bands[BAND_CB].preferredMode);
-    refreshFrequency();
-    if (grid == CB_OFF) grid = CB_40;
-  }
-  setCbGrid(grid);
-  if (grid != CB_OFF) {
-    uint16_t kHz = g_si4735.getFrequency();
-    tuneChannel(cbFrequency(grid, cbNearest(grid, kHz)));
-  }
+  g_isCbOn = !g_isCbOn;
+  store();
+}
+
+//=======================================================================================
+void rememberScreen()  {
+  //=======================================================================================
+  uint8_t screen = g_isNewShown ? STORED_NEW : g_isRssiShown ? STORED_RSSI : STORED_MAIN;
+  if (screen == storedScreen) return;
+  storedScreen = screen;
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  preferences.putUChar("screen", screen);
+  preferences.end();
 }

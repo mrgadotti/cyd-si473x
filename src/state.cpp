@@ -99,6 +99,7 @@ Vfo       g_vfoOther;
 bool      g_isVfoB;
 bool      g_isLongPress;
 uint8_t   g_cbGrid;
+bool      g_isCbOn;
 uint32_t      g_recallTapMs      = millis();
 //===========================================
 //OPTIONS

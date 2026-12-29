@@ -62,7 +62,7 @@ inline constexpr ButtonDef buttons[] = {
 
   {12,  LAYOUT_NEW,         "A/B",      0,  232,    0,  174},
   {13,  LAYOUT_NEW,         "A=B",     60,  232,   80,  174},
-  {14,  LAYOUT_NEW,         "CH",     120,  232,  160,  174},
+  {14,  LAYOUT_NEW,         "CB",     120,  232,  160,  174},
   {2,   LAYOUT_NEW,         "FREQ",   180,  232,  240,  174},
   {0,   LAYOUT_NEW,         "HAM",      0,  276,    0,  207},
   {9,   LAYOUT_NEW,         "BAND",    60,  276,   80,  207},

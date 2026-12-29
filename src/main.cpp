@@ -314,6 +314,7 @@ void loop() {
     if (g_isMemoryEditActive) updateMemoryLabelEditor();
     endTransientMute();
     saveIfDue();
+    rememberScreen();
     publish();
   }
   g_lastActivityMs = millis();

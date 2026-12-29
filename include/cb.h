@@ -3,12 +3,12 @@
 
 #include <stdint.h>
 
-// CB_OFF is free tuning. Stored in NVS: append only.
-enum CbGrid : uint8_t { CB_OFF, CB_40, CB_EU, CB_BR, CB_GRID_COUNT };
+// Stored in NVS: append only.
+enum CbGrid : uint8_t { CB_40, CB_EU, CB_BR, CB_GRID_COUNT };
 
-const char *const CB_GRID_NAMES[CB_GRID_COUNT] = {"OFF", "40", "EU", "BR"};
+const char *const CB_GRID_NAMES[CB_GRID_COUNT] = {"40", "EU", "BR"};
 
-inline int cbCount(uint8_t grid) { return grid == CB_40 ? 40 : grid == CB_OFF || grid >= CB_GRID_COUNT ? 0 : 80; }
+inline int cbCount(uint8_t grid) { return grid == CB_40 ? 40 : grid < CB_GRID_COUNT ? 80 : 0; }
 
 // Channel 1..cbCount(grid).
 // 40: the FCC and CEPT channels. EU: those plus the German channels 41 to 80, below them.

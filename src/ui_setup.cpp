@@ -146,7 +146,8 @@ void resetSetupToDefaults() {
   sortPresets();
   resetChipSettings();
   netSetEnabled(false);
-  setCbGrid(CB_OFF);
+  g_isCbOn = false;
+  setCbGrid(CB_40);
   applyExtendedFm();
   saveSettings();
 }
@@ -181,6 +182,9 @@ void toggleSetupItem(int row) {
           break;
         case 2:
           g_isSeekAm1KHz = !g_isSeekAm1KHz;
+          break;
+        case 3:
+          setCbGrid((g_cbGrid + 1) % CB_GRID_COUNT);
           break;
       }
       break;

@@ -58,11 +58,12 @@ void formatAttenuator(char (&text)[12], const UiState &s) {
   else strcpy(text, s.agcMode ? "AUTO" : "0");
 }
 
-const char *formatBand(char (&text)[8], const UiState &s) {
-  if (!s.cbChannel) return s.bandName;
-  if (s.cbChannel == CB_BETWEEN) strcpy(text, "CH--");
-  else snprintf(text, sizeof(text), "CH%u", s.cbChannel);
-  return text;
+// The frequency readout of the active VFO: the channel number while CB is on
+const char *formatReadout(char (&text)[16], const UiState &s) {
+  if (!s.cbChannel) return formatFrequency(text, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  if (s.cbChannel == CB_BETWEEN) strcpy(text, "--");
+  else snprintf(text, sizeof(text), "%u", s.cbChannel);
+  return "CH";
 }
 
 const char *formatAdjust(char (&value)[12], const UiState &s) {
@@ -135,7 +136,6 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     if (id == BUTTON_MAIN_ATTENUATOR) formatAttenuator(value, s);
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
     if (id == BUTTON_MAIN_BANDWIDTH) formatBandwidth(value, s);
-    if (id == BUTTON_MAIN_STEP && s.cbChannel) strcpy(value, "CH");
     else if (id == BUTTON_MAIN_STEP)
       snprintf(value, sizeof(value), "%ukHz", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
     if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
@@ -170,10 +170,6 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
     char stepLabel[8];
     if (layout == LAYOUT_BFO && button.id == BUTTON_BFO_STEP) {
       snprintf(stepLabel, sizeof(stepLabel), "%uHz", s.manualBfoStepHz);
-      label = stepLabel;
-    }
-    if (layout == LAYOUT_NEW && button.id == BUTTON_NEW_CHANNEL && s.cbGrid) {
-      snprintf(stepLabel, sizeof(stepLabel), "CH %s", CB_GRID_NAMES[s.cbGrid]);
       label = stepLabel;
     }
     bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
@@ -347,7 +343,7 @@ void updateLowerText(const UiState &s, const char *recall) {
 void updateRadio(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical, isFm = s.mode == MODE_FM, isPreset = s.isFmPresetMode;
   char frequency[16], recall[24] = "", text[16];
-  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   uiSetTextColor(w.frequency, s.isRecallPending ? UI_BLUE : UI_WHITE);
   if (s.hasRecall) {
@@ -356,7 +352,7 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   }
 
   // SSB: underline of the digit the encoder steps
-  uiSetShown(w.mark, isSsbMode(s.mode));
+  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
   if (isSsbMode(s.mode)) {
     int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
     int x = v ? 233 : 313, length = strlen(frequency);
@@ -365,8 +361,7 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
     if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
   }
 
-  char channel[8];
-  uiSetText(w.band, isFm && s.rdsClock[0] ? s.rdsClock : formatBand(channel, s));
+  uiSetText(w.band, isFm && s.rdsClock[0] ? s.rdsClock : s.bandName);
   uiSetText(w.mode, isPreset ? (s.isStereo ? "ST" : "MONO") : s.modeName);
 
   updateLowerText(s, recall);
@@ -510,7 +505,7 @@ void buildList(lv_obj_t *p, const UiState &s) {
 
 void updateList(lv_obj_t *p, const UiState &s) {
   char frequency[16];
-  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   if (w.band) {
     uiSetText(w.band, s.bandName);
@@ -613,7 +608,7 @@ void buildMemory(lv_obj_t *p, const UiState &s) {
 void updateMemory(lv_obj_t *p, const UiState &s) {
   uiSetText(w.title, s.isPresetBank ? "PRESETS" : s.isVertical ? "MEMORY" : "MEMORY CH LIST");
   char frequency[16];
-  const char *unit = formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
+  const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   uiSetText(w.band, s.bandName);
   uiSetText(w.mode, s.modeName);
