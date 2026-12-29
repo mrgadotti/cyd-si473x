@@ -168,7 +168,9 @@ static void fillRadio(UiState &s) {
   s.bModeName = (g_vfoOther.mode == MODE_USB and g_vfoOther.isCw) ? modeLabels[MODE_CW] : modeLabels[g_vfoOther.mode];
   s.isVfoB = g_isVfoB;
   if (isCbChannelMode()) {
-    int channel = cbChannel(g_cbGrid, lroundf(g_currentFrequency));
+    // the frequency shown: in SSB the dial offset is in the BFO
+    long hz = lroundf(g_currentFrequency) * 1000L - (s.mode == MODE_LSB or s.mode == MODE_USB ? s.tuneBfoHz : 0);
+    int channel = hz % 1000 ? 0 : cbChannel(g_cbGrid, hz / 1000);
     s.cbChannel = channel ? channel : CB_BETWEEN;
   }
   if (g_currentMode == MODE_FM) {

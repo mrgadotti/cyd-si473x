@@ -155,7 +155,10 @@ static void tuneChannel(uint16_t kHz)  {
 //=======================================================================================
 void stepCbChannel(int steps)  {
   //=======================================================================================
-  tuneChannel(cbStepped(g_cbGrid, g_si4735.getFrequency(), steps));
+  long hz = g_si4735.getFrequency() * 1000L;
+  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB)
+    hz -= g_bands[g_bandIndex].lastBfoHz - (g_isCwShiftActive ? 700 : 0);
+  tuneChannel(cbStepped(g_cbGrid, cbDialKHz(hz, steps), steps));
 }
 
 //=======================================================================================

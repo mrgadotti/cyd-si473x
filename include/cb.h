@@ -34,6 +34,9 @@ inline int cbChannel(uint8_t grid, int kHz) {
   return 0;
 }
 
+// The kHz to step from. In SSB the dial has Hz (the BFO): rounded away from the turn, so no channel is skipped.
+inline int cbDialKHz(long hz, int steps) { return (hz + (steps > 0 ? 0 : 999)) / 1000; }
+
 // The channel closest to a frequency
 inline int cbNearest(uint8_t grid, int kHz) {
   int best = 1, bestGap = INT32_MAX;

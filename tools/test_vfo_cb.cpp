@@ -29,6 +29,11 @@ int main() {
   assert(cbNearest(CB_40, 27025) == 6 && cbNearest(CB_40, 27990) == 40);
   assert(cbStepped(CB_GRID_COUNT, 27000, 1) == 27000);
 
+  // an SSB dial between two kHz: the channel next to it, on either side, is not skipped
+  assert(cbStepped(CB_40, cbDialKHz(27154700, 1), 1) == 27155);
+  assert(cbStepped(CB_40, cbDialKHz(27155300, -1), -1) == 27155);
+  assert(cbDialKHz(27155000, 1) == 27155 && cbDialKHz(27155000, -1) == 27155);
+
   Vfo am = {27, 3, 1, 1, 27065, 0, 0};
   assert(isVfoValid(am, false, 26200, 27990));
   assert(!isVfoValid(am, true, 26200, 27990));       // AM on the FM band

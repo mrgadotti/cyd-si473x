@@ -141,7 +141,7 @@ The Brazilian table comes from a resolution that has since been revoked; no newe
 
 The needle S-meter (S1 to S9, then +20, +40 and +60 dB), both VFOs, boxes for ATT, AGC, filter width and step, the
 filter passband, and two pages of keys: A/B, A=B, CB, FREQ, HAM and BAND on the first; MODE, WIDTH, STEP, BFO, ATT and
-AGC on the second. NEXT changes the key page and BACK returns to the main page.
+AGC on the second. NEXT changes the key page and BACK returns to the third key page.
 
 ## RSSI screen
 
