@@ -8,21 +8,19 @@ PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3
 ## Screens
 
 Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. The NEW screen is
-on the third key page.
+on the third key page. The portrait view is the same screens turned: SETUP 3 DISPLAY, Vertical screen.
 
 | Main | Second page | SCOPE |
 |---|---|---|
 | ![Main page](docs/screens/main.png) | ![Second page](docs/screens/page2.png) | ![Band scope](docs/screens/scope.png) |
 | **BAND** | **FREQ** | **M-LIST** |
 | ![Band list](docs/screens/band.png) | ![Frequency keypad](docs/screens/keypad.png) | ![Memory list](docs/screens/memory.png) |
-| **SETUP** | **Portrait** | |
-| ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | |
+| **SETUP 1** | **Portrait** | **INFO** |
+| ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | ![Info screen](docs/screens/info.png) |
 | **SETUP 6 TUNING** | **SETUP 7 AUDIO** | **SETUP 8 SEEK** |
 | ![Tuning page](docs/screens/setup-tuning.png) | ![Audio page](docs/screens/setup-audio.png) | ![Seek page](docs/screens/setup-seek.png) |
-| **SETUP 9 STEPS/ANT** | | |
-| ![Seek step page](docs/screens/setup-seekstep.png) | | |
-| **BFO (SSB)** | | |
-| ![BFO offset beside TUNE](docs/screens/bfo.png) | | |
+| **SETUP 9 STEPS/ANT** | **SETUP 10 WI-FI (off)** | **BFO (SSB)** |
+| ![Seek step page](docs/screens/setup-seekstep.png) | ![Wi-Fi page with Wi-Fi off](docs/screens/setup-wifi.png) | ![BFO offset beside TUNE](docs/screens/bfo.png) |
 | **NEW** | | |
 | ![NEW screen](docs/screens/new.png) | | |
 
@@ -144,6 +142,15 @@ is connected to it, it retries the saved network every 2 minutes. MENU CLEAR (th
 | Stations | Lists the memory bank; stores, edits, deletes and tunes to a station |
 | Backup | Downloads and imports the stations and the settings |
 | Wi-Fi | Shows the connection, scans and joins a network |
+
+| Radio, computer, dark | Stations, computer, light |
+|---|---|
+| ![Radio tab](docs/screens/web-radio.png) | ![Stations tab](docs/screens/web-stations.png) |
+| Backup, phone, dark | Wi-Fi, phone, light |
+| ![Backup tab](docs/screens/web-backup.png) | ![Wi-Fi tab](docs/screens/web-wifi.png) |
+
+The web page screenshots are rendered against a mock server with sample data: the station names, the Wi-Fi networks
+and the RDS text are invented, and no password is shown.
 
 It works on phones and computers, with a dark and a light theme. The radio screen follows every change (a list, the
 scope or SETUP is closed as BACK would close it), and the page follows changes made on the radio. While the radio asks
