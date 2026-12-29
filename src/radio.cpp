@@ -236,7 +236,7 @@ void updateSignalQuality() {
 void applyStepChange()  {
   //=======================================================================================
   // With the BFO dialog open in SSB: the next BFO step. Then the new steps go to the chip.
-  if (g_isBfoActive && (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW))
+  if (g_isBfoActive && isSsbMode(g_currentMode))
   {
     if (g_manualBfoStepHz == 1) g_manualBfoStepHz = 10;
     else if (g_manualBfoStepHz == 10) g_manualBfoStepHz = 25;
@@ -369,7 +369,7 @@ void tuneScanFrequency(float frequency) {
   //=======================================================================================
   g_scanTunedFrequency = frequency;
   g_si4735.setFrequency(frequency);
-  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_si4735.setAutomaticGainControl(1, 0);     //AGC disabled
+  if (isSsbMode(g_currentMode)) g_si4735.setAutomaticGainControl(1, 0);     //AGC disabled
 }
 
 //=======================================================================================
@@ -377,7 +377,7 @@ void stepScanFrequencyUp() {
   //=======================================================================================
   g_scanTunedFrequency++;
   g_si4735.frequencyUp();
-  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_si4735.setAutomaticGainControl(1, 0);     //AGC disabled
+  if (isSsbMode(g_currentMode)) g_si4735.setAutomaticGainControl(1, 0);     //AGC disabled
 }
 
 //=======================================================================================

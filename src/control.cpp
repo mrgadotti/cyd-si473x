@@ -475,7 +475,7 @@ void runScreenSaver() {
     refreshFrequency();
     g_saverFrequency = g_currentFrequency;
     if (g_isScanShown) g_saverFrequency = g_scanOriginFrequency + int((g_scanCursorColumn - 159 + (g_isScreenVertical * 40) + g_scanOffsetColumns) * g_scanStepPerColumn);
-    else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) g_saverFrequency -= int(g_bfoHz / 1000);
+    else if (isSsbMode(g_currentMode)) g_saverFrequency -= int(g_bfoHz / 1000);
   }
 //WAIT activity
   while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()) and !webHasChange()) {  // wait loop
@@ -515,7 +515,7 @@ void applyScreenRotation() {
 void handleDigitTap() {
   //=======================================================================================
 // digit selection
-  if (g_currentMode != MODE_LSB and g_currentMode != MODE_USB and g_currentMode != MODE_CW) return;
+  if (!isSsbMode(g_currentMode)) return;
   for (int n = 0; n < DIGIT_BOX_COUNT; n++) {
     if (!digitZone(n, g_isScreenVertical).contains(g_touchX, g_touchY)) continue;
     beep(1, 0);

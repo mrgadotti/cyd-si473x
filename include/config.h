@@ -81,6 +81,7 @@ inline bool isEncoderPressed() {
 #define MODE_USB         2
 #define MODE_AM          3
 #define MODE_CW          4
+inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB || mode == MODE_CW; }
 
 
 #define SQUELCH_HANG_MS     500  //  1000

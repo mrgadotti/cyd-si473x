@@ -7,7 +7,6 @@
 #include "ui_state.h"
 #include "ui_widgets.h"
 
-inline bool isSsbMode(uint8_t mode) { return mode == MODE_LSB || mode == MODE_USB || mode == MODE_CW; }
 // Returns the unit
 const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType, uint8_t mode, int bfoHz);
 UiFilter filterShape(const UiState &state);
@@ -17,6 +16,13 @@ void formatAttenuator(char (&text)[12], const UiState &state);
 void formatStep(char (&text)[12], const UiState &state, const char *kilo);
 // The active VFO readout and its unit: the channel number and "CH" while CB is on
 const char *formatReadout(char (&text)[16], const UiState &state);
+// "RCL 7.100", or "" with nothing to recall
+void formatRecall(char (&text)[24], const UiState &state);
+// Underline of the SSB digit the encoder steps, under a frequency that ends at rightX
+void showDigitMark(lv_obj_t *mark, const UiState &state, const char *frequency, int rightX, const lv_font_t &font);
+// The ATT, AGC, WIDTH and STEP boxes of the NEW, RSSI and FM screens
+void statusBoxesBuild(lv_obj_t *parent, lv_obj_t *(&value)[4], int y, int width);
+void statusBoxesUpdate(lv_obj_t *(&value)[4], const UiState &state);
 // Keys of a layout in the dark page style
 void pageKeys(lv_obj_t *parent, const UiState &state, uint8_t layout);
 // Value of the setting the encoder is on (state.adjust); returns its name

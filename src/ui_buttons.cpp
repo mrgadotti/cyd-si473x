@@ -15,7 +15,7 @@ static uint8_t menuOrigin = SCREEN_MAIN;  // the tuning screen the key pages wer
 //=======================================================================================
 bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
   //=======================================================================================
-  bool isSsbMode = g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW;
+  bool isSsb = isSsbMode(g_currentMode);
   switch (layout) {
     case LAYOUT_NEW:
     case LAYOUT_NEW2:
@@ -23,11 +23,11 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
       // STEP picks the tuning digit in SSB
       return buttonId <= BUTTON_MAIN_ATTENUATOR and buttonId != BUTTON_MAIN_STEP and isButtonBlocked(LAYOUT_MAIN_PAGE, buttonId);
     case LAYOUT_MAIN_PAGE:
-      if (buttonId == BUTTON_MAIN_BFO) return !isSsbMode;
-      if (buttonId == BUTTON_MAIN_STEP) return isSsbMode;
+      if (buttonId == BUTTON_MAIN_BFO) return !isSsb;
+      if (buttonId == BUTTON_MAIN_STEP) return isSsb;
       return buttonId == BUTTON_MAIN_MODE and g_currentMode == MODE_FM;
     case LAYOUT_SECOND_PAGE:
-      if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsbMode;
+      if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsb;
       if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS or buttonId == BUTTON_PAGE2_MONO) return g_currentMode != MODE_FM;
       return buttonId == BUTTON_PAGE2_LIGHT and g_isBrightnessControlDisabled;
     case LAYOUT_THIRD_PAGE:
@@ -35,7 +35,7 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
     case LAYOUT_KEYPAD: // "." only fits an FM entry
       return buttonId == 9 and (g_hasDecimalPoint or g_keypadEntry < (g_bands[0].minimumFreq / 10) or g_keypadEntry > (g_bands[0].maximumFreq / 10));
     case LAYOUT_SCAN: // STEP
-      return buttonId == 2 and isSsbMode and !g_isBfoActive;
+      return buttonId == 2 and isSsb and !g_isBfoActive;
     case LAYOUT_MEMORY: // NAME, STORE and ERASE do not apply to presets
       if (g_isPresetBankShown) return buttonId < 3;
       return buttonId == 1 and g_isMemoryDeletePending;
@@ -194,7 +194,7 @@ static void pressMainKey(int n) {
           }
 
           if (n == BUTTON_MAIN_BFO) { //============================== BFO button
-            if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW)  {
+            if (isSsbMode(g_currentMode))  {
               publishShown(); // the dialog opens over the page: not with this key still lit
               g_isBfoActive = true;
               refreshFrequency();
@@ -227,7 +227,7 @@ static void pressMainKey(int n) {
           }
 
           if (n == BUTTON_MAIN_STEP) { //========================== STEPS for tune and bfo
-            if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
+            if (isSsbMode(g_currentMode)) {
               errorBeep();
             } else {
               g_isStepListShown = true;
@@ -282,7 +282,7 @@ void handleNewScreen() {
   //=======================================================================================
   int n = pressTouchedButton(g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW);
   if (n < 0) return;
-  bool isSsb = g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW;
+  bool isSsb = isSsbMode(g_currentMode);
   if (n <= BUTTON_MAIN_ATTENUATOR and !(n == BUTTON_MAIN_STEP and isSsb)) {
     pressMainKey(n);
     return;

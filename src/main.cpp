@@ -187,35 +187,8 @@ void setup() {
   g_isRdsEnabled                       =  g_settings.isRdsEnabled;
   g_backlightDuty         =  g_settings.backlightDuty;
   g_attenuatorIndex            =  g_settings.attenuatorIndex;
-  g_bands[ 1].lastManualBfoHz      =  g_settings.bfoLwHz;
-  g_bands[ 2].lastManualBfoHz      =  g_settings.bfoMwHz;
-  g_bands[ 3].lastManualBfoHz      =  g_settings.bfoNdbHz;
-  g_bands[ 4].lastManualBfoHz      =  g_settings.bfo630mHz;
-  g_bands[ 5].lastManualBfoHz      =  g_settings.bfo160mHz;
-  g_bands[ 6].lastManualBfoHz      =  g_settings.bfo120mHz;
-  g_bands[ 7].lastManualBfoHz      =  g_settings.bfo90mHz;
-  g_bands[ 8].lastManualBfoHz      =  g_settings.bfo80mHz;
-  g_bands[ 9].lastManualBfoHz      =  g_settings.bfo75mHz;
-  g_bands[10].lastManualBfoHz      =  g_settings.bfo60mHz;
-  g_bands[11].lastManualBfoHz      =  g_settings.bfo49mHz;
-  g_bands[12].lastManualBfoHz      =  g_settings.bfo40mHz;
-  g_bands[13].lastManualBfoHz      =  g_settings.bfo41mHz;
-  g_bands[14].lastManualBfoHz      =  g_settings.bfo31mHz;
-  g_bands[15].lastManualBfoHz      =  g_settings.bfo30mHz;
-  g_bands[16].lastManualBfoHz      =  g_settings.bfo25mHz;
-  g_bands[17].lastManualBfoHz      =  g_settings.bfo22mHz;
-  g_bands[18].lastManualBfoHz      =  g_settings.bfo20mHz;
-  g_bands[19].lastManualBfoHz      =  g_settings.bfo19mHz;
-  g_bands[20].lastManualBfoHz      =  g_settings.bfo16mHz;
-  g_bands[21].lastManualBfoHz      =  g_settings.bfo17mHz;
-  g_bands[22].lastManualBfoHz      =  g_settings.bfo14mHz;
-  g_bands[23].lastManualBfoHz      =  g_settings.bfo15mHz;
-  g_bands[24].lastManualBfoHz      =  g_settings.bfo13mHz;
-  g_bands[25].lastManualBfoHz      =  g_settings.bfo12mHz;
-  g_bands[26].lastManualBfoHz      =  g_settings.bfo11mHz;
-  g_bands[27].lastManualBfoHz      =  g_settings.bfoCbHz;
-  g_bands[28].lastManualBfoHz      =  g_settings.bfo10mHz;
-  g_bands[29].lastManualBfoHz      =  g_settings.bfoSwHz;
+  const int *bfo = &g_settings.bfoLwHz; // bfoLwHz..bfoSwHz: one int per band from 1
+  for (int i = 1; i <= LAST_BAND_INDEX; i++) g_bands[i].lastManualBfoHz = bfo[i - 1];
 
   if (g_settings.v4Marker == '@') {
     g_presetIndex               =  g_settings.presetIndex;
@@ -394,7 +367,7 @@ void loop() {
     }
   }// end pressed
 
-  if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) applyBfo(); // set BFO value in g_si4735
+  if (isSsbMode(g_currentMode)) applyBfo(); // set BFO value in g_si4735
 
   if (g_presetIndex != g_previousPresetIndex and g_isFmPresetModeActive) tuneToPreset();
 

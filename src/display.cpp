@@ -76,6 +76,39 @@ void formatStep(char (&text)[12], const UiState &s, const char *kilo) {
   else strcpy(text, s.tuneDigit == 1 ? "100Hz" : "10Hz");
 }
 
+void formatRecall(char (&text)[24], const UiState &s) {
+  text[0] = 0;
+  if (!s.hasRecall) return;
+  char frequency[16];
+  formatFrequency(frequency, s.recallFrequency, s.recallBandType, s.recallMode, 0);
+  snprintf(text, sizeof(text), "RCL %s", frequency);
+}
+
+void showDigitMark(lv_obj_t *mark, const UiState &s, const char *frequency, int rightX, const lv_font_t &font) {
+  uiSetShown(mark, isSsbMode(s.mode) && !s.cbChannel);
+  if (!isSsbMode(s.mode)) return;
+  int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
+  int x = rightX, length = strlen(frequency);
+  for (int i = 0; i <= fromRight && i < length; i++) x -= lv_font_get_glyph_width(&font, frequency[length - 1 - i], 0);
+  if (lv_obj_get_style_x(mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(mark, x + 2);
+}
+
+void statusBoxesBuild(lv_obj_t *p, lv_obj_t *(&value)[4], int y, int width) {
+  static const char *const CAPTIONS[] = {"ATT", "AGC", "WIDTH", "STEP"};
+  for (int i = 0; i < 4; i++) value[i] = uiStatusBox(p, i * width, y, width - 1, CAPTIONS[i]);
+}
+
+void statusBoxesUpdate(lv_obj_t *(&value)[4], const UiState &s) {
+  char text[12];
+  formatAttenuator(text, s);
+  uiSetText(value[0], text);
+  uiSetText(value[1], s.agcMode == 1 ? "ON" : "OFF");
+  formatBandwidth(text, s);
+  uiSetText(value[2], text);
+  formatStep(text, s, "k");
+  uiSetText(value[3], text);
+}
+
 // The frequency readout of the active VFO: the channel number while CB is on
 const char *formatReadout(char (&text)[16], const UiState &s) {
   if (!s.cbChannel) return formatFrequency(text, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
@@ -361,24 +394,13 @@ void updateLowerText(const UiState &s, const char *recall) {
 
 void updateRadio(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical, isFm = s.mode == MODE_FM, isPreset = s.isFmPresetMode;
-  char frequency[16], recall[24] = "", text[16];
+  char frequency[16], recall[24];
   const char *unit = formatReadout(frequency, s);
   uiSetText(w.frequency, frequency);
   uiSetTextColor(w.frequency, s.isRecallPending ? UI_BLUE : UI_WHITE);
-  if (s.hasRecall) {
-    formatFrequency(text, s.recallFrequency, s.recallBandType, s.recallMode, 0);
-    snprintf(recall, sizeof(recall), "RCL %s", text);
-  }
+  formatRecall(recall, s);
 
-  // SSB: underline of the digit the encoder steps
-  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
-  if (isSsbMode(s.mode)) {
-    int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
-    int x = v ? 233 : 313, length = strlen(frequency);
-    for (int i = 0; i <= fromRight && i < length; i++)
-      x -= frequency[length - 1 - i] == '.' ? UI_FREQ_DOT_CELL : UI_FREQ_DIGIT_CELL;
-    if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
-  }
+  showDigitMark(w.mark, s, frequency, v ? 233 : 313, uiFontFreq);
 
   uiSetText(w.band, isFm && s.rdsClock[0] ? s.rdsClock : s.bandName);
   uiSetText(w.mode, isPreset ? (s.isStereo ? "ST" : "MONO") : s.modeName);

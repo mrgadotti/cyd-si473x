@@ -60,6 +60,14 @@ void unpackScanOptions() {
 //=======================================================================================
 
 //=======================================================================================
+void writeChanged(int offset, const void *data, size_t size)  {
+  //=======================================================================================
+  const uint8_t *bytes = (const uint8_t *)data;
+  for (size_t t = 0; t < size; t++)
+    if (EEPROM.read(offset + t) != bytes[t]) EEPROM.write(offset + t, bytes[t]);
+}
+
+//=======================================================================================
 void saveSettings()  {
   //=======================================================================================
   packOptionFlags();
@@ -82,53 +90,16 @@ void saveSettings()  {
   g_settings.isRdsEnabled               = g_isRdsEnabled;
   g_settings.backlightDuty = g_backlightDuty;
   g_settings.attenuatorIndex    = g_attenuatorIndex;
-  g_settings.bfoLwHz = g_bands[1].lastManualBfoHz;
-  g_settings.bfoMwHz = g_bands[2].lastManualBfoHz;
-  g_settings.bfoNdbHz = g_bands[3].lastManualBfoHz;
-  g_settings.bfo630mHz = g_bands[4].lastManualBfoHz;
-  g_settings.bfo160mHz = g_bands[5].lastManualBfoHz;
-  g_settings.bfo120mHz = g_bands[6].lastManualBfoHz;
-  g_settings.bfo90mHz = g_bands[7].lastManualBfoHz;
-  g_settings.bfo80mHz = g_bands[8].lastManualBfoHz;
-  g_settings.bfo75mHz = g_bands[9].lastManualBfoHz;
-  g_settings.bfo60mHz = g_bands[10].lastManualBfoHz;
-  g_settings.bfo49mHz = g_bands[11].lastManualBfoHz;
-  g_settings.bfo40mHz = g_bands[12].lastManualBfoHz;
-  g_settings.bfo41mHz = g_bands[13].lastManualBfoHz;
-  g_settings.bfo31mHz = g_bands[14].lastManualBfoHz;
-  g_settings.bfo30mHz = g_bands[15].lastManualBfoHz;
-  g_settings.bfo25mHz = g_bands[16].lastManualBfoHz;
-  g_settings.bfo22mHz = g_bands[17].lastManualBfoHz;
-  g_settings.bfo20mHz = g_bands[18].lastManualBfoHz;
-  g_settings.bfo19mHz = g_bands[19].lastManualBfoHz;
-  g_settings.bfo16mHz = g_bands[20].lastManualBfoHz;
-  g_settings.bfo17mHz = g_bands[21].lastManualBfoHz;
-  g_settings.bfo14mHz = g_bands[22].lastManualBfoHz;
-  g_settings.bfo15mHz = g_bands[23].lastManualBfoHz;
-  g_settings.bfo13mHz = g_bands[24].lastManualBfoHz;
-  g_settings.bfo12mHz = g_bands[25].lastManualBfoHz;
-  g_settings.bfo11mHz = g_bands[26].lastManualBfoHz;
-  g_settings.bfoCbHz  = g_bands[27].lastManualBfoHz;
-  g_settings.bfo10mHz = g_bands[28].lastManualBfoHz;
-  g_settings.bfoSwHz  = g_bands[29].lastManualBfoHz;
+  int *bfo = &g_settings.bfoLwHz; // bfoLwHz..bfoSwHz: one int per band from 1
+  for (int i = 1; i <= LAST_BAND_INDEX; i++) bfo[i - 1] = g_bands[i].lastManualBfoHz;
   g_settings.presetIndex = g_presetIndex;
   g_settings.saverTimeoutMin = g_saverTimeoutMin;
   g_settings.scanScaleCode = g_scanScaleCode;
   g_settings.optionFlags = g_optionFlags;
   g_settings.squelchThreshold = g_squelchThreshold;  //LWH
 
-  for (unsigned int t = 0; t < sizeof(g_settings); t++) {
-    if (EEPROM.read(EEPROM_SETTINGS_OFFSET + t) != *((char*)&g_settings + t)) {
-      EEPROM.write(EEPROM_SETTINGS_OFFSET + t, *((char*)&g_settings + t));
-    }
-  }
-
-  for (unsigned int t = 0; t < sizeof(g_memoryBank); t++) {
-    if (EEPROM.read(EEPROM_MEMORY_OFFSET + t) != *((char*)&g_memoryBank + t)) {
-      EEPROM.write(EEPROM_MEMORY_OFFSET + t, *((char*)&g_memoryBank + t));
-    }
-  }
-
+  writeChanged(EEPROM_SETTINGS_OFFSET, &g_settings, sizeof(g_settings));
+  writeChanged(EEPROM_MEMORY_OFFSET, g_memoryBank, sizeof(g_memoryBank));
   storeChipSettings();
   EEPROM.commit(); // writes flash only if something changed
 }
@@ -156,11 +127,7 @@ void saveIfDue()  {
 bool saveMemoryBank() {
   //=======================================================================================
   delay(10);
-  for (unsigned int t = 0; t < sizeof(g_memoryBank); t++) {
-    if (EEPROM.read(EEPROM_MEMORY_OFFSET + t) != *((char*)&g_memoryBank + t)) {
-      EEPROM.write(EEPROM_MEMORY_OFFSET + t, *((char*)&g_memoryBank + t));
-    }
-  }
+  writeChanged(EEPROM_MEMORY_OFFSET, g_memoryBank, sizeof(g_memoryBank));
   return EEPROM.commit();
 }
 
@@ -215,11 +182,7 @@ void eraseTouchCalibration() {
 bool saveConfig() {
   //=======================================================================================
   delay(10);
-  for (unsigned int t = 0; t < sizeof(g_settings); t++) {
-    if (EEPROM.read(EEPROM_SETTINGS_OFFSET + t) != *((char*)&g_settings + t)) {
-      EEPROM.write(EEPROM_SETTINGS_OFFSET + t, *((char*)&g_settings + t));
-    }
-  }
+  writeChanged(EEPROM_SETTINGS_OFFSET, &g_settings, sizeof(g_settings));
   return EEPROM.commit();
 }
 

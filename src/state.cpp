@@ -267,6 +267,8 @@ Band g_bands[] = {
 
 
 const int LAST_BAND_INDEX      = (sizeof g_bands / sizeof(Band)) - 1;
+static_assert(offsetof(StoredSettings, bfoSwHz) - offsetof(StoredSettings, bfoLwHz) == (sizeof g_bands / sizeof(Band) - 2) * sizeof(int),
+              "the band BFOs of the settings are read as an array, one per band from 1");
 
 uint8_t g_bandModes[(LAST_BAND_INDEX + 1)];
 

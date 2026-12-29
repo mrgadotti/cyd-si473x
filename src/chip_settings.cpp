@@ -1,6 +1,7 @@
 #include "state.h"
 #include "chip_settings.h"
 #include "radio.h"
+#include "storage.h"
 
 const uint16_t CHIP_SETTINGS_MAGIC = 0x7501;
 const uint16_t MAX_ANTENNA_CAPACITOR = 6143;
@@ -65,9 +66,7 @@ void loadChipSettings() {
 //=======================================================================================
 void storeChipSettings() {
   //=======================================================================================
-  const uint8_t *bytes = (const uint8_t *)&g_chip;
-  for (unsigned int t = 0; t < sizeof(g_chip); t++)
-    if (EEPROM.read(EEPROM_CHIP_OFFSET + t) != bytes[t]) EEPROM.write(EEPROM_CHIP_OFFSET + t, bytes[t]);
+  writeChanged(EEPROM_CHIP_OFFSET, &g_chip, sizeof(g_chip));
 }
 
 //=======================================================================================

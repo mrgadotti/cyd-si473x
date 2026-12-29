@@ -104,7 +104,7 @@ void handleEncoderRotation()  {
         g_scanCursorColumn = newCursorColumn;
         
         //set frequency ========================================================
-        if (g_currentMode == MODE_USB or g_currentMode == MODE_LSB or g_currentMode == MODE_CW) {
+        if (isSsbMode(g_currentMode)) {
           int kHz = g_si4735.getFrequency();
           if (turnSsbDial(movedSteps, 1000, 0, UINT16_MAX, kHz, g_bfoHz)) {
             g_si4735.setFrequency(kHz);
@@ -246,7 +246,7 @@ void handleEncoderRotation()  {
       int tuneSteps = constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS) + boost;
       if (isCbChannelMode()) {
         stepCbChannel(constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS)); // channels are not accelerated
-      } else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
+      } else if (isSsbMode(g_currentMode)) {
         int tunedKHz = g_si4735.getFrequency();
         int kHz = tunedKHz;
         if (turnSsbDial(tuneSteps, g_bfoTuneStepHz, g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, kHz, g_bfoTuneOffsetHz)) startTransientMute();
@@ -320,7 +320,7 @@ void handleEncoderButton()  {
       //----end
        } else {
       //BFO
-        if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
+        if (isSsbMode(g_currentMode)) {
           if (g_isBfoActive) g_isBfoActive = false; else g_isBfoActive = true;
           if (g_isVolumeAdjustActive) {
             g_isVolumeAdjustActive = false;
@@ -343,12 +343,12 @@ void handleEncoderButton()  {
           while (!isEncoderPressed() and millis() - startMs < 400);
           if (isEncoderPressed()) {
 // triple press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
+            if (!isSsbMode(g_currentMode) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
               seekStationAndTune(SEEK_DOWN, true);
             }
           } else {
 // double press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
+            if (!isSsbMode(g_currentMode) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
               seekStationAndTune(SEEK_UP, true);
             }
           }

@@ -22,7 +22,7 @@ void applyScanPauseState() {
     g_si4735.setFrequencyStep(1);
     g_scanTunedFrequency = g_scanOriginFrequency + int((g_scanOffsetColumns - 159 + portraitShift + g_scanColumn) * g_scanStepPerColumn);
     tuneScanFrequency(g_scanTunedFrequency);
-    if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
+    if (isSsbMode(g_currentMode)) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
     g_agcMode = 0;
     applyAgcMode();
   }
@@ -106,7 +106,7 @@ void advanceScan() {
       for (int i = 1; i < 1 / g_scanStepPerColumn; i++) {
         g_scanColumn++;
         if (g_scanColumn < (320 - (portraitShift * 2))) {
-          if ((g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) and !g_isScanFirstSweep) {
+          if (isSsbMode(g_currentMode) and !g_isScanFirstSweep) {
             g_si4735.setSSBBfo(1000 * g_scanStepPerColumn * i);
             g_scanRssiY[g_scanColumn] = measureScanSignal(true);
             g_scanSnr[g_scanColumn] = measureScanSignal(false);
@@ -117,7 +117,7 @@ void advanceScan() {
           if (g_scanSnr[g_scanColumn] >= g_scanMarkSnrThreshold) g_isScanColumnMarked[g_scanColumn] = true;
         }
       }
-      if ((g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) and !g_isScanFirstSweep) g_si4735.setSSBBfo(0);
+      if (isSsbMode(g_currentMode) and !g_isScanFirstSweep) g_si4735.setSSBBfo(0);
     }
     g_lastScanColumn = g_scanColumn;
 
@@ -132,7 +132,7 @@ void closeScanScreen() {
   g_scanStepPerColumn = 0;
   g_isScanPaused = true;
   applyScanPauseState();
-  if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
+  if (isSsbMode(g_currentMode)) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
   if (g_isMuted) g_si4735.setAudioMute(true);
   g_isScanShown = false;
   showSecondPage();
@@ -172,7 +172,7 @@ void handleScanScreen() {
             }
             if (previousCursorColumn != g_scanCursorColumn or previousOffset != g_scanOffsetColumns) {
               tuneScanFrequency(tappedFrequency);
-              if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
+              if (isSsbMode(g_currentMode)) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
               if (previousOffset != g_scanOffsetColumns) {
                 previousOffset = min(abs(previousOffset - g_scanOffsetColumns), float(320 - (portraitShift * 2))); // a view far outside the band can jump more than one screen
                 portENTER_CRITICAL(&g_scanMux);
@@ -247,7 +247,7 @@ void handleScanScreen() {
             }
 
             if (n == 2) { //STEP
-              if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) {
+              if (isSsbMode(g_currentMode)) {
                 if (g_isBfoActive) applyStepChange(); else errorBeep();
               } else {
                 g_isScanPaused = true;
@@ -260,7 +260,7 @@ void handleScanScreen() {
               g_isScanPaused = true;
               applyScanPauseState();
               g_bands[g_bandIndex].currentFreq = g_si4735.getFrequency();
-              if (g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
+              if (isSsbMode(g_currentMode)) g_bands[g_bandIndex].lastBfoHz = g_bfoHz = 0;
               if (g_isMuted) g_si4735.setAudioMute(true);
               g_isScanShown = false;
               beep(1, 0);
@@ -277,7 +277,7 @@ void openScanScreen() {
             g_agcModeBeforeScan = g_agcMode;
             clearCwShift(); // the scope zeroes the BFO
             g_scanOriginFrequency = g_si4735.getFrequency();
-            if (g_currentMode == MODE_USB or g_currentMode == MODE_LSB or g_currentMode == MODE_CW) {
+            if (isSsbMode(g_currentMode)) {
               g_scanOriginFrequency -= (g_bfoHz / 1000);
               g_bfoHz = g_bfoTuneOffsetHz = g_bands[g_bandIndex].lastBfoHz = 0;
               g_si4735.setSSBBfo(g_manualBfoHz);
@@ -300,7 +300,7 @@ void openScanScreen() {
                 candidateStep /= 2;
               }
               if (g_scanZoomMinStep > 0.5) g_scanZoomMinStep = 0.5;
-              if ((g_scanZoomMinStep < g_scanMinStepSetting) or (g_currentMode == MODE_USB or g_currentMode == MODE_LSB or g_currentMode == MODE_CW)) g_scanZoomMinStep = g_scanMinStepSetting;
+              if ((g_scanZoomMinStep < g_scanMinStepSetting) or isSsbMode(g_currentMode)) g_scanZoomMinStep = g_scanMinStepSetting;
               if (g_scanZoomMaxStep == g_scanMinStepSetting) g_scanZoomMaxStep *= 2;
             } else {
               g_scanZoomMinStep = g_scanMinStepSetting;

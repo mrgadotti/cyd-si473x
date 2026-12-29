@@ -163,9 +163,8 @@ void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
   w.recall = uiLabel(p, v ? uiFontKey : uiFontSmall, UI_GREY, 2, v ? 157 : 121, v ? 196 : 124, v ? UI_RIGHT : UI_LEFT);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, width - (v ? 34 : 32), v ? 157 : 119, 32, v ? UI_RIGHT : UI_LEFT);
 
-  static const char *const CAPTIONS[] = {"ATT", "AGC", "WIDTH", "STEP"};
   int boxY = v ? 160 : 124, boxW = v ? 60 : 50;
-  for (int i = 0; i < 4; i++) w.value[i] = uiStatusBox(p, i * boxW, boxY, boxW - 1, CAPTIONS[i]);
+  statusBoxesBuild(p, w.value, boxY, boxW);
   w.filter = uiFilter(p, v ? 40 : 202, v ? 191 : 124, v ? 160 : 118, 30);
   w.filterLabel = uiLabel(p, uiFontGlcd, UI_DX_BLUE, v ? 40 : 202, v ? 221 : 154, v ? 160 : 118, UI_CENTER);
 
@@ -192,35 +191,18 @@ void rssiScreenUpdate(const UiState &s) {
   uiSetText(w.frequency, frequency);
   uiSetTextColor(w.frequency, s.isRecallPending ? UI_BLUE : UI_WHITE);
   uiSetText(w.unit, unit);
-  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
-  if (isSsbMode(s.mode)) {
-    int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
-    int x = v ? 236 : 286, length = strlen(frequency);
-    for (int i = 0; i <= fromRight && i < length; i++)
-      x -= lv_font_get_glyph_width(&uiFontFreqNew, frequency[length - 1 - i], 0);
-    if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
-  }
+  showDigitMark(w.mark, s, frequency, v ? 236 : 286, uiFontFreqNew);
   uiSetText(w.mode, s.modeName);
   uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : s.bandName);
-  text[0] = 0;
-  if (s.hasRecall) {
-    char recall[16];
-    formatFrequency(recall, s.recallFrequency, s.recallBandType, s.recallMode, 0);
-    snprintf(text, sizeof(text), "RCL %s", recall);
-  }
-  uiSetText(w.recall, text);
+  char recall[24];
+  formatRecall(recall, s);
+  uiSetText(w.recall, recall);
   showAdjust(w.popup, s);
 
+  statusBoxesUpdate(w.value, s);
   char value[12];
-  formatAttenuator(value, s);
-  uiSetText(w.value[0], value);
-  uiSetText(w.value[1], s.agcMode == 1 ? "ON" : "OFF");
   formatBandwidth(value, s);
-  uiSetText(w.value[2], value);
   uiSetText(w.filterLabel, value);
-  formatStep(value, s, "k");
-  uiSetText(w.value[3], value);
-
   uiSetFilter(w.filter, filterShape(s));
 
   int seconds = RSSI_SPAN_SECONDS[s.rssiSpan];

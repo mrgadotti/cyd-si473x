@@ -38,9 +38,8 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   w.modeB = uiBadge(p, v ? 48 : 276, v ? 147 : 94, v ? 40 : 42, 15, UI_DX_BADGE);
   w.frequencyB = uiLabel(p, v ? uiFontLarge : uiFontKey, UI_GREY, v ? 92 : 230, v ? 162 : 123, v ? 116 : 88, UI_RIGHT);
 
-  static const char *const CAPTIONS[] = {"ATT", "AGC", "WIDTH", "STEP"};
   int boxY = v ? 168 : 128, boxW = v ? 60 : 50;
-  for (int i = 0; i < 4; i++) w.value[i] = uiStatusBox(p, i * boxW, boxY, boxW - 1, CAPTIONS[i]);
+  statusBoxesBuild(p, w.value, boxY, boxW);
   w.filter = uiFilter(p, v ? 120 : 202, v ? 201 : 128, 118, 30);
   w.info = uiLabel(p, uiFontSmall, UI_ORANGE, 2, v ? 221 : 171, v ? 116 : 316);
   w.popup = uiPopup(p, 0, v ? 168 : 128, width, 30);  // last: over the status boxes
@@ -57,28 +56,14 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   uiSetText(w.mode, s.modeName);
   uiSetText(w.vfo, s.isVfoB ? "VFO-B" : "VFO-A");
   uiSetText(w.vfoOther, s.isVfoB ? "VFO-A" : "VFO-B");
-  uiSetShown(w.mark, isSsbMode(s.mode) && !s.cbChannel);
-  if (isSsbMode(s.mode)) { // underline of the digit the encoder steps
-    int fromRight = s.tuneDigit == 0 ? 3 : s.tuneDigit == 1 ? 1 : 0;
-    int x = v ? 208 : 206, length = strlen(frequency);
-    for (int i = 0; i <= fromRight && i < length; i++)
-      x -= lv_font_get_glyph_width(&uiFontFreqNew, frequency[length - 1 - i], 0);
-    if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
-  }
+  showDigitMark(w.mark, s, frequency, v ? 208 : 206, uiFontFreqNew);
   uiSetText(w.name, s.mode == MODE_FM && s.rdsName[0] ? s.rdsName : s.bandName);
 
   formatFrequency(frequency, s.bFrequency, s.bBandType, s.bMode, s.bBfoHz);
   uiSetText(w.frequencyB, frequency);
   uiSetText(w.modeB, s.bModeName);
 
-  char value[12];
-  formatAttenuator(value, s);
-  uiSetText(w.value[0], value);
-  uiSetText(w.value[1], s.agcMode == 1 ? "ON" : "OFF");
-  formatBandwidth(value, s);
-  uiSetText(w.value[2], value);
-  formatStep(value, s, "k");
-  uiSetText(w.value[3], value);
+  statusBoxesUpdate(w.value, s);
   uiSetFilter(w.filter, filterShape(s));
 
   snprintf(text, sizeof(text), "RSSI %u dBuV", s.rssi);

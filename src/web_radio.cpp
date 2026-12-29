@@ -41,8 +41,6 @@ static bool isChange(WebOp op) { return op != WEB_STATE and op != WEB_STATIONS; 
 
 bool webHasChange() { return phase == PHASE_PENDING and isChange(pending->op); }
 
-static bool isSsb() { return g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW; }
-
 //=======================================================================================
 // Back to a main page with no adjustment active, as the BACK keys would, so a change from the web is what shows.
 static void leaveSubScreens() {
@@ -100,14 +98,14 @@ static int stepChoices(uint16_t (&steps)[WEB_CHOICES]) {
   //=======================================================================================
   int count = 0;
   auto add = [&](std::initializer_list<uint16_t> list) { for (uint16_t step : list) steps[count++] = step; };
-  if (isSsb()) add({1000, 100, 10});
+  if (isSsbMode(g_currentMode)) add({1000, 100, 10});
   else if (g_currentMode == MODE_FM) add({1, 10});
   else add({1, 5, 9, 10});
   return count;
 }
 
 static uint16_t currentStepChoice() {
-  if (isSsb()) return g_bfoTuneStepHz;
+  if (isSsbMode(g_currentMode)) return g_bfoTuneStepHz;
   if (g_currentMode == MODE_FM) return g_fmStep10KHz;
   uint8_t type = g_bands[g_bandIndex].bandType;
   return (type == MW_BAND_TYPE or type == LW_BAND_TYPE) ? g_mwStepKHz : g_swStepKHz;
@@ -147,7 +145,7 @@ static const char *runCommand(const WebCommand &command) {
       while (i < count and steps[i] != value) i++;
       if (i == count) return "no such step here";
       leaveSubScreens();
-      if (isSsb()) {
+      if (isSsbMode(g_currentMode)) {
         g_bfoTuneStepHz = value;
         g_bfoTuneDigitIndex = i;
       } else {
@@ -186,7 +184,7 @@ static const char *runCommand(const WebCommand &command) {
       applyAttenuator(); // clamps to the mode's maximum and sets manual gain
       return nullptr;
     case CMD_SEEK:
-      if (isSsb()) return "no seek in SSB";
+      if (isSsbMode(g_currentMode)) return "no seek in SSB";
       leaveSubScreens();
       return nullptr; // runs after the reply: it can take a while
     case CMD_STOP: return nullptr; // its arrival stopped the seek
@@ -200,7 +198,7 @@ static void fillState(WebRadioState &s) {
   int32_t unit = g_currentMode == MODE_FM ? 10000 : 1000;
   s = WebRadioState();
   s.hz = uint32_t(g_currentFrequency) * unit;
-  if (isSsb()) s.hz -= g_bands[g_bandIndex].lastBfoHz - (g_isCwShiftActive ? 700 : 0);
+  if (isSsbMode(g_currentMode)) s.hz -= g_bands[g_bandIndex].lastBfoHz - (g_isCwShiftActive ? 700 : 0);
   s.band = g_bandIndex;
   s.mode = g_currentMode;
   s.isCw = g_currentMode == MODE_USB and g_isCwShiftActive;
