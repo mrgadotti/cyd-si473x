@@ -30,6 +30,18 @@ void seekStationAndTune(uint8_t direction, bool isSpacing1KHz);
 void onSquelchButton();
 void applyBfo();
 void tuneToPreset();
+// src/vfo.cpp
+Vfo captureVfo();
+void tuneVfo(const Vfo &vfo);
+void swapVfos();
+void copyVfo();
+void stepBandStack();
+void loadVfos();
+void forgetVfos();
+void setCbGrid(uint8_t grid);
+bool isCbChannelMode();
+void stepCbChannel(int steps);
+void onChannelKey();
 void applyVolume();
 void applySquelch();
 void applyAttenuator();

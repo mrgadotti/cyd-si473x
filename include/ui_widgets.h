@@ -20,6 +20,12 @@ struct UiMeter {
   lv_obj_t *segments[16];
   int lit;
 };
+struct UiNeedle {  // needle S-meter
+  lv_obj_t *line;
+  lv_point_precise_t points[2];
+  int centreX, apexY, radius, length;  // of the arc; the needle reaches length px inside it
+  float pixels;  // bar pixels shown, < 0: none yet
+};
 struct UiFilter {  // passband shape; one per screen
   float edgeKHz, axisKHz;  // edge from the carrier, <= 0: axis only (FM AUTO); half width of the axis
   UiSide side;
@@ -63,6 +69,13 @@ lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *t
 // FT-710 style S-meter: two lv_scale and the bar segments
 void uiSMeter(lv_obj_t *parent, UiMeter &meter, int y);
 void uiSetSMeter(UiMeter &meter, int barPixels);
+
+// Needle S-meter in a w x h panel, which clips the needle. barPixels: sMeterBarPixels()
+void uiNeedleMeter(lv_obj_t *parent, UiNeedle &meter, int w, int h, int apexY, int radius, int length, const lv_font_t &font);
+void uiSetNeedle(UiNeedle &meter, int barPixels, bool isSlow);
+
+// Box with a red caption over a value; returns the value label
+lv_obj_t *uiStatusBox(lv_obj_t *parent, int x, int y, int w, const char *caption);
 
 lv_obj_t *uiFilter(lv_obj_t *parent, int x, int y, int w, int h);
 void uiSetFilter(lv_obj_t *filter, const UiFilter &value);

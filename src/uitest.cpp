@@ -4,6 +4,8 @@
 #include "net.h"
 #include "uitest.h"
 
+uint32_t g_testHoldMs;
+
 // The longest gap between two polls is the worst input latency.
 static uint32_t lastPollUs, maxPassUs;
 
@@ -17,7 +19,7 @@ static void printUiStats() {
 }
 
 // Serial line commands (see tools/uitest.py):
-// "T x y" one touch, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
+// "T x y" one touch, "L x y" one touch held long, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
 // "R" full repaint, "Q" which screen is up, "H request" HTTP to our own server (0x01 stands for CR LF).
 bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
   const size_t LINE_SIZE = 8192;  // a whole HTTP request for "H"; on the heap: static RAM is nearly full
@@ -42,7 +44,9 @@ bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
     commandLine[commandLength] = 0;
     commandLength = 0;
     int a, b;
-    if (sscanf(commandLine, "T %d %d", &a, &b) == 2) {
+    bool isLong = sscanf(commandLine, "L %d %d", &a, &b) == 2;
+    if (isLong or sscanf(commandLine, "T %d %d", &a, &b) == 2) {
+      g_testHoldMs = isLong ? 1500 : 0;
       isTouchHeld = true;
       touchX = a;
       touchY = b;

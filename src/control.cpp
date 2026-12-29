@@ -29,7 +29,8 @@ static uint8_t currentLayout(const UiState &s) {
     case SCREEN_MAIN: return LAYOUT_MAIN_PAGE;
     case SCREEN_SECOND: return LAYOUT_SECOND_PAGE;
     case SCREEN_THIRD: return LAYOUT_THIRD_PAGE;
-    case SCREEN_NEW: return LAYOUT_NEW;
+    case SCREEN_RSSI: return LAYOUT_RSSI;
+    case SCREEN_NEW: return g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW;
     case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
     case SCREEN_SETUP: return LAYOUT_SETUP;
@@ -59,6 +60,7 @@ static uint8_t currentScreen() {
   if (g_isScanShown) return SCREEN_SCOPE;
   if (g_isBfoActive) return SCREEN_BFO;
   if (g_isNewShown) return SCREEN_NEW;
+  if (g_isRssiShown) return SCREEN_RSSI;
   if (g_isThirdPageShown) return SCREEN_THIRD;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
@@ -86,7 +88,11 @@ static void fillKeys(UiState &s) {
     set(s.encoderKeys, 1, g_isMemoryEditActive);
     set(s.encoderKeys, 2, g_isMemoryDeletePending);
   }
-  if (s.layout == LAYOUT_NEW) set(s.onKeys, BUTTON_NEW_HOLD, g_isGraphHeld);
+  if (s.layout == LAYOUT_RSSI) set(s.onKeys, BUTTON_RSSI_HOLD, g_isGraphHeld);
+  if (s.screen == SCREEN_NEW) {
+    set(s.onKeys, BUTTON_NEW_CHANNEL, isCbChannelMode());
+    set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
+  }
   s.pressedKey = g_pressedKey;
   s.selectedKey = -1;
   if (s.layout == LAYOUT_HAM_BANDS or s.layout == LAYOUT_BANDS) s.selectedKey = g_bandIndex;
@@ -152,9 +158,20 @@ static void fillRadio(UiState &s) {
   s.batteryCentivolts = lroundf(g_batteryVolts * 100);
   s.batteryPercent = g_batteryPercent;
   s.hasRecall = g_hasRecallEntry;
-  s.recallFrequency = g_recallFrequency;
-  s.recallBandType = g_bands[g_recallBandIndex].bandType;
-  s.recallMode = g_recallMode;
+  s.recallFrequency = g_recall.frequency;
+  s.recallBandType = g_bands[g_recall.band].bandType;
+  s.recallMode = g_recall.mode;
+  s.bFrequency = g_vfoOther.frequency;
+  s.bBandType = g_bands[g_vfoOther.band].bandType;
+  s.bMode = g_vfoOther.mode;
+  s.bBfoHz = g_vfoOther.bfoHz;
+  s.bModeName = (g_vfoOther.mode == MODE_USB and g_vfoOther.isCw) ? modeLabels[MODE_CW] : modeLabels[g_vfoOther.mode];
+  s.isVfoB = g_isVfoB;
+  s.cbGrid = g_cbGrid;
+  if (isCbChannelMode()) {
+    int channel = cbChannel(g_cbGrid, lroundf(g_currentFrequency));
+    s.cbChannel = channel ? channel : CB_BETWEEN;
+  }
   if (g_currentMode == MODE_FM) {
     strlcpy(s.rdsName, g_rdsStationName, sizeof(s.rdsName));
     strlcpy(s.rdsText, g_rdsMessage, sizeof(s.rdsText));
@@ -310,7 +327,7 @@ void publish() {
   if (s.screen == SCREEN_MEMORY) fillMemoryRows(s);
   if (s.screen == SCREEN_SETUP) fillSetupRows(s);
   if (s.screen == SCREEN_SCOPE) fillScan(s);
-  s.newSpan = g_newSpan;
+  s.rssiSpan = g_rssiSpan;
   s.isNeedleSlow = g_isNeedleSlow;
   s.isGraphHeld = g_isGraphHeld;
   if (s.screen == SCREEN_SAVER) {

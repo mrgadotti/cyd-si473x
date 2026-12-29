@@ -33,7 +33,7 @@
 #define UI_FILTER_TOP    0x5ACC
 #define UI_FILTER_BOT    0x18C3
 
-// NEW screen
+// RSSI and NEW screens
 #define UI_DX_RED        0xE924
 #define UI_DX_BLUE       0x3C3F
 #define UI_DX_CYAN       0x07FF

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive a board flashed with the cyd-uitest environment over serial.
 
-    uitest.py --port PORT touch 30 200 shot out.png enc 1 enc -1 perf
+    uitest.py --port PORT touch 30 200 shot out.png hold 40 200 enc 1 enc -1 perf
     uitest.py --port PORT stress 600          # random input for 600 s; "--seed N" repeats a run
     uitest.py --port PORT http GET /api/state "" http POST /api/command '{"cmd":"nudge","value":1}'
                                               # asks the board's own web server: Wi-Fi must be on
@@ -192,7 +192,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", help="serial port of the board")
     parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
-    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | enc N | perf | http METHOD PATH BODY | stress SECONDS | selftest")
+    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | enc N | perf | http METHOD PATH BODY | stress SECONDS | selftest")
     args = parser.parse_args()
 
     words = iter(args.commands)
@@ -203,6 +203,8 @@ def main():
                 steps.append((cmd, next(words)))
             elif cmd == "touch":
                 steps.append((cmd, "T %d %d" % (int(next(words)), int(next(words)))))
+            elif cmd == "hold":
+                steps.append((cmd, "L %d %d" % (int(next(words)), int(next(words)))))
             elif cmd == "enc":
                 steps.append((cmd, "E %d" % int(next(words))))
             elif cmd == "perf":
@@ -250,7 +252,7 @@ def main():
                 print(read_stats(port))
             else:
                 port.write(value.encode() + b"\n")
-                time.sleep(1)  # let the sketch react and redraw
+                time.sleep(3 if cmd == "hold" else 1)  # let the sketch react and redraw
 
 
 if __name__ == "__main__":

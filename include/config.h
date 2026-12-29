@@ -40,7 +40,9 @@
 #define LAYOUT_SETUP   	14
 #define LAYOUT_CONFIRM   15
 #define LAYOUT_THIRD_PAGE   16
-#define LAYOUT_NEW   17
+#define LAYOUT_RSSI   17
+#define LAYOUT_NEW   18
+#define LAYOUT_NEW2  19 // the second key page of the NEW screen
 
 #define FM_BAND_TYPE 0
 #define MW_BAND_TYPE 1
@@ -91,17 +93,29 @@
 #define BUTTON_PAGE2_MONO      10
 #define BUTTON_PAGE2_NEXT     11
 
-#define BUTTON_PAGE3_NEW      0
+#define BUTTON_PAGE3_RSSI      0
+#define BUTTON_PAGE3_NEW       1
+#define BUTTON_PAGE3_SWAP      2
+#define BUTTON_PAGE3_COPY      3
 #define BUTTON_PAGE3_BACK     11
 
-#define BUTTON_NEW_SPAN    0
-#define BUTTON_NEW_SPEED   1
-#define BUTTON_NEW_HOLD    2
-#define BUTTON_NEW_BACK    3
+#define BUTTON_RSSI_SPAN    0
+#define BUTTON_RSSI_SPEED   1
+#define BUTTON_RSSI_HOLD    2
+#define BUTTON_RSSI_BACK    3
+
+// The NEW screen: its other keys have the ids of the main page keys that do the same
+#define BUTTON_NEW_BACK       11
+#define BUTTON_NEW_SWAP       12
+#define BUTTON_NEW_COPY       13
+#define BUTTON_NEW_CHANNEL    14
+#define BUTTON_NEW_PAGE       15
 //======================================================= THE Band Definitions     ============================
 #define BAND_FM     0
 #define BAND_MW     2
 #define BAND_40M    12
+#define BAND_CB     27
+#define LONG_PRESS_MS 800 // of a key with a second action
 //======================================================= End THE Band Definitions     ========================
 
 #define EEPROM_LAYOUT_MARKER          'A' // EEPROM layout marker: change it when StoredSettings changes

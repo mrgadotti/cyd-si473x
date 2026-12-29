@@ -132,6 +132,7 @@ void setup() {
     Serial.println(F("Writing defaults...."));
     saveConfig();
     eraseChipSettings();
+    forgetVfos();
   }
   // a bad calibration must have a way out that needs no touch
   if (digitalRead(PIN_ENCODER_SWITCH) == LOW) eraseTouchCalibration();
@@ -282,6 +283,7 @@ void setup() {
   g_previousAttenuatorIndex = g_attenuatorIndex;
   applyBand();
   g_currentFrequency = g_previousFrequency = g_bands[g_bandIndex].currentFreq;
+  loadVfos();
   beep(2, 200);
   g_touchX = g_touchY = 0;
   if (g_isBatteryShown) readBattery();
@@ -335,6 +337,9 @@ void loop() {
     } // end g_isMainPageShown
 
     if (g_isSubScreenShown) {  //===============================================================
+      // a list or the keypad over the NEW screen takes the tap alone
+      bool isNewOnTop = g_isNewShown and !(g_isHamBandListShown or g_isBandListShown or g_isModeListShown or
+                                           g_isBandwidthListShown or g_isStepListShown or g_isKeypadShown);
       if (g_isModeListShown) handleModeList();
 
       if (g_isBandwidthListShown) handleBandWidthList();
@@ -353,7 +358,9 @@ void loop() {
 
       if (g_isKeypadShown) handleFreqKeypad();
 
-      if (g_isNewShown) handleNewScreen();
+      if (g_isRssiShown) handleRssiScreen();
+
+      if (isNewOnTop) handleNewScreen();
 
       if (g_isVolumeAdjustActive) {
         g_isVolumeAdjustActive = false;

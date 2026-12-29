@@ -5,12 +5,14 @@
 #include <Arduino.h>
 #include <atomic>
 #include <SPI.h>
+#include "cb.h"
 #include "CydTouch.h"
 #include "DemoSI4735.h"
 #include "EEPROM.h"
 #include "Rotary.h"
 #include "config.h"
 #include "ui_state.h"
+#include "vfo.h"
 
 typedef struct // Preset data
 {
@@ -126,8 +128,8 @@ extern bool g_isMainPageShown;
 extern bool g_isSubScreenShown;
 extern bool g_isSecondPageShown;
 extern bool g_isThirdPageShown;
-extern bool g_isNewShown;          // the NEW screen
-extern uint8_t g_newSpan;          // its options, not stored
+extern bool g_isRssiShown;          // the RSSI screen
+extern uint8_t g_rssiSpan;          // its options, not stored
 extern bool g_isNeedleSlow;
 extern bool g_isGraphHeld;
 extern bool g_isHamBandListShown;
@@ -189,13 +191,13 @@ extern int g_setupPage;
 extern uint8_t g_lastSetupPage;
 extern bool g_isRecallTapPending;
 extern bool g_hasRecallEntry;
-extern uint16_t g_recallFrequency;
-extern uint8_t g_recallBandIndex;
-extern uint8_t g_recallMode;
-extern bool g_recallIsCwShift;
-extern int g_recallBfoHz;
-extern uint8_t g_recallStep;
-extern uint8_t g_recallBandwidthIndex;
+extern Vfo g_recall;               // the station a double tap on the meter swaps with
+extern Vfo g_vfoOther;             // the inactive VFO: the active one is what the radio is tuned to
+extern bool g_isVfoB;              // the active one is VFO-B
+extern bool g_isLongPress;         // the key just released was held
+extern uint8_t g_cbGrid;           // CbGrid: CB channel mode
+extern bool g_isNewShown;          // the NEW screen
+extern bool g_isNewSecondPage;     // its second key page is up
 extern uint32_t g_recallTapMs;
 extern bool g_isExtendedFmEnabled;
 extern bool g_isBeeperEnabled;

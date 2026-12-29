@@ -146,6 +146,7 @@ void resetSetupToDefaults() {
   sortPresets();
   resetChipSettings();
   netSetEnabled(false);
+  setCbGrid(CB_OFF);
   applyExtendedFm();
   saveSettings();
 }
@@ -160,6 +161,7 @@ static void rebootToErase(uint8_t dialog) {
   if (dialog == DIALOG_FACTORY) {
     g_settings.layoutMarker = 32;
     netForget();
+    forgetVfos();
   } else g_shouldLoadDefaultMemories = true;
   g_dialog = DIALOG_REBOOTING;
   publishShown();

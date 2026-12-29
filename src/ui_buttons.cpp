@@ -14,6 +14,9 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
   //=======================================================================================
   bool isSsbMode = g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW;
   switch (layout) {
+    case LAYOUT_NEW:
+    case LAYOUT_NEW2: // STEP picks the tuning digit in SSB
+      return buttonId <= BUTTON_MAIN_ATTENUATOR and buttonId != BUTTON_MAIN_STEP and isButtonBlocked(LAYOUT_MAIN_PAGE, buttonId);
     case LAYOUT_MAIN_PAGE:
       if (buttonId == BUTTON_MAIN_BFO) return !isSsbMode;
       if (buttonId == BUTTON_MAIN_STEP) return isSsbMode;
@@ -94,8 +97,9 @@ void expireSquelchAdjust()  {
 //=======================================================================================
 void showMainPage()   {// Draw of first layer
   //=======================================================================================
-  g_isMainPageShown = true;
-  g_isSubScreenShown = false;
+  // the lists and the keypad opened on the NEW screen close back to it
+  g_isMainPageShown = !g_isNewShown;
+  g_isSubScreenShown = g_isNewShown;
   g_lastBatteryUpdateMs = 0;
   refreshFrequency();
   publish();
@@ -122,9 +126,11 @@ int pressTouchedButton(uint8_t layout) {
     if (!isButtonBlocked(layout, buttonId)) {
       g_pressedKey = buttonId;
       publishShown();
+      uint32_t startMs = millis();
       delay(200);
       beep(1, 0);
       waitForTouchRelease();
+      g_isLongPress = millis() - startMs >= LONG_PRESS_MS;
       g_touchX = g_touchY = 0;
       g_pressedKey = -1; // shown until the next publish()
     }
@@ -134,11 +140,19 @@ int pressTouchedButton(uint8_t layout) {
 }
 
 //=======================================================================================
-void handleMainPageButtons() {
+// A/B: a tap changes VFO, a hold copies the active one to the other
+static void onSwapKey() {
   //=======================================================================================
-//Check which button is pressed in First Layer.
-        int n = pressTouchedButton(LAYOUT_MAIN_PAGE);
-        if (n >= 0) {
+  if (g_isLongPress) {
+    copyVfo();
+    beep(1, 0);
+  } else swapVfos();
+}
+
+//=======================================================================================
+// What a key of the main page does; the NEW screen shares these.
+static void pressMainKey(int n) {
+  //=======================================================================================
           if ((g_isVolumeAdjustActive) and (n != BUTTON_MAIN_VOLUME)) {
             g_isVolumeAdjustActive = false;
             refreshFrequency();
@@ -246,7 +260,40 @@ void handleMainPageButtons() {
             g_isSecondPageShown  = true;
             showSecondPage();
           }
-        }
+}
+
+//=======================================================================================
+void handleMainPageButtons() {
+  //=======================================================================================
+//Check which button is pressed in First Layer.
+  int n = pressTouchedButton(LAYOUT_MAIN_PAGE);
+  if (n >= 0) pressMainKey(n);
+}
+
+//=======================================================================================
+void handleNewScreen() {
+  //=======================================================================================
+  int n = pressTouchedButton(g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW);
+  if (n < 0) return;
+  bool isSsb = g_currentMode == MODE_LSB or g_currentMode == MODE_USB or g_currentMode == MODE_CW;
+  if (n <= BUTTON_MAIN_ATTENUATOR and !(n == BUTTON_MAIN_STEP and isSsb)) {
+    pressMainKey(n);
+    return;
+  }
+  g_isAttenuatorAdjustActive = false;
+  if (n == BUTTON_MAIN_STEP) { // the digit the encoder steps: 1 kHz, 100 Hz, 10 Hz
+    g_bfoTuneDigitIndex = (g_bfoTuneDigitIndex + 1) % DIGIT_BOX_COUNT;
+    g_bfoTuneStepHz = g_bfoTuneDigitIndex == 0 ? 1000 : g_bfoTuneDigitIndex == 1 ? 100 : 10;
+  }
+  if (n == BUTTON_NEW_PAGE) g_isNewSecondPage = !g_isNewSecondPage;
+  if (n == BUTTON_NEW_SWAP) onSwapKey();
+  if (n == BUTTON_NEW_COPY) copyVfo();
+  if (n == BUTTON_NEW_CHANNEL) onChannelKey();
+  if (n == BUTTON_NEW_BACK) {
+    g_isNewShown = false;
+    g_isSubScreenShown = false;
+    g_isThirdPageShown = true;
+  }
 }
 
 //=======================================================================================
@@ -379,6 +426,12 @@ void handleBandList() {
         } else {
           int n = pressTouchedButton(LAYOUT_BANDS);
           if (n >= 0) {
+            if (n == g_bandIndex) { // the same band again: its next stack register
+              g_isBandListShown = false;
+              stepBandStack();
+              showMainPage();
+              return;
+            }
             clearCwShift();
             g_bandIndex = n;
             publish();
@@ -410,6 +463,12 @@ void handleHamList() {
         } else {
           int n = pressTouchedButton(LAYOUT_HAM_BANDS);
           if (n >= 0) {
+            if (n == g_bandIndex) { // the same band again: its next stack register
+              g_isHamBandListShown = false;
+              stepBandStack();
+              showMainPage();
+              return;
+            }
             clearCwShift();
             g_bandIndex = n;
             publish();
@@ -573,9 +632,16 @@ void handleSecondPageButtons(boolean wasPresetModeExited) {
 void handleThirdPageButtons() {
   //=======================================================================================
   int n = pressTouchedButton(LAYOUT_THIRD_PAGE);
+  if (n == BUTTON_PAGE3_SWAP) onSwapKey();
+  if (n == BUTTON_PAGE3_COPY) copyVfo();
   if (n == BUTTON_PAGE3_NEW) {
     g_isThirdPageShown = false;
     g_isNewShown = true;
+    g_isSubScreenShown = true;
+  }
+  if (n == BUTTON_PAGE3_RSSI) {
+    g_isThirdPageShown = false;
+    g_isRssiShown = true;
     g_isSubScreenShown = true;
   }
   if (n == BUTTON_PAGE3_BACK) {
@@ -585,14 +651,14 @@ void handleThirdPageButtons() {
 }
 
 //=======================================================================================
-void handleNewScreen() {
+void handleRssiScreen() {
   //=======================================================================================
-  int n = pressTouchedButton(LAYOUT_NEW);
-  if (n == BUTTON_NEW_SPAN) g_newSpan = (g_newSpan + 1) % NEW_SPAN_COUNT;
-  if (n == BUTTON_NEW_SPEED) g_isNeedleSlow = !g_isNeedleSlow;
-  if (n == BUTTON_NEW_HOLD) g_isGraphHeld = !g_isGraphHeld;
-  if (n == BUTTON_NEW_BACK) {
-    g_isNewShown = false;
+  int n = pressTouchedButton(LAYOUT_RSSI);
+  if (n == BUTTON_RSSI_SPAN) g_rssiSpan = (g_rssiSpan + 1) % RSSI_SPAN_COUNT;
+  if (n == BUTTON_RSSI_SPEED) g_isNeedleSlow = !g_isNeedleSlow;
+  if (n == BUTTON_RSSI_HOLD) g_isGraphHeld = !g_isGraphHeld;
+  if (n == BUTTON_RSSI_BACK) {
+    g_isRssiShown = false;
     g_isSubScreenShown = false;
     g_isThirdPageShown = true;
   }

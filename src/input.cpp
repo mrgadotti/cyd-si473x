@@ -61,6 +61,10 @@ void waitForTouchRelease() {
   //=======================================================================================
   // one tap must act once: the loop would take a finger still down as another tap
   const uint32_t GIVE_UP_MS = 2000; // a stuck panel must not lock the radio
+#ifdef UI_TEST
+  delay(g_testHoldMs);
+  g_testHoldMs = 0;
+#endif
   uint16_t x, y;
   uint32_t startMs = millis(), lastTouchMs = startMs;
   while (millis() - lastTouchMs < RELEASED_MS and millis() - startMs < GIVE_UP_MS) {
@@ -258,7 +262,9 @@ void handleEncoderRotation()  {
 // ================================================================   
 
       int tuneSteps = constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS) + boost;
-      if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
+      if (isCbChannelMode()) {
+        stepCbChannel(constrain(steps, -MAX_TUNE_STEPS, MAX_TUNE_STEPS)); // channels are not accelerated
+      } else if (g_currentMode == MODE_LSB || g_currentMode == MODE_USB || g_currentMode == MODE_CW) {
         int tunedKHz = g_si4735.getFrequency();
         int kHz = tunedKHz;
         if (turnSsbDial(tuneSteps, g_bfoTuneStepHz, g_bands[g_bandIndex].minimumFreq, g_bands[g_bandIndex].maximumFreq, kHz, g_bfoTuneOffsetHz)) startTransientMute();
@@ -355,12 +361,12 @@ void handleEncoderButton()  {
           while (digitalRead(PIN_ENCODER_SWITCH) == HIGH and millis() - startMs < 400);
           if (digitalRead(PIN_ENCODER_SWITCH) == LOW) {
 // triple press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isNewShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown))   {
               seekStationAndTune(SEEK_DOWN, true);
             }
           } else {
 // double press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isNewShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown))   {
               seekStationAndTune(SEEK_UP, true);
             }
           }

@@ -7,14 +7,15 @@
 #include <stdint.h>
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
-                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_NEW };
+                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW };
 enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
+const uint8_t CB_BETWEEN = 255;
 enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
 
-const int NEW_SPAN_COUNT = 4;
-constexpr uint16_t NEW_SPAN_SECONDS[NEW_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the NEW screen graph
+const int RSSI_SPAN_COUNT = 4;
+constexpr uint16_t RSSI_SPAN_SECONDS[RSSI_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the RSSI screen graph
 
 const int UI_MEMORY_ROWS = 4;  // portrait shows one more than landscape
 
@@ -92,9 +93,17 @@ struct UiState {
   uint8_t  splash, chipAddress;
   // screen saver
   bool     isSaverBlank;     // only the display is dark
-  // NEW screen
-  uint8_t  newSpan;          // index into NEW_SPAN_SECONDS
+  // RSSI screen
+  uint8_t  rssiSpan;          // index into RSSI_SPAN_SECONDS
   bool     isNeedleSlow, isGraphHeld;
+  // the VFOs and the CB channel mode; the b fields are the inactive VFO
+  bool     isVfoB;           // the active one is VFO-B
+  uint16_t bFrequency;       // as frequency
+  uint8_t  bBandType, bMode;
+  int16_t  bBfoHz;
+  const char *bModeName;
+  uint8_t  cbGrid;           // CbGrid
+  uint8_t  cbChannel;        // 0: no channel mode here; CB_BETWEEN: tuned between channels
 };
 
 // Scope columns, shared with the sweep. Hold the mux to move several of them or to copy them, never to draw.

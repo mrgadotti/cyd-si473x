@@ -13,8 +13,10 @@ bool g_isMainPageShown     = true;
 bool g_isSubScreenShown    = false;
 bool g_isSecondPageShown     = false;
 bool g_isThirdPageShown      = false;
-bool g_isNewShown            = false;
-uint8_t g_newSpan            = 1;
+bool g_isRssiShown            = false;
+bool g_isNewShown             = false;
+bool g_isNewSecondPage        = false;
+uint8_t g_rssiSpan            = 1;
 bool g_isNeedleSlow          = false;
 bool g_isGraphHeld           = false;
 bool g_isHamBandListShown        = false;
@@ -92,13 +94,11 @@ uint8_t g_lastSetupPage      = 10; // RESET_SETUP_PAGE of chip_settings.h
 //PRE
 bool      g_isRecallTapPending          = false;
 bool      g_hasRecallEntry             = false;
-uint16_t  g_recallFrequency;
-uint8_t   g_recallBandIndex;
-uint8_t   g_recallMode;
-bool      g_recallIsCwShift;
-int       g_recallBfoHz;
-uint8_t   g_recallStep;
-uint8_t   g_recallBandwidthIndex;
+Vfo       g_recall;
+Vfo       g_vfoOther;
+bool      g_isVfoB;
+bool      g_isLongPress;
+uint8_t   g_cbGrid;
 uint32_t      g_recallTapMs      = millis();
 //===========================================
 //OPTIONS

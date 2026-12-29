@@ -7,4 +7,5 @@
 // Runs at most one serial command. Call once per touch poll: true means an injected touch in x/y.
 // An injected touch waits until isScreenReady.
 bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady);
+extern uint32_t g_testHoldMs;  // how long the injected touch stays down
 #endif

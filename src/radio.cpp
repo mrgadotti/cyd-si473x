@@ -170,7 +170,7 @@ void applyAgcMode()  {
 //=====================================================================
 void updateRds()  {
   //=======================================================================================
-  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isNewShown))) {
+  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isRssiShown) or (g_isNewShown))) {
     if ( g_currentFrequency != g_previousFrequency ) {
       g_previousFrequency = g_currentFrequency;
       g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = 0;
@@ -392,37 +392,10 @@ static void handleRecallTap()  {
   }
   beep(1, 0);
   g_isRecallTapPending = false;
-  uint16_t  tmpFreq = g_recallFrequency;
-  uint8_t   tmpBand = g_recallBandIndex;
-  uint8_t   tmpMode = g_recallMode;
-  bool      tmpIsCwShift = g_recallIsCwShift;
-  int       tmpBfo  = g_recallBfoHz;
-  uint8_t   tmpStep = g_recallStep;
-  uint8_t   tmpBw   = g_recallBandwidthIndex;
-
-  g_recallFrequency = g_si4735.getFrequency();
-  g_recallBandIndex = g_bandIndex;
-  g_recallMode = g_currentMode;
-  g_recallIsCwShift = g_isCwShiftActive;
-  // the tune offset without the CW shift; the manual BFO belongs to the band
-  g_recallBfoHz = (g_currentMode == MODE_LSB or g_currentMode == MODE_USB) ? g_bfoHz - (g_isCwShiftActive ? 700 : 0) : 0;
-  g_recallStep = g_bands[g_bandIndex].currentStep;
-  if (g_currentMode == MODE_AM) g_recallBandwidthIndex = g_amBandwidthIndex; else if (g_currentMode == MODE_FM) g_recallBandwidthIndex = g_fmBandwidthIndex; else g_recallBandwidthIndex = g_ssbBandwidthIndex;
-
-  if (g_hasRecallEntry) {
-    if (g_bandIndex != tmpBand or g_currentMode != tmpMode) switchBand(tmpBand);
-    g_currentMode = tmpMode;
-    g_isCwShiftActive = tmpIsCwShift;
-    if (g_isCwShiftActive) g_previousMode = MODE_USB; // lets the mode list undo the shift
-    Band &band = g_bands[g_bandIndex];
-    band.currentFreq = tmpFreq;
-    g_bfoHz = g_bfoTuneOffsetHz = band.lastBfoHz = tmpBfo + (g_isCwShiftActive ? 700 : 0);
-    if ((band.bandType == MW_BAND_TYPE or band.bandType == LW_BAND_TYPE) and g_currentMode == MODE_AM) g_mwStepKHz = tmpStep;
-    if (band.bandType == SW_BAND_TYPE and g_currentMode == MODE_AM) g_swStepKHz = tmpStep;
-    if (g_currentMode == MODE_FM) g_fmStep10KHz = tmpStep;
-    if (g_currentMode == MODE_AM) g_amBandwidthIndex = tmpBw; else if (g_currentMode == MODE_FM) g_fmBandwidthIndex = tmpBw; else g_ssbBandwidthIndex = tmpBw;
-    applyBand();
-  } else g_hasRecallEntry = true;
+  Vfo current = captureVfo();
+  if (g_hasRecallEntry) tuneVfo(g_recall);
+  else g_hasRecallEntry = true;
+  g_recall = current;
   refreshFrequency();
   publish();
   delay(200);

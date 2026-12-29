@@ -1,7 +1,8 @@
-// Shared by the screen builders of the display module (src/display.cpp, src/display_new.cpp).
+// Shared by the screen builders of the display module (src/display.cpp, src/display_rssi.cpp, src/display_new.cpp).
 #pragma once
 
 #include <Arduino.h>
+#include "cb.h"
 #include "ui_layout.h"
 #include "ui_state.h"
 #include "ui_widgets.h"
@@ -12,11 +13,21 @@ const char *formatFrequency(char (&text)[16], float frequency, uint8_t bandType,
 UiFilter filterShape(const UiState &state);
 void formatBandwidth(char (&text)[12], const UiState &state);
 void formatAttenuator(char (&text)[12], const UiState &state);
+// "CH19" in CB channel mode, else the band name
+const char *formatBand(char (&text)[8], const UiState &state);
+// Keys of a layout in the dark page style
+void pageKeys(lv_obj_t *parent, const UiState &state, uint8_t layout);
 // Value of the setting the encoder is on (state.adjust); returns its name
 const char *formatAdjust(char (&value)[12], const UiState &state);
 
+// RSSI screen
+// The full width needle S-meter of the RSSI and NEW screens: 74 px high at the top
+void largeMeter(lv_obj_t *parent, UiNeedle &meter, bool vertical);
+void rssiScreenBuild(lv_obj_t *parent, const UiState &state);
+void rssiScreenUpdate(const UiState &state);
+// Records the signal history of its graph; call it for every render()
+void rssiScreenSample(const UiState &state);
+
 // NEW screen
 void newScreenBuild(lv_obj_t *parent, const UiState &state);
-void newScreenUpdate(const UiState &state);
-// Records the signal history of its graph; call it for every render()
-void newScreenSample(const UiState &state);
+void newScreenUpdate(lv_obj_t *parent, const UiState &state);

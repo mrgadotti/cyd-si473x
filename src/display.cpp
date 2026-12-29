@@ -58,6 +58,13 @@ void formatAttenuator(char (&text)[12], const UiState &s) {
   else strcpy(text, s.agcMode ? "AUTO" : "0");
 }
 
+const char *formatBand(char (&text)[8], const UiState &s) {
+  if (!s.cbChannel) return s.bandName;
+  if (s.cbChannel == CB_BETWEEN) strcpy(text, "CH--");
+  else snprintf(text, sizeof(text), "CH%u", s.cbChannel);
+  return text;
+}
+
 const char *formatAdjust(char (&value)[12], const UiState &s) {
   static const char *const NAMES[] = {"", "AF", "SQL", "ATT", "DIMMER"};
   int n = s.adjust == ADJUST_VOLUME ? s.volume : s.adjust == ADJUST_SQUELCH ? s.squelch
@@ -90,7 +97,7 @@ int screenHeight(const UiState &s) { return s.isVertical ? 320 : 240; }
 // The widgets of the current screen; cleared when it is rebuilt
 struct Widgets {
   UiKeyWidget keys[24];
-  lv_obj_t *frequency, *mark, *unit, *band, *mode, *title;
+  lv_obj_t *frequency, *mark, *unit, *band, *mode, *title, *vfo;
   // main pages
   UiMeter meter;
   lv_obj_t *filter, *filterLabel, *battery, *batteryNub, *preset, *stereo, *rdsName;
@@ -114,6 +121,7 @@ bool isTwoLineKey(uint8_t layout, uint8_t id) {
   if (layout == LAYOUT_MAIN_PAGE)
     return id == BUTTON_MAIN_ATTENUATOR || id == BUTTON_MAIN_AGC || id == BUTTON_MAIN_BANDWIDTH || id == BUTTON_MAIN_STEP ||
            id == BUTTON_MAIN_MODE || id == BUTTON_MAIN_VOLUME;
+  if (layout == LAYOUT_THIRD_PAGE) return id == BUTTON_PAGE3_SWAP;
   if (layout == LAYOUT_SECOND_PAGE)
     return id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_MONO || id == BUTTON_PAGE2_FM || id == BUTTON_PAGE2_SQUELCH ||
            id == BUTTON_PAGE2_LIGHT;
@@ -122,11 +130,13 @@ bool isTwoLineKey(uint8_t layout, uint8_t id) {
 
 void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
   value[0] = 0;
+  if (layout == LAYOUT_THIRD_PAGE && id == BUTTON_PAGE3_SWAP) strcpy(value, s.isVfoB ? "VFO-B" : "VFO-A");
   if (layout == LAYOUT_MAIN_PAGE) {
     if (id == BUTTON_MAIN_ATTENUATOR) formatAttenuator(value, s);
     if (id == BUTTON_MAIN_AGC) strcpy(value, s.agcMode == 1 ? "ON" : "OFF");
     if (id == BUTTON_MAIN_BANDWIDTH) formatBandwidth(value, s);
-    if (id == BUTTON_MAIN_STEP)
+    if (id == BUTTON_MAIN_STEP && s.cbChannel) strcpy(value, "CH");
+    else if (id == BUTTON_MAIN_STEP)
       snprintf(value, sizeof(value), "%ukHz", isSsbMode(s.mode) ? 1 : s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
     if (id == BUTTON_MAIN_MODE) strlcpy(value, s.modeName, sizeof(value));
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
@@ -160,6 +170,10 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
     char stepLabel[8];
     if (layout == LAYOUT_BFO && button.id == BUTTON_BFO_STEP) {
       snprintf(stepLabel, sizeof(stepLabel), "%uHz", s.manualBfoStepHz);
+      label = stepLabel;
+    }
+    if (layout == LAYOUT_NEW && button.id == BUTTON_NEW_CHANNEL && s.cbGrid) {
+      snprintf(stepLabel, sizeof(stepLabel), "CH %s", CB_GRID_NAMES[s.cbGrid]);
       label = stepLabel;
     }
     bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
@@ -213,6 +227,7 @@ bool isBfoShown(const UiState &s) { return isSsbMode(s.mode) && s.manualBfoHz &&
 void buildRadio(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical, isFm = s.mode == MODE_FM, isPreset = s.isFmPresetMode;
   uiSMeter(p, w.meter, v ? 41 : 40);
+  w.vfo = uiBadge(p, 0, v ? 59 : 58, 11, 16, UI_BADGE_GREY);  // the active VFO, left of the meter
 
   // FM: the station name, preset name and STEREO badge take the left of the frequency
   w.frequency = frequencyLabel(p, v ? 0 : isFm ? 150 : 80, v ? 233 : 313, 43);
@@ -350,7 +365,8 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
     if (lv_obj_get_style_x(w.mark, LV_PART_MAIN) != x + 2) lv_obj_set_x(w.mark, x + 2);
   }
 
-  uiSetText(w.band, isFm && s.rdsClock[0] ? s.rdsClock : s.bandName);
+  char channel[8];
+  uiSetText(w.band, isFm && s.rdsClock[0] ? s.rdsClock : formatBand(channel, s));
   uiSetText(w.mode, isPreset ? (s.isStereo ? "ST" : "MONO") : s.modeName);
 
   updateLowerText(s, recall);
@@ -378,6 +394,7 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   setBattery(w.battery, w.batteryNub, battery, batteryColor(s, UI_WHITE));
 
   uiSetSMeter(w.meter, sMeterBarPixels(s.meterRssi, isFm));
+  uiSetText(w.vfo, s.isVfoB ? "B" : "A");
   updateKeys(p, s, s.layout);
 }
 
@@ -1004,6 +1021,7 @@ void build(lv_obj_t *p, const UiState &s) {
     case SCREEN_MAIN:
     case SCREEN_SECOND:
     case SCREEN_THIRD: buildRadio(p, s); break;
+    case SCREEN_RSSI: rssiScreenBuild(p, s); break;
     case SCREEN_NEW: newScreenBuild(p, s); break;
     case SCREEN_LIST: buildList(p, s); break;
     case SCREEN_KEYPAD: buildKeypad(p, s); break;
@@ -1022,7 +1040,8 @@ void update(lv_obj_t *p, const UiState &s, bool full) {
     case SCREEN_MAIN:
     case SCREEN_SECOND:
     case SCREEN_THIRD: updateRadio(p, s); break;
-    case SCREEN_NEW: newScreenUpdate(s); break;
+    case SCREEN_RSSI: rssiScreenUpdate(s); break;
+    case SCREEN_NEW: newScreenUpdate(p, s); break;
     case SCREEN_LIST: updateList(p, s); break;
     case SCREEN_KEYPAD: updateKeypad(p, s); break;
     case SCREEN_MEMORY: updateMemory(p, s); break;
@@ -1034,6 +1053,8 @@ void update(lv_obj_t *p, const UiState &s, bool full) {
 }
 
 }  // namespace
+
+void pageKeys(lv_obj_t *parent, const UiState &s, uint8_t layout) { updateKeys(parent, s, layout); }
 
 void displayInit() {
   tft.init();
@@ -1059,7 +1080,7 @@ void render(const UiState &s) {
 #endif
   static uint64_t shown = ~0ull;
   static lv_obj_t *page;  // what the current screen was built in
-  newScreenSample(s);
+  rssiScreenSample(s);
 
   // FM and the preset mode move the widgets of the main pages
   uint64_t wanted = s.screen | s.layout << 8 | s.dialog << 16 | uint32_t(s.isBatteryShown) << 20 | uint32_t(s.isVertical) << 21 |
@@ -1068,7 +1089,7 @@ void render(const UiState &s) {
   bool full = wanted != shown;
   if (full) {
     // the BFO dialog opens over the page: its widgets stay
-    bool isOverPage = s.screen == SCREEN_BFO && (isPage(shown & 255) || (shown & 255) == SCREEN_NEW) &&
+    bool isOverPage = s.screen == SCREEN_BFO && (isPage(shown & 255) || (shown & 255) == SCREEN_RSSI || (shown & 255) == SCREEN_NEW) &&
                       bool(shown >> 21 & 1) == s.isVertical;
     shown = wanted;
     lv_obj_t *screen = lv_screen_active();

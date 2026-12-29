@@ -373,3 +373,62 @@ void uiFlushScope(lv_obj_t *scope) {
   scopeDirtyFrom = 320;
   scopeDirtyTo = -1;
 }
+
+// degrees as LVGL counts them; a third of a degree per pixel of the main page's bar, so S0..S9 takes 36 and the dB 32
+static const int FIRST_ANGLE = 236, S9_ANGLE = FIRST_ANGLE + 36, LAST_ANGLE = FIRST_ANGLE + 68;
+
+// The face has the S scale only
+void uiNeedleMeter(lv_obj_t *parent, UiNeedle &meter, int w, int h, int apexY, int radius, int length, const lv_font_t &font) {
+  static const char *const S_TEXT[] = {"", "1", "", "3", "", "5", "", "7", "", "9", nullptr};
+  static const char *const DB_TEXT[] = {"", "", "+20", "", "+40", "", "+60", nullptr};
+  meter = {nullptr, {}, w / 2, apexY, radius, length, -1};
+  lv_obj_t *panel = uiBox(parent, 0, 0, w, h);
+  auto arc = [&](int from, int to, int ticks, const char *const *text, uint16_t color) {
+    lv_obj_t *scale = lv_scale_create(panel);
+    lv_obj_set_pos(scale, meter.centreX - radius, apexY);
+    lv_obj_set_size(scale, 2 * radius, 2 * radius);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_ROUND_OUTER);
+    lv_scale_set_rotation(scale, from);
+    lv_scale_set_angle_range(scale, to - from);
+    lv_scale_set_range(scale, 0, ticks - 1);
+    lv_scale_set_total_tick_count(scale, ticks);
+    lv_scale_set_major_tick_every(scale, 1);
+    lv_scale_set_label_show(scale, true);
+    lv_scale_set_text_src(scale, const_cast<const char **>(text));
+    lv_obj_set_style_arc_color(scale, uiColor(color), LV_PART_MAIN);
+    lv_obj_set_style_arc_width(scale, 3, LV_PART_MAIN);
+    lv_obj_set_style_line_color(scale, uiColor(color), LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(scale, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_length(scale, 7, LV_PART_INDICATOR);
+    lv_obj_set_style_text_font(scale, &font, LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(scale, uiColor(color), LV_PART_INDICATOR);
+    lv_obj_set_style_pad_radial(scale, -1, LV_PART_INDICATOR);
+  };
+  arc(S9_ANGLE, LAST_ANGLE, 7, DB_TEXT, UI_DX_BLUE);
+  arc(FIRST_ANGLE, S9_ANGLE, 10, S_TEXT, UI_WHITE);
+  meter.line = lv_line_create(panel);
+  lv_obj_set_style_line_color(meter.line, uiColor(UI_DX_RED), 0);
+  lv_obj_set_style_line_width(meter.line, 2, 0);
+}
+
+void uiSetNeedle(UiNeedle &meter, int barPixels, bool isSlow) {
+  float target = min(barPixels, 204);
+  // meter ballistics: a share of the way per frame
+  meter.pixels = meter.pixels < 0 ? target : meter.pixels + (target - meter.pixels) * (isSlow ? 0.08f : 0.4f);
+  float angle = (FIRST_ANGLE + meter.pixels / 3) * DEG_TO_RAD;
+  lv_point_precise_t points[2];
+  const int reach[2] = {meter.radius - meter.length, meter.radius + 10};
+  for (int i = 0; i < 2; i++) {
+    points[i].x = lv_value_precise_t(lroundf(meter.centreX + reach[i] * cosf(angle)));
+    points[i].y = lv_value_precise_t(lroundf(meter.apexY + meter.radius + reach[i] * sinf(angle)));
+  }
+  if (!memcmp(points, meter.points, sizeof(points))) return;
+  memcpy(meter.points, points, sizeof(points));
+  lv_line_set_points(meter.line, meter.points, 2);
+}
+
+lv_obj_t *uiStatusBox(lv_obj_t *parent, int x, int y, int w, const char *caption) {
+  lv_obj_t *box = uiRect(parent, x, y, w, 30, UI_DX_BOX);
+  uiLabel(box, uiFontSmall, UI_DX_RED, 0, 11, w, UI_CENTER, caption);
+  return uiLabel(box, uiFontKey, UI_WHITE, 0, 27, w, UI_CENTER);
+}

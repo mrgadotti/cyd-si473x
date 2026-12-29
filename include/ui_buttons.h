@@ -19,6 +19,7 @@ void handleBandList();
 void handleHamList();
 void handleFreqKeypad();
 void handleThirdPageButtons();
+void handleRssiScreen();
 void handleNewScreen();
 void handleSecondPageButtons(boolean PRESoff);
 void setMode(uint8_t mode);
