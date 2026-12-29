@@ -42,6 +42,8 @@ The file table is in README.md ("Source layout"). In short:
 - Chip: `chip_settings.cpp`, `include/DemoSI4735.h` (demo mode), `include/patch_full.h` (SSB patch, not GPL, see below).
 - Shared state: `state.cpp` and `include/state.h`. Include `state.h`, not `config.h`. Shared globals carry the `g_` prefix.
 - `tools/`: the UI test script and the host tests. `src/uitest.cpp` is the firmware side of the test hook.
+- Pure headers, no hardware: `tuning.h`, `vfo.h`, `cb.h`, `hold.h` (LOCK), `rest.h` (save delay), `rds.h` (RDS decoder)
+  have host tests; `smeter.h` (S-meter scale) has none.
 
 ## Architecture
 
@@ -108,7 +110,10 @@ The file table is in README.md ("Source layout"). In short:
   `beginTransaction()`, and the panel is never read back (`readRect()` leaves the bus write only, which reads as a
   touch); upload only through PlatformIO or after the `write-mem` of README.md (tools/flash_3v3.py); the encoder switch rests at mid supply, so read it only with `isEncoderPressed()`; the backlight
   is active low; the battery pin is on ADC2. Its TFT settings are a full copy of `build_flags` in platformio.ini: add a
-  new common flag to both. README.md, "Original radio", has the pins.
+  new common flag to both. With Wi-Fi on, a weak USB supply may reboot it. README.md, "Original radio", has the pins
+  and the power note.
+- **LOCK:** `g_isLocked` is never saved (include/state.h). While it is set, `pollLockedPanel()` (src/ui_buttons.cpp)
+  drops the encoder turns and runs the 5 s unlock hold (`HoldTimer`, include/hold.h).
 - **Sleep:** src/radio_sleep.cpp. An output that must keep its level and a new wake input go in its pin lists. In
   `UI_TEST` builds SLEEP wakes by itself after 10 s (`SLEEP` / `WAKE cause=N` lines).
 - **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. CYD traps:

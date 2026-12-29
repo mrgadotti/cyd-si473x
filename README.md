@@ -10,21 +10,29 @@ PlatformIO port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark`, built on Arduino-ESP32 3
 Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. NEW and RSSI are
 on the third key page. The portrait view is the same screens turned: SETUP 3 DISPLAY, Vertical screen.
 
-| Main | Second page | SCOPE |
+| Main, HF SSB | Main, FM in MONO | Main, ICOM theme |
 |---|---|---|
-| ![Main page](docs/screens/main.png) | ![Second page](docs/screens/page2.png) | ![Band scope](docs/screens/scope.png) |
-| **BAND** | **FREQ** | **M-LIST** |
-| ![Band list](docs/screens/band.png) | ![Frequency keypad](docs/screens/keypad.png) | ![Memory list](docs/screens/memory.png) |
-| **SETUP 1** | **Portrait** | **INFO** |
-| ![Setup page](docs/screens/setup.png) | ![Portrait main page](docs/screens/portrait.png) | ![Info screen](docs/screens/info.png) |
-| **SETUP 6 TUNING** | **SETUP 7 AUDIO** | **SETUP 8 SEEK** |
-| ![Tuning page](docs/screens/setup-tuning.png) | ![Audio page](docs/screens/setup-audio.png) | ![Seek page](docs/screens/setup-seek.png) |
-| **SETUP 9 STEPS/ANT** | **SETUP 10 WI-FI (off)** | **BFO (SSB)** |
-| ![Seek step page](docs/screens/setup-seekstep.png) | ![Wi-Fi page with Wi-Fi off](docs/screens/setup-wifi.png) | ![BFO offset beside TUNE](docs/screens/bfo.png) |
-| **Third page** | **NEW** | **RSSI** |
-| ![Third key page](docs/screens/page3.png) | ![NEW screen](docs/screens/new.png) | ![RSSI screen](docs/screens/rssi.png) |
-| **NEW, portrait** | | |
-| ![NEW screen in portrait](docs/screens/new-portrait.png) | | |
+| ![Main page on HF](docs/screens/main-hf-ssb-usb.png) | ![Main page on FM, MONO](docs/screens/main-fm-mono.png) | ![Main page, ICOM theme](docs/screens/main-icom-theme.png) |
+| **Second page** | **LOCK on** | **Third page** |
+| ![Second key page](docs/screens/key-page-2.png) | ![Second page with LOCK on](docs/screens/lock-active-landscape.png) | ![Third key page](docs/screens/key-page-3.png) |
+| **FM RDS** | **FM RDS, portrait** | **RSSI** |
+| ![FM RDS screen](docs/screens/fm-rds-landscape.png) | ![FM RDS screen in portrait](docs/screens/fm-rds-portrait.png) | ![RSSI screen](docs/screens/rssi-screen.png) |
+| **NEW, page 1** | **NEW, page 2** | **NEW, ICOM theme** |
+| ![NEW screen, page 1](docs/screens/new-page-1.png) | ![NEW screen, page 2](docs/screens/new-page-2.png) | ![NEW screen, ICOM theme](docs/screens/new-icom-page-1.png) |
+| **BAND** | **FREQ** | **MODE** |
+| ![Band list](docs/screens/band-list.png) | ![Frequency keypad](docs/screens/freq-keypad.png) | ![Mode list](docs/screens/mode-list-ssb.png) |
+| **SCOPE** | **M-LIST** | **INFO** |
+| ![Band scope](docs/screens/scope.png) | ![Memory list](docs/screens/memory-list.png) | ![Info screen](docs/screens/info.png) |
+| **BFO (SSB)** | **STEP (FM)** | **CB band** |
+| ![BFO dialog](docs/screens/bfo-dialog-ssb.png) | ![Step list on FM](docs/screens/step-list-fm.png) | ![Main page on the CB band](docs/screens/cb-on-main.png) |
+| **Vertical screen dialog** | **Same dialog, portrait** | **Main page, portrait** |
+| ![Vertical screen confirmation](docs/screens/vertical-screen-dialog.png) | ![Vertical screen confirmation in portrait](docs/screens/vertical-screen-dialog-portrait.png) | ![Main page in portrait](docs/screens/main-portrait-fm.png) |
+| **SETUP 2 USAGE (Theme)** | **SETUP 3 DISPLAY** | **SETUP 6 TUNING** |
+| ![Usage page](docs/screens/setup-page-02.png) | ![Display page](docs/screens/setup-page-03.png) | ![Tuning page](docs/screens/setup-page-06.png) |
+| **SETUP 7 AUDIO** | **SETUP 8 SEEK** | **SETUP 9 STEPS/ANT** |
+| ![Audio page](docs/screens/setup-page-07.png) | ![Seek page](docs/screens/setup-page-08.png) | ![Steps and antenna page](docs/screens/setup-page-09.png) |
+| **SETUP 10 WI-FI** | **Wi-Fi status window** | **SETUP 11 WI-FI NAME** |
+| ![Wi-Fi page](docs/screens/setup-page-10-wifi.png) | ![Wi-Fi status window](docs/screens/wifi-status-window.png) | ![Radio address page](docs/screens/setup-page-11.png) |
 
 ## Features
 
@@ -33,6 +41,8 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 - RDS station name, text and clock.
 - Tuning by encoder, touch keypad or seek. SSB tuning digits, BFO, bandwidth and step selection.
 - Squelch, volume, attenuator, AGC and a dimmer.
+- A [LOCK key](#key-pages) that locks the touch screen and the encoder, and a [SLEEP key](#key-pages) that stops the ESP32
+  to reduce the noise it adds to reception.
 - Encoder acceleration, and an output for an external [antenna switch](#antenna-switch).
 - Band scope (SCOPE) with span and auto scale.
 - Two VFOs and a band stack (see [VFOs](#vfos)), and [CB channels](#cb-channels).
@@ -50,9 +60,9 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs/INSTALL.md).
 
     pio run -e cyd                   # firmware (default environment)
-    pio run -e cyd -t upload
+    pio run -e cyd -t upload --upload-port PORT
     pio run -e cyd-si4732            # radio wired as in docs/README.md
-    pio run -e cyd-uitest -t upload  # test build, see UI test
+    pio run -e cyd-uitest -t upload --upload-port PORT  # test build, see UI test
     pio run -e original              # the original radio, not a CYD
     pio run -e original-uitest       # its test build
     pio device monitor               # 115200 baud
@@ -107,12 +117,13 @@ sketch:
 | Touch (XPT2046)   | CS 5 | shares the display's SPI bus, polled (no interrupt line)       |
 
 - The display cannot be read back (no SDO connection), so `shot` of the UI test does not work: it times out.
+- Wi-Fi with a weak USB supply may reboot the original radio. Use the battery or a good 2 A supply while Wi-Fi is on.
 - After a reset while the firmware was running (a serial adapter opening the port, an upload tool), GPIO12, the radio
   RESET line, can still be high. The ESP32 reads it at reset as "1.8 V flash", fails to load and resets for about 9 s,
   until the RTC watchdog clears the pin and it boots. Wait that long before sending serial commands.
 - The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept.
 - For the same reason flashing fails ("MD5 of file does not match") unless the flash is forced to 3.3 V first.
-  `pio run -e original -t upload` does that (`tools/flash_3v3.py`, a volatile register, no eFuse). Run esptool by hand
+  `pio run -e original -t upload --upload-port PORT` does that (`tools/flash_3v3.py`, a volatile register, no eFuse). Run esptool by hand
   the same way, for a backup before the first upload and to restore it:
 
       esptool --chip esp32 --port PORT --no-stub --after no-reset write-mem 0x3ff48074 0x82e00000
@@ -136,10 +147,19 @@ sketch:
 - The inactive VFO, the band stack, the CB settings, the theme, the UTC offset and the open screen are kept in NVS
   (namespace `radio`), not in the EEPROM. The web backup does not include them. Reset to factory returns them to their
   defaults.
-- SETUP options, stereo/mono, RDS, the VFO swap and memories are saved at once, and everything pending before SLEEP
-  (a capacitor turned with the encoder: 0.5 s after the last detent).
-  Other changes (frequency, volume, band and so on, from the radio or the web page) are saved once, 10 s after the last
-  one, to spare the flash: nothing is written while the dial keeps turning. Switching off within those 10 s loses them.
+- SETUP options, stereo/mono, RDS, the VFO swap and memories are saved at once. A capacitor turned with the encoder is
+  saved 0.5 s after the last detent.
+- Other changes (frequency, volume, band and so on, from the radio or the web page) are saved only after the settings
+  have been at rest for 10 s, to spare the flash: nothing is written while the dial keeps turning. Switching off within
+  those 10 s loses them.
+- The LOCK state is never saved (see [Key pages](#key-pages)).
+
+## Boot
+
+The splash shows the version and build date, `QEX Team MOD`, and the credit `PP5MGT - Marcelo Gadotti` with
+`pp5mgt@outlook.com`. It then shows the chip's I2C address, or `Si4735/32 not detected` and `DEMO MODE` (see
+[Demo mode](#demo-mode)). Holding the encoder switch at power-up loads the default settings and discards the touch
+calibration (see [Touch calibration](#touch-calibration)).
 
 ## Key pages
 
@@ -158,6 +178,9 @@ A touch, a turn of the encoder or its button wakes it, and does nothing else. Wh
 readouts stand still, and Wi-Fi is off; Wi-Fi comes back on wake.
 On the [original radio](#original-radio), where the touch and the encoder button have no wake line, the ESP32 wakes ten
 times a second to look at them: hold the touch or the button briefly.
+
+**MODE** on FM (main page, and NEW page 2) toggles STEREO and MONO: the key shows the setting, and the STEREO or MONO
+badge shows what is received. Off FM it opens the mode list. The second key page has no MONO key any more.
 
 NEW, RSSI and FM come back after a power cycle if they were open; FM only when the radio starts on FM. Any other screen
 comes back to the main page.
@@ -197,6 +220,16 @@ The needle S-meter (S1 to S9, then +20, +40 and +60 dB), both VFOs, boxes for AT
 filter passband, and two pages of keys: A/B, A=B, CB, FREQ, HAM and BAND on the first; MODE, WIDTH, STEP, BFO, ATT and
 AGC on the second. NEXT changes the key page and BACK returns to the third key page.
 
+## S-meter
+
+The meter shows the RSSI the chip reports, in dBuV ([`include/smeter.h`](include/smeter.h)). The main page draws it as a
+bar, and the NEW and RSSI screens as a needle on the same scale. The scale has S1 to S9, then +20, +40 and +60 dB.
+
+- Up to S9 each S unit is 6 dB, drawn as 12 pixels. S9 is 34 dBuV on the HF bands (below 30 MHz) and 14 dBuV on FM
+  (IARU Region 1 R.1). On AM and SSB the HF reference is used, on FM the VHF one.
+- Above S9 each 10 dB is drawn as 16 pixels. The bar stops at the end of the scale, a little over +60 dB.
+- An RSSI of 0 (the chip's floor, not a measurement) draws an empty meter.
+
 ## RSSI screen
 
 The needle S-meter with RSSI and SNR as numbers under it, a large frequency with the mode and the recall frequency,
@@ -222,7 +255,8 @@ frequency, mode, boxes, graph and keys are those of the RSSI screen. A field wit
 With RDS switched off on the second page the screen shows `RDS OFF` and no data. The data is cleared when the frequency
 or the band changes.
 
-Only confirmed data is shown, on every screen ([`include/rds.h`](include/rds.h)):
+The groups are taken from the chip's FIFO every 80 ms, up to four per pass, so the decoder keeps pace with the station (a
+station sends a group about every 88 ms). Only confirmed data is shown, on every screen ([`include/rds.h`](include/rds.h)):
 
 - The station name appears after it has been received whole twice in a row, so that a station that scrolls messages
   through it does not give mixed names. Each part of the radio text must be received twice. In a weak signal the name
@@ -278,9 +312,9 @@ is connected to it, it retries the saved network every 2 minutes. MENU CLEAR (th
 
 | Radio, computer, dark | Stations, computer, light |
 |---|---|
-| ![Radio tab](docs/screens/web-radio.png) | ![Stations tab](docs/screens/web-stations.png) |
-| Backup, phone, dark | Wi-Fi, phone, light |
-| ![Backup tab](docs/screens/web-backup.png) | ![Wi-Fi tab](docs/screens/web-wifi.png) |
+| ![Radio tab](docs/screens/web-radio-dark-desktop.png) | ![Stations tab](docs/screens/web-stations-light-desktop.png) |
+| Backup, phone, dark | Wi-Fi, computer, light |
+| ![Backup tab](docs/screens/web-backup-dark-mobile.png) | ![Wi-Fi tab](docs/screens/web-wifi-light-desktop.png) |
 
 The web page screenshots are rendered against a mock server with sample data: the station names, the Wi-Fi networks
 and the RDS text are invented, and no password is shown.
@@ -324,7 +358,8 @@ it does not follow the radio.
 
 On the main pages, NEW and RSSI, turning the volume (AF), squelch (SQL), attenuator (ATT) or dimmer shows a framed popup
 with a level bar. BFO, WIDTH and STEP open framed dialogs. The confirmations ask with OK and
-CANCEL.
+CANCEL. Changing **Vertical screen** in SETUP asks first: `SWITCH TO PORTRAIT?` or `SWITCH TO LANDSCAPE?`, and CANCEL
+keeps the current orientation.
 
 ## Encoder gestures
 
@@ -332,7 +367,7 @@ CANCEL.
 |---------|--------|
 | Turn | Tunes, or changes the active adjustment: volume, squelch, attenuator, dimmer, manual BFO, FM preset, setup page, memory row, or the selected antenna capacitor |
 | Short press | Ends an active FM preset, dimmer or attenuator adjustment. Otherwise cycles volume, squelch and off. On the memory screen, recalls the entry |
-| Double press | Seek up, on the main pages, not in SSB or CW |
+| Double press | Seek up, on the key pages, the RSSI, NEW and FM screens, not in SSB or CW |
 | Triple press | Seek down, same conditions |
 | Long press (1 s) | On the memory screen, switches between the memory bank and PRESETS. Otherwise BFO on or off in SSB and CW |
 | Long press with a touch | Turns the display between portrait and landscape |
@@ -400,6 +435,7 @@ antenna to FMI or to AMI.
 | `include/hold.h` | the 5 s hold that unlocks the panel (LOCK key) |
 | `include/rest.h` | the 10 s rest before changed settings are saved |
 | `include/rds.h` | the RDS decoder: what of the received groups is trusted and shown |
+| `include/smeter.h` | the S-meter scale: RSSI to the bar length (see [S-meter](#s-meter)) |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
 | `src/display_new.cpp` | the NEW screen |
@@ -475,6 +511,7 @@ While the offset is not zero, the main pages show it beside the TUNE box.
 The script needs pyserial. Commands run in order:
 
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
+- `clock EPOCH`: sets the board's clock, in seconds since 1970, for a board without a network.
 - `touch X Y`, `hold X Y` and `enc N` (negative N turns counter-clockwise): one touch, one long touch or N detents.
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
