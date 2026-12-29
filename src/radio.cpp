@@ -30,6 +30,7 @@ void switchBand(uint8_t bandIndex)  {
   g_bandIndex = bandIndex;
   g_manualBfoHz = g_bands[bandIndex].lastManualBfoHz;
   g_bfoHz = g_bfoTuneOffsetHz = g_bands[bandIndex].lastBfoHz;
+  g_previousFrequency = 0; // another band is another station: the RDS data of the last one goes
 }
 
 //=======================================================================================
@@ -170,13 +171,19 @@ void applyAgcMode()  {
 //=====================================================================
 void updateRds()  {
   //=======================================================================================
-  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isRssiShown) or (g_isNewShown))) {
+  if (( g_currentMode == MODE_FM) and ((g_isMainPageShown) or (g_isSecondPageShown) or (g_isThirdPageShown) or (g_isRssiShown) or (g_isNewShown) or (g_isFmRdsShown))) {
     if ( g_currentFrequency != g_previousFrequency ) {
       g_previousFrequency = g_currentFrequency;
-      g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = 0;
+      g_rdsStationName[0] = g_rdsMessage[0] = g_rdsTime[0] = g_rdsDate[0] = 0;
+      g_rdsPi = 0;
+      g_rdsProgramType = 0;
+      g_isRdsSynced = false;
     }
     if ((g_isRdsEnabled) and  (g_latestSnr >= 9) and !g_isVolumeAdjustActive and !g_isAttenuatorAdjustActive) readRds();
-    else g_rdsStationName[0] = 0;
+    else {
+      g_rdsStationName[0] = 0;
+      g_isRdsSynced = false;
+    }
   }
 }
 
@@ -273,6 +280,7 @@ void readRds() {
   static uint32_t lastReadMs;
   if (millis() - lastReadMs < RDS_PACE_MS) return;
   g_si4735.getRdsStatus();
+  g_isRdsSynced = g_si4735.getRdsSync();
   if (g_si4735.getRdsReceived()) {
     if (g_si4735.getRdsSync() && g_si4735.getRdsSyncFound() ) {
       const char *stationName = g_si4735.getRdsText0A();
@@ -286,6 +294,12 @@ void readRds() {
         convertRdsTimeToLocal(localTime);
         strlcpy(g_rdsTime, localTime, sizeof(g_rdsTime));
       }
+      // the PI code is in block A, which is only new in some reads: keep the last one; the PTY is in every group
+      uint16_t pi = g_si4735.getRdsPiCode();
+      if (pi) g_rdsPi = pi;
+      g_rdsProgramType = g_si4735.getRdsProgramType();
+      uint16_t year, month, day, hour, minute;
+      if (g_si4735.getRdsDateTime(&year, &month, &day, &hour, &minute)) snprintf(g_rdsDate, sizeof(g_rdsDate), "%02u/%02u/%04u", day, month, year);
       lastReadMs = millis();
     }
   }

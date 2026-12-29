@@ -13,7 +13,7 @@ static const char *const NVS_NAME = "radio";
 static Vfo bandStack[64][STACK_BEHIND]; // by band index
 
 // The screens the radio comes back to after a power cycle; any other one comes back to the main page. Stored in NVS.
-enum : uint8_t { STORED_MAIN, STORED_NEW, STORED_RSSI };
+enum : uint8_t { STORED_MAIN, STORED_NEW, STORED_RSSI, STORED_FM };
 static uint8_t storedScreen = STORED_MAIN;
 
 //=======================================================================================
@@ -109,6 +109,7 @@ void loadVfos()  {
   preferences.end();
   g_isNewShown = storedScreen == STORED_NEW;
   g_isRssiShown = storedScreen == STORED_RSSI;
+  g_isFmRdsShown = storedScreen == STORED_FM and g_currentMode == MODE_FM; // a band other than FM opens the main page
   if (g_cbGrid >= CB_GRID_COUNT) g_cbGrid = CB_40;
   if (!isStored or !isUsable(g_vfoOther)) copyVfo();
 }
@@ -207,7 +208,7 @@ void onChannelKey()  {
 //=======================================================================================
 void rememberScreen()  {
   //=======================================================================================
-  uint8_t screen = g_isNewShown ? STORED_NEW : g_isRssiShown ? STORED_RSSI : STORED_MAIN;
+  uint8_t screen = g_isNewShown ? STORED_NEW : g_isRssiShown ? STORED_RSSI : g_isFmRdsShown ? STORED_FM : STORED_MAIN;
   if (screen == storedScreen) return;
   storedScreen = screen;
   Preferences preferences;

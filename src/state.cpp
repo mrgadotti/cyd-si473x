@@ -14,6 +14,7 @@ bool g_isSubScreenShown    = false;
 bool g_isSecondPageShown     = false;
 bool g_isThirdPageShown      = false;
 bool g_isRssiShown            = false;
+bool g_isFmRdsShown           = false;
 bool g_isNewShown             = false;
 bool g_isNewSecondPage        = false;
 uint8_t g_rssiSpan            = 1;
@@ -164,6 +165,10 @@ uint16_t g_repaintSeq;
 char g_rdsStationName[9];
 char g_rdsMessage[65];
 char g_rdsTime[6];
+char g_rdsDate[11];
+uint16_t g_rdsPi;
+uint8_t g_rdsProgramType;
+bool g_isRdsSynced;
 
 std::atomic<int> g_encoderSteps{0};
 std::atomic<int> g_encoderBoost{0};

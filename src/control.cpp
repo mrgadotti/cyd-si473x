@@ -35,6 +35,7 @@ static uint8_t currentLayout(const UiState &s) {
     case SCREEN_SECOND: return LAYOUT_SECOND_PAGE;
     case SCREEN_THIRD: return LAYOUT_THIRD_PAGE;
     case SCREEN_RSSI: return LAYOUT_RSSI;
+    case SCREEN_FM: return LAYOUT_RSSI;  // the same keys
     case SCREEN_NEW: return g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW;
     case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
@@ -67,6 +68,7 @@ static uint8_t currentScreen() {
   if (g_isBfoActive) return SCREEN_BFO;
   if (g_isNewShown) return SCREEN_NEW;
   if (g_isRssiShown) return SCREEN_RSSI;
+  if (g_isFmRdsShown) return SCREEN_FM;
   if (g_isThirdPageShown) return SCREEN_THIRD;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
@@ -140,6 +142,7 @@ static void fillRadio(UiState &s) {
   s.isFmPresetMode = g_isFmPresetModeActive;
   s.isStereo = g_isStereo and !chipOption(CS_MONO); // the pilot is there even when blended to mono
   s.seek = g_seek;
+  s.isRdsEnabled = g_isRdsEnabled;
 
   if (g_isBrightnessAdjustActive) {
     s.adjust = ADJUST_DIMMER;
@@ -183,6 +186,10 @@ static void fillRadio(UiState &s) {
     strlcpy(s.rdsName, g_rdsStationName, sizeof(s.rdsName));
     strlcpy(s.rdsText, g_rdsMessage, sizeof(s.rdsText));
     strlcpy(s.rdsClock, g_rdsTime, sizeof(s.rdsClock));
+    strlcpy(s.rdsDate, g_rdsDate, sizeof(s.rdsDate));
+    s.rdsPi = g_rdsPi;
+    s.rdsProgramType = g_rdsProgramType;
+    s.isRdsSynced = g_isRdsSynced;
   }
   if (g_isFmPresetModeActive and g_presetIndex <= g_lastPresetIndex) copyTrimmed(s.presetName, sizeof(s.presetName), g_presets[g_presetIndex].displayName);
 }
@@ -327,6 +334,11 @@ void publish() {
 #ifdef UI_TEST
   configASSERT(xPortGetCoreID() == 1); // I2C and the radio state belong to this core
 #endif
+  // the FM screen is for FM only: a band change from any source (tap, encoder, memory, web) takes it away
+  if (g_isFmRdsShown and g_currentMode != MODE_FM) {
+    g_isFmRdsShown = false;
+    showMainPage();
+  }
   static UiState s;
   memset(&s, 0, sizeof(s)); // padding too, so that snapshots compare byte for byte
   s.screen = currentScreen();

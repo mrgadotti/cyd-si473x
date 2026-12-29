@@ -177,6 +177,10 @@ class DemoSI4735 : public SI4735 {
     snprintf(rds_time, sizeof(rds_time), "%02u:%02u +00:00", (12 + minutes / 60) % 24, minutes % 60);
     return rds_time;
   }
+  // The library's getRdsPI() returns only the low byte of block A: the PI code has its high byte there too
+  uint16_t getRdsPiCode() {
+    return getRdsNewBlockA() ? uint16_t(currentRdsStatus.resp.BLOCKAH << 8 | currentRdsStatus.resp.BLOCKAL) : 0;
+  }
 
  private:
   void setDemoMode(uint8_t function) {

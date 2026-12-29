@@ -30,6 +30,13 @@ void rssiScreenUpdate(const UiState &state);
 // Records the signal history of its graph; call it for every render()
 void rssiScreenSample(const UiState &state);
 
+// FM screen: the RSSI screen with the RDS readouts in place of the S-meter (src/display_fm.cpp)
+struct RdsPanel {
+  lv_obj_t *name, *sync, *stereo, *text, *programType, *pi, *clock, *date;
+};
+void fmPanelBuild(lv_obj_t *parent, RdsPanel &panel, bool vertical);
+void fmPanelUpdate(RdsPanel &panel, const UiState &state);
+
 // NEW screen
 void newScreenBuild(lv_obj_t *parent, const UiState &state);
 void newScreenUpdate(lv_obj_t *parent, const UiState &state);

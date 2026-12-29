@@ -122,6 +122,7 @@ inline bool isEncoderPressed() {
 #define BUTTON_PAGE3_COPY      3
 #define BUTTON_PAGE3_SLEEP     4
 #define BUTTON_PAGE3_BACK     11
+#define BUTTON_PAGE3_FM       5  // the FM screen: greyed out off FM
 
 #define BUTTON_RSSI_SPAN    0
 #define BUTTON_RSSI_SPEED   1

@@ -32,6 +32,7 @@ static_assert(areSpansExact(), "a span does not divide into chart points");
 struct {
   lv_obj_t *mode, *name, *frequency, *mark, *unit, *recall, *value[4], *filter, *filterLabel;
   lv_obj_t *rssi, *snr, *span, *speed, *hold, *chart, *top, *from, *middle, *keys;
+  RdsPanel rds;  // the FM screen, in place of the meter
   lv_chart_series_t *rssiSeries, *snrSeries;
   UiNeedle meter;
   UiPopup popup;
@@ -146,14 +147,16 @@ void rssiScreenSample(const UiState &s) {
 }
 
 void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
-  bool v = s.isVertical;
+  bool v = s.isVertical, isFm = s.screen == SCREEN_FM;
   int width = v ? 240 : 320;
   w = {};
-  buildMeter(p, width, v);
+  if (isFm) fmPanelBuild(p, w.rds, v);
+  else buildMeter(p, width, v);
 
   lv_label_set_text(uiBadge(p, 2, 94, 48, 17, UI_BADGE_GREY), "VFO-A");
   w.mode = uiBadge(p, 54, 94, 44, 17, UI_DX_BADGE);
   w.name = uiLabel(p, uiFontSmall, UI_GREY, v ? 102 : 120, v ? 107 : 89, v ? 136 : 80, v ? UI_RIGHT : UI_CENTER);
+  uiSetShown(w.name, !isFm);  // the FM screen has the station name at its top
   w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 128, v ? 140 : 119, v ? 233 : 158, UI_RIGHT);  // portrait: 5 px left for the slant
   lv_label_set_long_mode(w.frequency, LV_LABEL_LONG_MODE_WRAP);  // CLIP would cut the slant past the last cell
   w.mark = uiRect(p, 0, v ? 142 : 121, 16, 2, UI_ORANGE);
@@ -180,8 +183,9 @@ void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
 }
 
 void rssiScreenUpdate(const UiState &s) {
-  bool v = s.isVertical;
-  uiSetNeedle(w.meter, sMeterBarPixels(s.meterRssi, s.mode == MODE_FM), s.isNeedleSlow);
+  bool v = s.isVertical, isFm = s.screen == SCREEN_FM;
+  if (isFm) fmPanelUpdate(w.rds, s);
+  else uiSetNeedle(w.meter, sMeterBarPixels(s.meterRssi, s.mode == MODE_FM), s.isNeedleSlow);
 
   char frequency[16], text[32];
   const char *unit = formatReadout(frequency, s);
@@ -220,10 +224,12 @@ void rssiScreenUpdate(const UiState &s) {
   uiSetFilter(w.filter, filterShape(s));
 
   int seconds = RSSI_SPAN_SECONDS[s.rssiSpan];
-  snprintf(text, sizeof(text), "%u dBuV", s.rssi);
-  uiSetText(w.rssi, text);
-  snprintf(text, sizeof(text), "%u dB", s.snr);
-  uiSetText(w.snr, text);
+  if (!isFm) {
+    snprintf(text, sizeof(text), "%u dBuV", s.rssi);
+    uiSetText(w.rssi, text);
+    snprintf(text, sizeof(text), "%u dB", s.snr);
+    uiSetText(w.snr, text);
+  }
   snprintf(text, sizeof(text), "SPAN %d s", seconds);
   uiSetText(w.span, text);
   uiSetText(w.speed, s.isNeedleSlow ? "SLOW" : "FAST");

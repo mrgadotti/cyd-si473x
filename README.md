@@ -36,8 +36,8 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 - Encoder acceleration, and an output for an external [antenna switch](#antenna-switch).
 - Band scope (SCOPE) with span and auto scale.
 - Two VFOs and a band stack (see [VFOs](#vfos)), and [CB channels](#cb-channels).
-- A [NEW screen](#new-screen) with a needle S-meter, both VFOs and function keys, and an [RSSI screen](#rssi-screen)
-  with a signal graph.
+- A [NEW screen](#new-screen) with a needle S-meter, both VFOs and function keys, an [RSSI screen](#rssi-screen)
+  with a signal graph, and an [FM screen](#fm-screen) that shows the RDS data of the station.
 - Interface drawn with LVGL 9, in the YAESU or ICOM colours ([Theme](#theme)).
 - Adjust popups for volume, squelch, attenuator and dimmer, and framed dialogs in the FT-710 style ([Popups](#popups-and-dialogs)).
 - Portrait or landscape screen, screen saver, battery readout, beeper.
@@ -141,17 +141,18 @@ sketch:
 
 ## Key pages
 
-NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B and SLEEP.
-BACK on the third page returns to the main page.
+NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B, SLEEP and
+FM. BACK on the third page returns to the main page. FM is greyed out and does nothing off FM.
 
 **SLEEP** stops the ESP32 (light sleep) to reduce the noise it adds to reception. The radio goes on playing. The tuning
-screen the pages were opened from (main, NEW or RSSI) stays on the panel, frozen, with the backlight at full brightness.
+screen the pages were opened from (main, NEW, RSSI or FM) stays on the panel, frozen, with the backlight at full brightness.
 A touch, a turn of the encoder or its button wakes it, and does nothing else. While it sleeps the squelch, RDS, clock and
 readouts stand still, and Wi-Fi is off; Wi-Fi comes back on wake.
 On the [original radio](#original-radio), where the touch and the encoder button have no wake line, the ESP32 wakes ten
 times a second to look at them: hold the touch or the button briefly.
 
-NEW and RSSI come back after a power cycle if they were open. Any other screen comes back to the main page.
+NEW, RSSI and FM come back after a power cycle if they were open; FM only when the radio starts on FM. Any other screen
+comes back to the main page.
 
 ## VFOs
 
@@ -203,6 +204,18 @@ calibration. The history is kept while you are on other screens and lost at powe
 | BACK | Returns to the third key page |
 
 The encoder tunes as on the main page. These options are not saved.
+
+## FM screen
+
+The RSSI screen with the RDS data of the station in place of the needle S-meter: the station name (PS) large at the top,
+the radio text (RT) wrapped over up to three lines, the programme type (PTY) as a word, the PI code, the clock and date
+the station sends, a SYNC badge lit while RDS is synchronised, and STEREO or MONO. The frequency, mode, boxes, graph and
+keys are those of the RSSI screen. A field with nothing received yet shows `--`. With RDS switched off on the second page
+the screen shows `RDS OFF` and no data. The data is cleared when the frequency or the band changes.
+
+The FM key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
+one, from the keys, the encoder, a memory or the web page. The PTY names are the RDS table
+(EN 50067); the US RBDS names differ for some codes.
 
 ## Web page
 
@@ -367,6 +380,7 @@ antenna to FMI or to AMI.
 | `src/display_new.cpp` | the NEW screen |
 | `src/display_rssi.cpp` | the RSSI screen and the signal history of its graph |
 | `src/radio_sleep.cpp` | the SLEEP key: light sleep and the wake inputs |
+| `src/display_fm.cpp` | the RDS readouts of the FM screen, in place of the S-meter |
 | `src/vfo.cpp`, `include/vfo.h`, `include/cb.h` | the VFOs, band stack, CB grids and the stored screen |
 | `src/ui_fonts.cpp` | the bitmap fonts as LVGL fonts, scaled and slanted for the NEW and RSSI screens |
 | `include/lv_conf.h` | LVGL options: memory pool, widgets, colour formats |
@@ -445,6 +459,9 @@ The script needs pyserial. Commands run in order:
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
   STORE or ERASE on the memory screen, the RESET key of SETUP, or a YES. Other settings do change.
 - `selftest`: checks the script itself, no board needed.
+
+The FM screen is reached from the main page in FM: NEXT, NEXT, then FM on the third page. For example, in landscape
+`touch 280 218 touch 280 218 touch 200 218 shot fm.png`; in portrait tap 200 298, 200 298 and 200 210 (key centres).
 
 ## Credits and licences
 

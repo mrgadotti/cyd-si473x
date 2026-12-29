@@ -361,12 +361,12 @@ void handleEncoderButton()  {
           while (!isEncoderPressed() and millis() - startMs < 400);
           if (isEncoderPressed()) {
 // triple press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
               seekStationAndTune(SEEK_DOWN, true);
             }
           } else {
 // double press encoder button
-            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown))   {
+            if ((g_currentMode != MODE_LSB) and (g_currentMode != MODE_USB) and (g_currentMode != MODE_CW) and (g_isSecondPageShown or g_isThirdPageShown or g_isMainPageShown or g_isRssiShown or g_isNewShown or g_isFmRdsShown))   {
               seekStationAndTune(SEEK_UP, true);
             }
           }

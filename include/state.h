@@ -129,6 +129,7 @@ extern bool g_isSubScreenShown;
 extern bool g_isSecondPageShown;
 extern bool g_isThirdPageShown;
 extern bool g_isRssiShown;          // the RSSI screen
+extern bool g_isFmRdsShown;         // the FM screen: the RSSI screen with RDS in place of the S-meter
 extern uint8_t g_rssiSpan;          // its options, not stored
 extern bool g_isNeedleSlow;
 extern bool g_isGraphHeld;
@@ -329,3 +330,7 @@ extern uint16_t g_repaintSeq;
 extern char g_rdsStationName[9];
 extern char g_rdsMessage[65];
 extern char g_rdsTime[6];         // local hh:mm
+extern char g_rdsDate[11];        // local dd/mm/yyyy, from the RDS group 4A
+extern uint16_t g_rdsPi;          // 0: none received yet
+extern uint8_t g_rdsProgramType;  // PTY, 0: none received yet
+extern bool g_isRdsSynced;        // the last RDS read was synchronised

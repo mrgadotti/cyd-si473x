@@ -1118,7 +1118,8 @@ void build(lv_obj_t *p, const UiState &s) {
     case SCREEN_MAIN:
     case SCREEN_SECOND:
     case SCREEN_THIRD: buildRadio(p, s); break;
-    case SCREEN_RSSI: rssiScreenBuild(p, s); break;
+    case SCREEN_RSSI:
+    case SCREEN_FM: rssiScreenBuild(p, s); break;
     case SCREEN_NEW: newScreenBuild(p, s); break;
     case SCREEN_LIST: buildList(p, s); break;
     case SCREEN_KEYPAD: buildKeypad(p, s); break;
@@ -1138,7 +1139,8 @@ void update(lv_obj_t *p, const UiState &s, bool full) {
     case SCREEN_MAIN:
     case SCREEN_SECOND:
     case SCREEN_THIRD: updateRadio(p, s); break;
-    case SCREEN_RSSI: rssiScreenUpdate(s); break;
+    case SCREEN_RSSI:
+    case SCREEN_FM: rssiScreenUpdate(s); break;
     case SCREEN_NEW: newScreenUpdate(p, s); break;
     case SCREEN_LIST: updateList(p, s); break;
     case SCREEN_KEYPAD: updateKeypad(p, s); break;

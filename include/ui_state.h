@@ -7,7 +7,8 @@
 #include <stdint.h>
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
-                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW, SCREEN_KEYBOARD };
+                SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW, SCREEN_KEYBOARD,
+                SCREEN_FM };
 enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING, DIALOG_WIFI };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
@@ -63,7 +64,11 @@ struct UiState {
   bool     hasRecall;
   uint16_t recallFrequency;
   uint8_t  recallBandType, recallMode;
-  char     rdsName[9], rdsText[65], rdsClock[6];
+  char     rdsName[9], rdsText[65], rdsClock[6], rdsDate[11];
+  // FM screen: RDS as the radio has it; 0 when not received
+  uint16_t rdsPi;
+  uint8_t  rdsProgramType;   // 0..31
+  bool     isRdsSynced, isRdsEnabled;
   char     presetName[21];
   // keypad
   float    keypadEntry, keypadFraction;

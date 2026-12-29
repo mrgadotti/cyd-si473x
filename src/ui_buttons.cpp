@@ -30,6 +30,8 @@ bool isButtonBlocked(uint8_t layout, uint8_t buttonId) {
       if (buttonId == BUTTON_PAGE2_SEEK_UP or buttonId == BUTTON_PAGE2_SEEK_DOWN) return isSsbMode;
       if (buttonId == BUTTON_PAGE2_FM or buttonId == BUTTON_PAGE2_RDS or buttonId == BUTTON_PAGE2_MONO) return g_currentMode != MODE_FM;
       return buttonId == BUTTON_PAGE2_LIGHT and g_isBrightnessControlDisabled;
+    case LAYOUT_THIRD_PAGE:
+      return buttonId == BUTTON_PAGE3_FM and g_currentMode != MODE_FM;
     case LAYOUT_KEYPAD: // "." only fits an FM entry
       return buttonId == 9 and (g_hasDecimalPoint or g_keypadEntry < (g_bands[0].minimumFreq / 10) or g_keypadEntry > (g_bands[0].maximumFreq / 10));
     case LAYOUT_SCAN: // STEP
@@ -103,7 +105,7 @@ void expireSquelchAdjust()  {
 void showMainPage()   {// Draw of first layer
   //=======================================================================================
   // the lists and the keypad opened on the NEW screen close back to it; at boot it may be the RSSI screen
-  g_isSubScreenShown = g_isNewShown or g_isRssiShown;
+  g_isSubScreenShown = g_isNewShown or g_isRssiShown or g_isFmRdsShown;
   g_isMainPageShown = !g_isSubScreenShown;
   g_lastBatteryUpdateMs = 0;
   refreshFrequency();
@@ -655,8 +657,18 @@ void handleThirdPageButtons() {
     g_isThirdPageShown = false;
     g_isNewShown = menuOrigin == SCREEN_NEW;
     g_isRssiShown = menuOrigin == SCREEN_RSSI;
-    showMainPage(); // or NEW or RSSI
+    g_isFmRdsShown = menuOrigin == SCREEN_FM and g_currentMode == MODE_FM;
+    showMainPage(); // or NEW, RSSI or FM
     radioSleep();
+  }
+  if (n == BUTTON_PAGE3_FM) {
+    if (isButtonBlocked(LAYOUT_THIRD_PAGE, n)) {
+      errorBeep();
+      return;
+    }
+    g_isThirdPageShown = false;
+    g_isFmRdsShown = true;
+    g_isSubScreenShown = true;
   }
   if (n == BUTTON_PAGE3_BACK) {
     g_isThirdPageShown = false;
@@ -665,6 +677,7 @@ void handleThirdPageButtons() {
 }
 
 //=======================================================================================
+// The RSSI screen and the FM screen, which have the same keys
 void handleRssiScreen() {
   //=======================================================================================
   int n = pressTouchedButton(LAYOUT_RSSI);
@@ -672,8 +685,9 @@ void handleRssiScreen() {
   if (n == BUTTON_RSSI_SPEED) g_isNeedleSlow = !g_isNeedleSlow;
   if (n == BUTTON_RSSI_HOLD) g_isGraphHeld = !g_isGraphHeld;
   if (n == BUTTON_RSSI_BACK) {
-    menuOrigin = SCREEN_RSSI;
+    menuOrigin = g_isFmRdsShown ? SCREEN_FM : SCREEN_RSSI;
     g_isRssiShown = false;
+    g_isFmRdsShown = false;
     g_isSubScreenShown = false;
     g_isThirdPageShown = true;
   }
