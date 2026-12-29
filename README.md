@@ -176,6 +176,10 @@ Wi-Fi is **off by default**, and while off nothing of the network stack runs. Tu
 The network can also be typed on the radio: **SSID** and **Password** on SETUP > WI-FI open a keyboard (SHOW reveals the
 password while typing; a stored one is never shown). It is the same stored network the web page saves.
 
+Once the radio has joined a network it reads the time from the internet (NTP) and shows a clock on the main pages, in
+the offset of SETUP > USAGE **UTC offset** (default -3). It stays after Wi-Fi is turned off, until power-off; without a
+synchronised time there is no clock.
+
 If the saved network cannot be joined (15 s), or is lost for 30 s, the radio opens the access point again. While nobody
 is connected to it, it retries the saved network every 2 minutes. MENU CLEAR (the RESET key of SETUP) turns Wi-Fi off;
 "Reset to factory" also erases the saved network and passwords.

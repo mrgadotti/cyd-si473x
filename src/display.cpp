@@ -113,7 +113,7 @@ int screenHeight(const UiState &s) { return s.isVertical ? 320 : 240; }
 struct Widgets {
   UiKeyWidget keys[24];
   UiPopup popup;  // the setting the encoder is on
-  lv_obj_t *frequency, *mark, *unit, *band, *mode, *title, *vfo;
+  lv_obj_t *frequency, *mark, *unit, *band, *mode, *title, *vfo, *clock;
   // main pages
   UiMeter meter;
   lv_obj_t *filter, *filterLabel, *battery, *batteryNub, *preset, *stereo, *rdsName;
@@ -256,6 +256,7 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   w.band = uiBadge(p, v ? 4 : 2, v ? 88 : 4, 44, 18, UI_BADGE_GREY);
   w.mode = uiBadge(p, v ? 4 : 2, v ? 110 : 26, 44, 18, isPreset ? UI_RED : UI_BADGE);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, 0, !v ? 39 : isFm ? 98 : 140, 28);
+  w.clock = uiLabel(p, uiFontSmall, UI_WHITE, 2, 55, 44, UI_CENTER);  // between the badges and the meter
   if (isFm) {
     if (isPreset) {
       w.preset = uiLabel(p, uiFontKey, UI_WHITE, v ? 56 : 52, v ? 104 : 39, v ? 100 : 96);
@@ -394,6 +395,7 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
 
   uiSetSMeter(w.meter, sMeterBarPixels(s.meterRssi, isFm));
   uiSetText(w.vfo, s.isVfoB ? "B" : "A");
+  uiSetText(w.clock, s.clock);
   updateKeys(p, s, s.layout);
 }
 

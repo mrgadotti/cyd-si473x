@@ -15,11 +15,12 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
   level bar; BFO, WIDTH, STEP and the confirmations are dark framed windows, with the offset on a scale in BFO and the
   current value in the WIDTH and STEP headers. The confirmation keys read OK and CANCEL.
 - The slanted frequency of the RSSI and NEW screens is smooth: its downscale averages the area of each pixel and the
-  slant moves by fractions of a pixel, instead of point samples and whole pixel steps.
+  slant moves by fractions of a pixel, instead of point samples and whole pixel steps. Its last digit is no longer cut on the right.
 - Every RSSI and SNR readout and threshold shows its unit (dBuV, dB); the landscape main page puts them on two lines.
 - SETUP > WI-FI: the network name and password can be typed on the radio (LVGL keyboard, password masked with a show
   key), and turning Wi-Fi on opens a live status window (state, network, address, signal).
 - The access point password is now the fixed, public `12345678` instead of a random one.
+- A clock on the main pages once the time is read by NTP, and SETUP "UTC offset" (page USAGE, default -3).
 - Web page to control the radio, edit the memory bank, configure Wi-Fi, and download and import the stations and the
   settings as JSON files; for phones and computers, with dark and light themes. Changes show on the radio screen, and the
   page follows the radio.

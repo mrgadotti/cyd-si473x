@@ -9,6 +9,7 @@
 #include <esp_http_server.h>
 #include "state.h"  // only for the band names and limits, which are constant
 #include "net.h"
+#include "netclock.h"
 #include "web_data.h"
 #include "web_radio.h"
 
@@ -360,6 +361,7 @@ static void startNames() {
 }
 
 static void radioOff() {
+  clockStop();
   MDNS.end();
   WiFi.mode(WIFI_OFF);
 }
@@ -420,6 +422,7 @@ static void netTask(void *) {
         state = NET_ONLINE;
         setStatus(state, ssid, WiFi.localIP());
         startNames();
+        clockStart();
         Serial.println("Wi-Fi: connected, " + WiFi.localIP().toString());
       }
     } else if ((state == NET_CONNECTING && millis() - sinceMs > CONNECT_MS) ||

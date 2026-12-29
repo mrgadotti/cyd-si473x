@@ -125,6 +125,7 @@ void forgetVfos()  {
   g_isCbOn = false;
   g_cbGrid = CB_40;
   g_theme = THEME_YAESU;
+  g_utcOffset = UTC_OFFSET_DEFAULT;
 }
 
 //=======================================================================================
@@ -134,6 +135,7 @@ void loadTheme()  {
   Preferences preferences;
   preferences.begin(NVS_NAME);
   g_theme = preferences.getUChar("theme", THEME_YAESU);
+  g_utcOffset = preferences.getChar("utc", UTC_OFFSET_DEFAULT);
   preferences.end();
   if (g_theme >= THEME_COUNT) g_theme = THEME_YAESU;
 }
@@ -145,6 +147,16 @@ void setTheme(uint8_t theme)  {
   Preferences preferences;
   preferences.begin(NVS_NAME);
   preferences.putUChar("theme", theme);
+  preferences.end();
+}
+
+//=======================================================================================
+void setUtcOffset(int8_t hours)  {
+  //=======================================================================================
+  g_utcOffset = hours;
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  preferences.putChar("utc", hours);
   preferences.end();
 }
 

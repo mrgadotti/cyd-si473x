@@ -3,6 +3,7 @@
 #include "display.h"
 #include "input.h"
 #include "net.h"
+#include "netclock.h"
 #include "radio.h"
 #include "web_radio.h"
 #include "ui_buttons.h"
@@ -244,6 +245,7 @@ static void fillSetupRows(UiState &s) {
       checkbox(0, "RDS only FM button", !g_isRdsAlwaysOn);
       checkbox(1, "Memory in preset", g_isMemoryInPresetsEnabled);
       strcpy(item(2, "Theme"), THEME_NAMES[g_theme]);
+      snprintf(item(3, "UTC offset"), size, "%+d", g_utcOffset);
       break;
     case 2:
       checkbox(0, "Screen saver", g_isScreenSaverEnabled);
@@ -326,6 +328,10 @@ void publish() {
   s.repaintSeq = g_repaintSeq;
   fillKeys(s);
   fillRadio(s);
+  if (clockIsSet()) {
+    time_t local = time(nullptr) + g_utcOffset * 3600;
+    strftime(s.clock, sizeof(s.clock), "%H:%M", gmtime(&local));
+  }
   s.splash = g_splash;
   s.chipAddress = g_chipAddress;
   s.tappedRow = -1;

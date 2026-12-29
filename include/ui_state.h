@@ -77,6 +77,7 @@ struct UiState {
   // setup
   uint8_t  setupPage, lastSetupPage;
   UiSetupRow setup[4];
+  char     clock[6];         // "HH:MM" on the main pages, "" while the time is unknown
   char     netRows[2][44];   // Wi-Fi page: the network and password rows
   char     netLines[5][40];  // Wi-Fi status window
   // scope

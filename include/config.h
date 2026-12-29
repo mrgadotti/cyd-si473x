@@ -43,6 +43,7 @@
 #define LAYOUT_RSSI   17
 #define LAYOUT_NEW   18
 #define LAYOUT_NEW2  19 // the second key page of the NEW screen
+#define UTC_OFFSET_DEFAULT  -3 // hours: Brazil
 #define LAYOUT_WIFI  20 // the Wi-Fi status window
 
 #define FM_BAND_TYPE 0

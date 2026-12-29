@@ -151,6 +151,7 @@ void resetSetupToDefaults() {
   g_isCbOn = false;
   setCbGrid(CB_40);
   setTheme(THEME_YAESU);
+  setUtcOffset(UTC_OFFSET_DEFAULT);
   applyExtendedFm();
   saveSettings();
 }
@@ -281,6 +282,9 @@ void toggleSetupItem(int row) {
           break;
         case 2:
           setTheme((g_theme + 1) % THEME_COUNT);
+          break;
+        case 3:  // shortcut: whole hours only; step by minutes if a half-hour zone needs it
+          setUtcOffset(g_utcOffset >= 14 ? -12 : g_utcOffset + 1);
           break;
       }
       break;

@@ -20,7 +20,7 @@ static void printUiStats() {
 
 // Serial line commands (see tools/uitest.py):
 // "T x y" one touch, "L x y" one touch held long, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
-// "R" full repaint, "Q" which screen is up, "H request" HTTP to our own server (0x01 stands for CR LF).
+// "R" full repaint, "C epoch" sets the clock, "Q" which screen is up, "H request" HTTP to our own server (0x01 stands for CR LF).
 bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
   const size_t LINE_SIZE = 8192;  // a whole HTTP request for "H"; on the heap: static RAM is nearly full
   static char *commandLine = (char *)malloc(LINE_SIZE);
@@ -63,6 +63,10 @@ bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
     }
     else if (commandLine[0] == 'R') { g_repaintSeq++; publish(); }
     else if (commandLine[0] == 'P') printUiStats();
+    else if (sscanf(commandLine, "C %d", &a) == 1) {  // a clock without a network
+      timeval now = {a, 0};
+      settimeofday(&now, nullptr);
+    }
     else if (sscanf(commandLine, "E %d", &a) == 1) g_encoderSteps += a;
     break;
   }
