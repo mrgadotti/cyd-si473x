@@ -78,19 +78,21 @@ const void *glyphBitmap(lv_font_glyph_dsc_t *dsc, lv_draw_buf_t *buffer) {
     return buffer;
   }
   const GFXglyph &g = s.gfx->glyph[letter - s.gfx->first];
+  // a resized or slanted glyph averages N x N samples per pixel, placed in 1/(2N) pixel units. 3 is exact for 2/3
+  const int N = s.num == s.den && !s.isSlanted ? 1 : 3, UNIT = 2 * N;
   for (int y = 0; y < dsc->box_h; y++, out += stride) {
-    int shift = s.isSlanted ? (dsc->box_h - 1 - y) / SLANT : 0;
     for (int x = 0; x < dsc->box_w; x++) {
-      int column = x - shift;
-      if (s.num == s.den) {
-        out[x] = coverage(s, g, column, y);
-        continue;
+      int sum = 0;
+      for (int j = 0; j < N; j++) {
+        int sampleY = y * UNIT + 2 * j + 1;
+        // per sample, not per row: whole pixel steps would show as jagged edges
+        int shift = s.isSlanted ? (dsc->box_h * UNIT - sampleY) / SLANT : 0;
+        for (int i = 0; i < N; i++) {
+          int sampleX = x * UNIT + 2 * i + 1 - shift;
+          if (sampleX >= 0) sum += coverage(s, g, sampleX * s.den / (UNIT * s.num), sampleY * s.den / (UNIT * s.num));
+        }
       }
-      int sum = 0;  // 2x2 samples
-      for (int j = 1; j < 4; j += 2)
-        for (int i = 1; i < 4; i += 2)
-          if (column >= 0) sum += coverage(s, g, (4 * column + i) * s.den / (4 * s.num), (4 * y + j) * s.den / (4 * s.num));
-      out[x] = sum / 4;
+      out[x] = sum / (N * N);
     }
   }
   return buffer;
