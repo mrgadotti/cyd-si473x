@@ -16,6 +16,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Added
 
+- CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti.
 - `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,
   "Original radio").
 - SLEEP key on the third key page: light sleep of the ESP32 while the radio goes on playing, woken by a touch or the

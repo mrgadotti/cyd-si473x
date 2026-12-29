@@ -1053,6 +1053,8 @@ void buildSplash(lv_obj_t *p, const UiState &s) {
   uiLabel(p, uiFontSmall, UI_WHITE, 7, 80, 200, UI_LEFT, "Version " FW_VERSION);
   uiLabel(p, uiFontSmall, UI_WHITE, 7, 100, 200, UI_LEFT, FW_DATE);
   uiLabel(p, uiFontSmall, UI_WHITE, 7, 126, 200, UI_LEFT, "QEX Team MOD");
+  uiLabel(p, uiFontSmall, UI_WHITE, 7, 146, 200, UI_LEFT, "PP5MGT - Marcelo Gadotti");
+  uiLabel(p, uiFontGlcd, UI_WHITE, 7, 159, 200, UI_LEFT, "pp5mgt@outlook.com");
   if (s.isVertical) {
     uiLabel(p, uiFontGlcd, UI_BLUE, 0, 207, 240, UI_LEFT, "PRESS & HOLD ENCODER TO");
     uiLabel(p, uiFontGlcd, UI_BLUE, 0, 217, 240, UI_LEFT, "LOAD DEFAULT SETTINGS");

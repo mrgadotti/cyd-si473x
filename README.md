@@ -486,3 +486,4 @@ Third-party parts keep their own licences, listed below. The upstream sketch thi
   - Lato, copyright 2010-2011 Lukasz Dziedzic: `include/LICENSE-Lato.txt`, bitmaps in `include/UiFreq.h`.
   - Noto Sans, copyright Google: `include/LICENSE-NotoSans.txt`, bitmaps in `include/UiKey.h`, `UiLarge.h` and `UiSmall.h`.
 - Schematic and wiring notes: [docs/README.md](docs/README.md).
+- CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti <pp5mgt@outlook.com>
