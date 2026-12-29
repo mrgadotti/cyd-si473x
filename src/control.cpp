@@ -277,6 +277,13 @@ static void fillSetupRows(UiState &s) {
       if (g_dialog == DIALOG_WIFI) netDescribe(s.netLines);
       break;
     }
+    case WIFI_NAME_SETUP_PAGE: {
+      char name[33];
+      netHostname(name);
+      snprintf(s.netRows[0], sizeof(s.netRows[0]), "Address: %s.local", name);
+      item(0, "");
+      break;
+    }
     case RESET_SETUP_PAGE:
       strcpy(item(1, "Default memories"), ">");
       strcpy(item(2, "Reset to factory"), ">");

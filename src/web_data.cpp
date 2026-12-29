@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <cJSON.h>
 
 static const char *const STATIONS_FORMAT = "cyd-si473x-stations";
@@ -286,6 +287,29 @@ const char *parseWifi(const char *body, size_t length, char (&ssid)[33], char (&
     if (size == 64 && strspn(secret, "0123456789abcdefABCDEF") != 64) return "a 64 character key must be hexadecimal";
     strcpy(ssid, name);
     strcpy(password, secret);
+    return nullptr;
+  });
+}
+
+bool normalizeHostname(const char *text, char (&host)[33]) {
+  size_t size = strlen(text);
+  if (size > 6 && !strcasecmp(text + size - 6, ".local")) size -= 6;
+  if (!size || size > 32 || text[0] == '-' || text[size - 1] == '-') return false;
+  char name[33] = {};
+  for (size_t i = 0; i < size; i++) {
+    char c = text[i];
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+    name[i] = c;
+  }
+  strcpy(host, name);
+  return true;
+}
+
+const char *parseHostname(const char *body, size_t length, char (&host)[33]) {
+  return withDocument(body, length, [&](const cJSON *root) -> const char * {
+    const char *name = textOf(root, "hostname");
+    if (!name || !normalizeHostname(name, host)) return "name: 1 to 32 letters, digits or hyphens, none at the ends";
     return nullptr;
   });
 }

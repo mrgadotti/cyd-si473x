@@ -109,6 +109,8 @@ The file table is in README.md ("Source layout"). In short:
   (`THEME_NAMES`, SETUP USAGE). No logo.
 - **Wi-Fi access point password:** `AP_PASSWORD` in src/net.cpp is public and documented in README.md ("Web page").
   Change it only together with that section.
+- **mDNS name:** NVS `net` key `host`, default `si473x` (`DEFAULT_HOSTNAME`, src/net.cpp). Every entry point goes
+  through `normalizeHostname()` (src/web_data.cpp). A renamed board needs `tools/uitest.py --host NAME.local` for `http`.
 - **TFT readback:** the panel read is shifted by one colour channel. tools/uitest.py corrects it. Do not change the
   firmware for it.
 
@@ -120,7 +122,7 @@ The file table is in README.md ("Source layout"). In short:
   added to include/DemoSI4735.h. Otherwise the firmware waits forever when no radio is connected.
 - **Always pass `--upload-port`:** `pio run -e <env> -t upload --upload-port PORT`, for every environment.
 - **Never press MENU CLEAR or FACTORY RESET in tests:** MENU CLEAR is the RESET key of SETUP (`resetSetupToDefaults()`:
-  default settings, Wi-Fi off). FACTORY RESET is SETUP 11 "Reset to factory" (`DIALOG_FACTORY`: erases the NVS `radio`
+  default settings, Wi-Fi off). FACTORY RESET is SETUP 12 "Reset to factory" (`DIALOG_FACTORY`: erases the NVS `radio`
   and `net` namespaces, Wi-Fi network and passwords included, then reboots). Neither belongs in a test run, manual or
   scripted. `tools/uitest.py stress` never presses them, nor NAME, STORE, ERASE or a YES (`is_safe()`).
 - **Source-only distribution:** the repository ships source code, no binaries (README.md, "Build and upload"). The SSB

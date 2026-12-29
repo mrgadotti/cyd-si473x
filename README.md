@@ -176,6 +176,11 @@ Wi-Fi is **off by default**, and while off nothing of the network stack runs. Tu
 4. Go back to your own network and open `http://si473x.local`. The Wi-Fi tab of the page shows the network and the
    address; use the IP address from the radio's status window if your device does not resolve `.local` names.
 
+**Address.** `si473x` is the default name. Change it on SETUP > WI-FI NAME (page 11) or in **Radio address** on the
+Wi-Fi tab: 1 to 32 letters, digits and hyphens, none at either end (a typed `.local` is dropped). It is also the name the
+radio gives the router (DHCP, first 31 characters). Wi-Fi restarts, and the page is then at `http://<name>.local`. The
+access point keeps its name, `si473x-setup`. "Reset to factory" returns to `si473x`; backup files do not hold the name.
+
 The network can also be typed on the radio: **SSID** and **Password** on SETUP > WI-FI open a keyboard (SHOW reveals the
 password while typing; a stored one is never shown). It is the same stored network the web page saves.
 
@@ -227,7 +232,7 @@ A file is checked as a whole (format, version, every value) before anything is w
 - The access point password is public (`12345678`): anyone in range can join it while it is open, and then control the
   radio and change the network it joins. Turn Wi-Fi off when you are not using it.
 - Other web sites open in your browser cannot drive the radio: requests must carry the radio's own name or address
-  (`si473x`, `si473x.local`, `.lan`, `.home`, `.home.arpa` or an IP) and origin, and changes must be sent as JSON.
+  (`si473x` or the name you gave it, with or without `.local`, `.lan`, `.home`, `.home.arpa`, or an IP) and origin, and changes must be sent as JSON.
 - The Wi-Fi password is never returned by the page nor written to a backup.
 - Wi-Fi may add noise to weak signals, LW, MW and SW above all. Turn it off when you do not need it.
 
@@ -277,7 +282,8 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | 8 SEEK | SNR and RSSI thresholds of the FM and AM seek |
 | 9 STEPS/ANT | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz, Tune accel. MED/HIGH/OFF/LOW, Ant switch |
 | 10 WI-FI | Wi-Fi on or off, the network name and password, and the status window ([Web page](#web-page)) |
-| 11 | Default memories, Reset to factory (both ask for a YES, then reboot) |
+| 11 WI-FI NAME | The radio's `.local` address ([Web page](#web-page)) |
+| 12 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
 meanwhile. Tap the row again to give the encoder back to the pages. The **MONO** key on the second page forces mono on

@@ -19,6 +19,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - Every RSSI and SNR readout and threshold shows its unit (dBuV, dB); the landscape main page puts them on two lines.
 - SETUP > WI-FI: the network name and password can be typed on the radio (LVGL keyboard, password masked with a show
   key), and turning Wi-Fi on opens a live status window (state, network, address, signal).
+- SETUP > WI-FI NAME (page 11, the reset page moved to 12) and the web page change the `.local` address of the radio
+  (default `si473x`).
 - The access point password is now the fixed, public `12345678` instead of a random one.
 - The battery readout (when shown) has a place of its own: left of TUNE in portrait, above "MHz" in landscape.
 - The portrait STEREO/MONO badge is no longer cramped against the keys.

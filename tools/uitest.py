@@ -45,9 +45,9 @@ def read_screen(port):
     return width, height, bytes(fixed)
 
 
-def http_request(method, path, body):
+def http_request(method, path, body, host="si473x.local"):
     """The "H" serial line for one request (0x01 stands for CR LF)."""
-    head = [method + " " + path + " HTTP/1.1", "Host: si473x.local"]
+    head = [method + " " + path + " HTTP/1.1", "Host: " + host]
     if method == "POST":
         head += ["Content-Type: application/json", "Content-Length: %d" % len(body.encode())]
     return b"H " + "\x01".join(head + ["", body]).encode() + b"\n"
@@ -78,7 +78,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_MEMORY, SCREEN_SETUP = 5, 6  # UiScreen in include/ui_state.h
-WIFI_PAGE, RESET_PAGE = 9, 10       # the last SETUP pages: the Wi-Fi switch; factory reset and default memories
+WIFI_PAGE, NAME_PAGE, RESET_PAGE = 9, 10, 11  # last SETUP pages: Wi-Fi switch; address; factory reset and memories
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
 SETUP_PREV, SETUP_BACK, SETUP_RESET = ((0, 200), (0, 240)), ((240, 200), (160, 280)), ((160, 200), (160, 240))
@@ -97,7 +97,7 @@ def is_safe(screen, page, dialog, vertical, x, y):
         return not any(map(on, MEMORY_WRITE_KEYS))
     if screen == SCREEN_SETUP:
         # no random run leaves the radio on the network
-        return on(SETUP_PREV) or on(SETUP_BACK) if page in (WIFI_PAGE, RESET_PAGE) else not on(SETUP_RESET)
+        return on(SETUP_PREV) or on(SETUP_BACK) if page in (WIFI_PAGE, NAME_PAGE, RESET_PAGE) else not on(SETUP_RESET)
     return True
 
 
@@ -191,6 +191,7 @@ def selftest():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", help="serial port of the board")
+    parser.add_argument("--host", default="si473x.local", help="of http: the board's address, if renamed")
     parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
     parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | enc N | clock EPOCH | perf | http METHOD PATH BODY | stress SECONDS | selftest")
     args = parser.parse_args()
@@ -212,7 +213,7 @@ def main():
             elif cmd == "perf":
                 steps.append((cmd, None))
             elif cmd == "http":
-                steps.append((cmd, http_request(next(words), next(words), next(words))))
+                steps.append((cmd, http_request(next(words), next(words), next(words), args.host)))
             elif cmd == "stress":
                 steps.append((cmd, int(next(words))))
             elif cmd == "selftest":

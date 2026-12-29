@@ -696,7 +696,7 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
 }
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "RESET"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "RESET"};
   char title[32];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch
@@ -710,7 +710,8 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
     if (lv_obj_get_style_opa(w.rows[r], LV_PART_MAIN) != opa) lv_obj_set_style_opa(w.rows[r], opa, 0);
     uiSetBg(w.rows[r], row.isSelected ? UI_ROW_SEL : UI_KEY_MID);
     bool isNetRow = s.setupPage == WIFI_SETUP_PAGE && (r == 1 || r == 2);
-    uiSetText(w.name[r], isNetRow ? s.netRows[r - 1] : row.name ? row.name : "");
+    bool isNameRow = s.setupPage == WIFI_NAME_SETUP_PAGE && r == 0;
+    uiSetText(w.name[r], isNetRow ? s.netRows[r - 1] : isNameRow ? s.netRows[0] : row.name ? row.name : "");
     uiSetText(w.number[r], row.name ? row.value : "");
   }
   updateKeys(p, s, LAYOUT_SETUP);

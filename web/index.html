@@ -161,7 +161,13 @@ li button{min-height:40px}
     <div class="row"><label>Network name<input id="ssid" maxlength="32" required autocomplete="off" autocapitalize="off"></label></div>
     <div class="row"><label>Password (empty for an open network)<input id="password" type="password" maxlength="64" autocomplete="off"></label></div>
     <div class="row"><button class="primary">Save and connect</button></div>
-    <p class="dim">Then join the same network with this device and open <strong>http://si473x.local</strong>. If the radio cannot join, it opens its own access point again.</p>
+    <p class="dim">Then join the same network with this device and open <strong class="address">http://si473x.local</strong>. If the radio cannot join, it opens its own access point again.</p>
+  </form>
+  <form id="rename" class="card">
+    <h2>Radio address</h2>
+    <div class="row"><label>Name (letters, digits and hyphens)<input id="hostname" maxlength="38" required autocomplete="off" autocapitalize="off"></label></div>
+    <div class="row"><button class="primary">Save address</button></div>
+    <p class="dim">The radio reconnects and answers at <strong class="address">http://si473x.local</strong>.</p>
   </form>
 </section>
 </main>
@@ -385,10 +391,27 @@ for (const input of document.querySelectorAll("[data-import]")) input.onchange =
 async function loadWifi() {
   try {
     const w = await api("wifi");
+    showAddress(w.hostname);
+    if (!$("hostname").value) $("hostname").value = w.hostname;
     $("wifiState").textContent = w.mode === "ap" ? `Access point si473x-setup (${w.ip}). ${w.ssid ? "Saved network: " + w.ssid : "No network saved."}`
       : w.mode === "online" ? `Connected to ${w.ssid}, address ${w.ip}` : `Connecting to ${w.ssid}`;
   } catch (e) { say(e.message, true); }
 }
+
+function showAddress(name) {
+  for (const e of document.querySelectorAll(".address")) e.textContent = `http://${name}.local`;
+}
+
+$("rename").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("hostname").value.toLowerCase().replace(/\.local$/, "");
+  try {
+    await api("hostname", JSON.stringify({hostname: name}));
+    $("hostname").value = name;
+    showAddress(name);
+    say(`Saved. Open http://${name}.local from now on.`);
+  } catch (err) { say(err.message, true); }
+};
 
 $("scan").onclick = async () => {
   $("scan").disabled = true;

@@ -13,10 +13,10 @@
 #include "web_data.h"
 #include "web_radio.h"
 
-static const char *const HOSTNAME = "si473x";
+static const char *const DEFAULT_HOSTNAME = "si473x";
 static const char *const AP_SSID = "si473x-setup";
 static const char *const AP_PASSWORD = "12345678";  // public, documented in README
-static const char *const PREFS = "net";  // NVS namespace: on, ssid, pass
+static const char *const PREFS = "net";  // NVS namespace: on, ssid, pass, host
 const uint32_t CONNECT_MS = 15000;       // then the access point opens
 const uint32_t LOST_MS = 30000;          // the same, after a working network went away
 const uint32_t RETRY_MS = 120000;        // the access point tries the saved network again, if nobody is on it
@@ -33,6 +33,7 @@ static httpd_handle_t server;
 static portMUX_TYPE statusMux = portMUX_INITIALIZER_UNLOCKED;
 static struct { NetState state; char ssid[33], ip[16]; int8_t rssi; } status;
 static struct { char ssid[33]; bool hasPassword; } saved;  // what is in NVS, so the screen does not read it
+static char hostname[33];  // DEFAULT_HOSTNAME or NVS, set by netBegin(); under statusMux
 
 //=======================================================================================
 // Preferences logs an error for a key that was never written
@@ -65,6 +66,30 @@ void netSaveNetwork(const char *ssid, const char *password, uint32_t delayMs) {
 }
 
 //=======================================================================================
+static void rememberHostname(const char *name) {
+  portENTER_CRITICAL(&statusMux);
+  strlcpy(hostname, name, sizeof(hostname));
+  portEXIT_CRITICAL(&statusMux);
+}
+
+void netHostname(char (&name)[33]) {
+  portENTER_CRITICAL(&statusMux);
+  strcpy(name, hostname);
+  portEXIT_CRITICAL(&statusMux);
+}
+
+void netSaveHostname(const char *name, uint32_t delayMs) {
+  char current[33];
+  netHostname(current);
+  if (!strcmp(name, current)) return;  // nothing to restart
+  Preferences prefs;
+  prefs.begin(PREFS);
+  prefs.putString("host", name);
+  rememberHostname(name);
+  reloadAtMs = (millis() + delayMs) | 1;
+}
+
+//=======================================================================================
 static void setStatus(NetState state, const String &ssid, IPAddress ip) {
   //=======================================================================================
   char address[16];
@@ -84,6 +109,8 @@ void netDescribe(char (&lines)[5][40]) {
   portEXIT_CRITICAL(&statusMux);
   char ssid[33];
   netSavedNetwork(ssid);
+  char host[33];
+  netHostname(host);
   for (auto &line : lines) line[0] = 0;
   if (!isWanted) return;
   switch (now.state) {
@@ -96,7 +123,7 @@ void netDescribe(char (&lines)[5][40]) {
       strcpy(lines[0], "Connected");
       snprintf(lines[1], sizeof(lines[1]), "Network %s", now.ssid);
       snprintf(lines[2], sizeof(lines[2]), "IP %s", now.ip);
-      snprintf(lines[3], sizeof(lines[3]), "%s.local", HOSTNAME);
+      snprintf(lines[3], sizeof(lines[3]), "%s.local", host);
       snprintf(lines[4], sizeof(lines[4]), "Signal %d dBm", now.rssi);
       break;
     case NET_AP:
@@ -104,7 +131,7 @@ void netDescribe(char (&lines)[5][40]) {
       strcpy(lines[0], ssid[0] ? "Failed: access point" : "Access point");
       snprintf(lines[1], sizeof(lines[1]), "Network %s", AP_SSID);
       snprintf(lines[2], sizeof(lines[2]), "IP %s", now.ip);
-      snprintf(lines[3], sizeof(lines[3]), "%s.local", HOSTNAME);
+      snprintf(lines[3], sizeof(lines[3]), "%s.local", host);
       snprintf(lines[4], sizeof(lines[4]), "Password %s", AP_PASSWORD);
       break;
   }
@@ -151,8 +178,10 @@ static bool isFromOwnPage(httpd_req_t *r) {
     if (strcmp(port, ":80")) return false;
     *port = 0;
   }
+  char name[33];
+  netHostname(name);
   for (const char *suffix : {"", ".local", ".lan", ".home", ".home.arpa"}) {
-    if (!strncasecmp(host, HOSTNAME, strlen(HOSTNAME)) && !strcasecmp(host + strlen(HOSTNAME), suffix)) return true;
+    if (!strncasecmp(host, name, strlen(name)) && !strcasecmp(host + strlen(name), suffix)) return true;
   }
   return WiFi.localIP().toString() == host || WiFi.softAPIP().toString() == host;
 }
@@ -218,6 +247,9 @@ static esp_err_t sendWifi(httpd_req_t *r) {
   portENTER_CRITICAL(&statusMux);
   auto now = status;
   portEXIT_CRITICAL(&statusMux);
+  char host[33];
+  netHostname(host);
+  cJSON_AddStringToObject(o, "hostname", host);
   cJSON_AddStringToObject(o, "mode", now.state == NET_AP ? "ap" : now.state == NET_ONLINE ? "online" : "connecting");
   cJSON_AddStringToObject(o, "ip", now.ip);
   return sendTree(r, o);
@@ -289,6 +321,12 @@ static esp_err_t handlePostBody(httpd_req_t *r, const char *body, size_t length)
     if (error) return sendError(r, "400 Bad Request", error);
     netSaveNetwork(ssid, password, 1500);  // after this reply has left
     return sendJson(r, "200 OK", "{\"ok\":true}");
+  } else if (!strcmp(path, "/api/hostname")) {
+    char host[33];
+    error = parseHostname(body, length, host);
+    if (error) return sendError(r, "400 Bad Request", error);
+    netSaveHostname(host, 1500);  // after this reply has left
+    return sendJson(r, "200 OK", "{\"ok\":true}");
   } else return sendError(r, "404 Not Found", "not found");
   if (error) return sendError(r, "400 Bad Request", error);
   return askRadio(r, op) ? sendJson(r, "200 OK", "{\"ok\":true}") : ESP_OK;
@@ -357,7 +395,9 @@ static void startServer() {
 static void startNames() {
   if (!server) startServer();
   MDNS.end();
-  if (MDNS.begin(HOSTNAME)) MDNS.addService("http", "tcp", 80);
+  char name[33];
+  netHostname(name);
+  if (MDNS.begin(name)) MDNS.addService("http", "tcp", 80);
 }
 
 static void radioOff() {
@@ -383,7 +423,9 @@ static void netTask(void *) {
   };
   auto connect = [&]() {
     radioOff();
-    WiFi.setHostname(HOSTNAME);
+    char name[33];
+    netHostname(name);
+    WiFi.setHostname(name);  // the DHCP name; shortcut: the core keeps 31 characters of it
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid.c_str(), password.c_str());
     state = NET_CONNECTING;
@@ -446,6 +488,8 @@ void netBegin() {
   prefs.begin(PREFS);
   isWanted = prefs.getBool("on", false);
   remember(readPref(prefs, "ssid"), readPref(prefs, "pass"));
+  char name[33];
+  rememberHostname(normalizeHostname(readPref(prefs, "host").c_str(), name) ? name : DEFAULT_HOSTNAME);
   if (isWanted) startTask();
 }
 
@@ -463,6 +507,7 @@ void netForget() {
   prefs.begin(PREFS);
   prefs.clear();
   remember("", "");
+  rememberHostname(DEFAULT_HOSTNAME);
   isWanted = false;
 }
 

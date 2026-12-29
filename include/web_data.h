@@ -60,6 +60,10 @@ const char *parseStationEdit(const char *body, size_t length, int &slot, WebStat
 const char *parseStations(const char *body, size_t length, WebStation (&bank)[WEB_SLOTS]);
 const char *parseSettings(const char *body, size_t length, WebSettings &settings);
 const char *parseWifi(const char *body, size_t length, char (&ssid)[33], char (&password)[65]);
+const char *parseHostname(const char *body, size_t length, char (&host)[33]);  // {"hostname":".."}
+// The <name> of <name>.local: 1 to 32 letters, digits and hyphens, none at either end. Lowercased, a typed ".local"
+// dropped. False: refused, and host is left alone.
+bool normalizeHostname(const char *text, char (&host)[33]);
 
 // malloc'ed JSON text, nullptr when out of memory
 char *stationsJson(const WebStation (&bank)[WEB_SLOTS]);

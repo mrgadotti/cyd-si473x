@@ -89,7 +89,7 @@ bool  g_isPresetBankShown          = false;
 //SETUP
 bool    g_isSetupShown          = false;
 int     g_setupPage         = 0;
-uint8_t g_lastSetupPage      = 10; // RESET_SETUP_PAGE of chip_settings.h
+uint8_t g_lastSetupPage      = 11; // RESET_SETUP_PAGE of chip_settings.h
 //===========================================
 //PRE
 bool      g_isRecallTapPending          = false;

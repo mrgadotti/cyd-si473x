@@ -10,6 +10,7 @@
 #include "web_radio.h"
 #include "ui_theme.h"
 #include "lv_input.h"
+#include "web_data.h"
 
 //=======================================================================================
 void showStatusScreen() {
@@ -245,6 +246,24 @@ static void typeWifiSetting(bool isPassword) {
 }
 
 //=======================================================================================
+static void typeHostname() {
+  //=======================================================================================
+  char text[KEYBOARD_TEXT_SIZE] = "", current[33], name[33];
+  netHostname(current);
+  strcpy(text, current);
+  waitForTouchRelease();
+  g_touchX = g_touchY = 0;
+  while (askText("Address (name.local)", false, text, 38)) {  // 32 and a typed ".local"
+    if (!normalizeHostname(text, name)) {
+      errorBeep();
+      continue;
+    }
+    netSaveHostname(name);
+    break;
+  }
+}
+
+//=======================================================================================
 static void showWifiStatus() {
   //=======================================================================================
   waitForTouchRelease();
@@ -347,6 +366,9 @@ void toggleSetupItem(int row) {
       if (row == 2) typeWifiSetting(true);
       if ((row == 0 or row == 3) and netEnabled()) showWifiStatus();
       return; // kept by the network module, not in the EEPROM
+    case WIFI_NAME_SETUP_PAGE:
+      if (row == 0) typeHostname();
+      return; // kept by the network module
     case RESET_SETUP_PAGE:
       if (row == 1) rebootToErase(DIALOG_MEMORIES);
       if (row == 2) rebootToErase(DIALOG_FACTORY);

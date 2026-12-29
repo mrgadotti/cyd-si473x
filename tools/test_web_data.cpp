@@ -98,5 +98,16 @@ int main() {
   assert(!wifi("{\"ssid\":\"open\",\"password\":\"\"}"));
   assert(wifi("{\"ssid\":\"\",\"password\":\"\"}") && wifi("{\"ssid\":\"a\",\"password\":\"short\"}"));
   assert(wifi("{\"ssid\":\"123456789012345678901234567890123\",\"password\":\"\"}"));
+
+  char host[33] = "old";
+  assert(normalizeHostname("My-Radio2.LOCAL", host) && !strcmp(host, "my-radio2"));
+  assert(normalizeHostname("a", host) && normalizeHostname("12345678901234567890123456789012.local", host));
+  strcpy(host, "old");
+  for (const char *name : {"", ".local", "-a", "a-", "a-.local", "a b", "a_b", "a.b", "a.lan", "r\xc3\xa1" "dio",
+                           "123456789012345678901234567890123"})
+    assert(!normalizeHostname(name, host) && !strcmp(host, "old"));
+  auto rename = [&](const char *text) { return parseHostname(text, strlen(text), host); };
+  assert(!rename("{\"hostname\":\"Shack.local\"}") && !strcmp(host, "shack"));
+  assert(rename("{\"hostname\":\"\"}") && rename("{\"hostname\":1}") && rename("{}") && !strcmp(host, "shack"));
   puts("web_data OK");
 }
