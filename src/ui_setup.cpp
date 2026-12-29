@@ -319,6 +319,9 @@ void toggleSetupItem(int row) {
           g_saverTimeoutMin = g_saverTimeoutMin == 2 ? 5 : g_saverTimeoutMin == 5 ? 10 : g_saverTimeoutMin == 10 ? 30 : 2;
           break;
         case 3:
+          waitForTouchRelease();
+          g_touchX = g_touchY = 0; // the tap on the row must not answer the dialog
+          if (askConfirmation(DIALOG_ROTATE) != 1) return;
           g_isScreenVertical = !g_isScreenVertical;
           applyScreenRotation();
           break;

@@ -62,6 +62,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Changed
 
+- SETUP "Vertical screen" asks for confirmation before it turns the display.
 - Screen changes take about half the time (main screen 330 to 160 ms): the program flash runs in quad mode at
   80 MHz, the TFT SPI clock is 80 MHz (was 40), and LVGL invalidation is off while a screen is being rebuilt.
 - The SCOPE graph is written straight into the draw buffer: a full repaint takes about a third of the time, with the

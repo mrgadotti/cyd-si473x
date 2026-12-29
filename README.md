@@ -322,7 +322,8 @@ Presses count as one gesture while each follows the last within 400 ms. Source: 
 ## SETUP options
 
 PREV and NEXT change the page, a tap on an option toggles it, RESET loads the defaults after a YES, and BACK returns.
-Every change applies and is saved at once. Every option can be set in any band and mode: one that belongs to another
+Every change applies and is saved at once; Vertical screen first asks with OK and
+CANCEL. Every option can be set in any band and mode: one that belongs to another
 band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 
 | Page | Options |

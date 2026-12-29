@@ -96,6 +96,7 @@ CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert fa
 
 SCREEN_MEMORY, SCREEN_SETUP, SCREEN_THIRD = 5, 6, 12  # UiScreen in include/ui_state.h
 WIFI_PAGE, NAME_PAGE, RESET_PAGE = 9, 10, 11  # last SETUP pages: Wi-Fi switch; address; factory reset and memories
+DIALOG_ROTATE = 6  # UiDialog: Vertical screen, the one dialog whose OK erases nothing
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
 SETUP_PREV, SETUP_BACK, SETUP_RESET = ((0, 200), (0, 240)), ((240, 200), (160, 280)), ((160, 200), (160, 240))
@@ -110,7 +111,7 @@ def is_safe(screen, page, dialog, vertical, x, y):
         return left <= x < left + 80 and top <= y < top + 40
 
     if dialog:
-        return on(CONFIRM_NO)
+        return dialog == DIALOG_ROTATE or on(CONFIRM_NO)
     if screen == SCREEN_THIRD:  # a sleeping board reads no serial port
         left, top = SLEEP_KEY[vertical]
         return not (left <= x < left + 80 and top <= y < top + 44)
@@ -214,6 +215,7 @@ def selftest():
     assert not is_safe(SCREEN_MEMORY, 0, 0, 0, 120, 220) and not is_safe(SCREEN_MEMORY, 0, 0, 1, 120, 260)  # STORE
     assert not is_safe(SCREEN_MEMORY, 0, 0, 0, 200, 220) and not is_safe(SCREEN_MEMORY, 0, 0, 1, 120, 300)  # ERASE
     assert not is_safe(SCREEN_SETUP, RESET_PAGE, 0, 0, 160, 100) and not is_safe(SCREEN_SETUP, 0, 2, 0, 100, 120)  # YES
+    assert is_safe(SCREEN_SETUP, 2, DIALOG_ROTATE, 0, 100, 120) and is_safe(SCREEN_SETUP, 2, DIALOG_ROTATE, 1, 100, 120)  # YES
     assert not is_safe(SCREEN_THIRD, 0, 0, 0, 200, 195) and not is_safe(SCREEN_THIRD, 0, 0, 1, 200, 187)  # SLEEP
     try:
         read_reply(io.BytesIO(b"rst:0x1 (POWERON_RESET)\n"), b"STATE ", [])

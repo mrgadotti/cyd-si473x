@@ -758,7 +758,8 @@ void buildDialog(lv_obj_t *p, const UiState &s) {
     return;
   }
   uiWindow(p, x, 40, 240, 120);
-  uiLabel(p, uiFontKey, UI_WHITE, x, 74, 240, UI_CENTER, TITLES[s.dialog]);
+  const char *title = s.dialog != DIALOG_ROTATE ? TITLES[s.dialog] : s.isVertical ? "SWITCH TO LANDSCAPE?" : "SWITCH TO PORTRAIT?";
+  uiLabel(p, uiFontKey, UI_WHITE, x, 74, 240, UI_CENTER, title);
 }
 
 // ---------------------------------------------------------------------------------------- keyboard
