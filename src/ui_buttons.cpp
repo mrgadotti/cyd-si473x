@@ -9,6 +9,7 @@
 #include "ui_setup.h"
 #include "storage.h"
 #include "radio_sleep.h"
+#include "hold.h"
 
 static uint8_t menuOrigin = SCREEN_MAIN;  // the tuning screen the key pages were opened from
 
@@ -585,7 +586,7 @@ void handleSecondPageButtons() {
             refreshFrequency();
           }
 
-          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT) {
+          if (g_isFmPresetModeActive and n != BUTTON_PAGE2_RDS and n != BUTTON_PAGE2_LIGHT and n != BUTTON_PAGE2_LOCK) {
             g_isFmPresetModeActive = false; // Preset stopped after other button is pressed
             refreshFrequency();
             wasPresetModeExited = true;
@@ -598,6 +599,11 @@ void handleSecondPageButtons() {
 
 //check button
           if (n == BUTTON_PAGE2_FM) onFmButton(wasPresetModeExited); //============================== FM button
+
+          if (n == BUTTON_PAGE2_LOCK) {
+            g_isLocked = true;
+            ignoreTouchUntilReleased(); // a finger still down must not start the unlock hold
+          }
 
           if (n == BUTTON_PAGE2_MEMORY) openMemoScreen();
 
@@ -632,6 +638,28 @@ void handleSecondPageButtons() {
           if (n == BUTTON_PAGE2_SQUELCH) onSquelchButton();
 // ========================================================================
         }
+}
+
+//=======================================================================================
+// The locked panel, polled by loop(): turns are dropped, and a touch only counts as the hold on LOCK.
+void pollLockedPanel() {
+  //=======================================================================================
+  static HoldTimer unlockHold;
+  g_encoderSteps = 0;
+  uint16_t x, y;
+  bool isTouched = readTouch(&x, &y);
+  if (isTouched) g_lastActivityMs = millis(); // no screen saver under a finger
+  bool isOnKey = false;
+  for (const ButtonDef &button : buttons) {
+    if (button.layout == LAYOUT_SECOND_PAGE and button.id == BUTTON_PAGE2_LOCK)
+      isOnKey = isTouched and buttonRect(button, g_isScreenVertical).contains(x, y);
+  }
+  // not with the encoder pressed: loop() would act on it right after the unlock
+  if (!unlockHold.poll(isOnKey and !isEncoderPressed(), millis())) return;
+  g_isLocked = false;
+  publish(); // key unlit with the beep
+  beep(1, 0);
+  ignoreTouchUntilReleased(); // the release must not lock again
 }
 
 //=======================================================================================

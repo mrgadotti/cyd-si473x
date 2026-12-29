@@ -46,6 +46,7 @@ inline constexpr ButtonDef buttons[] = {
   {7,   LAYOUT_SECOND_PAGE, "SETUP",  160,  144,  240,  152},
   {8,   LAYOUT_SECOND_PAGE, "SQL",    160,  188,  160,  108},
   {9,   LAYOUT_SECOND_PAGE, "SCOPE",   80,  144,   80,  152},
+  {10,  LAYOUT_SECOND_PAGE, "LOCK",    80,  232,   80,  196},
   {11,  LAYOUT_SECOND_PAGE, "NEXT",   160,  276,  240,  196},
 
   {1,   LAYOUT_THIRD_PAGE,  "NEW",      0,  144,    0,  152},

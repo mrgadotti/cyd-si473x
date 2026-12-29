@@ -144,6 +144,12 @@ sketch:
 NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B, SLEEP and
 FM RDS. BACK on the third page returns to the main page. FM RDS is greyed out and does nothing off FM.
 
+**LOCK** on the second page locks the screen and the encoder with one tap. The key lights and shows ON, and the page
+stays. Touches elsewhere, turns and presses of the encoder then do nothing, while the radio goes on playing, the readouts
+go on updating and the [web page](#web-page) goes on controlling it. To unlock, hold LOCK for 5 s without lifting: the
+radio beeps (if the beeper is on) and the key goes out. The screen saver and the display light off still run, and the
+touch or turn that wakes the screen does only that. The lock is not saved: after a power cycle the radio is unlocked.
+
 **SLEEP** stops the ESP32 (light sleep) to reduce the noise it adds to reception. The radio goes on playing. The tuning
 screen the pages were opened from (main, NEW, RSSI or FM) stays on the panel, frozen, with the backlight at full brightness.
 A touch, a turn of the encoder or its button wakes it, and does nothing else. While it sleeps the squelch, RDS, clock and
@@ -377,6 +383,7 @@ antenna to FMI or to AMI.
 | `include/config.h` | pins, compile-time options, constants, mode, band and button ids, EEPROM marker |
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
+| `include/hold.h` | the 5 s hold that unlocks the panel (LOCK key) |
 | `include/ui_state.h` | `UiState`, the snapshot the display draws |
 | `src/display.cpp` | builds every screen out of LVGL widgets from `UiState`; TFT_eSPI only pushes the pixels |
 | `src/display_new.cpp` | the NEW screen |
@@ -459,7 +466,8 @@ The script needs pyserial. Commands run in order:
   both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
-  STORE or ERASE on the memory screen, the RESET key of SETUP, or a YES. Other settings do change.
+  STORE or ERASE on the memory screen, the RESET key of SETUP, a YES, or LOCK. Other settings do change. `hold` is too short
+  to unlock: that needs a finger or a reboot.
 - `selftest`: checks the script itself, no board needed.
 
 The FM screen is reached from the main page in FM: NEXT, NEXT, then FM RDS on the third page. For example, in landscape

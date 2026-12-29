@@ -91,6 +91,7 @@ static void fillKeys(UiState &s) {
   if (s.layout == LAYOUT_SECOND_PAGE) {
     set(s.onKeys, BUTTON_PAGE2_RDS, g_isRdsEnabled);
     set(s.onKeys, BUTTON_PAGE2_FM, g_isFmPresetModeActive);
+    set(s.onKeys, BUTTON_PAGE2_LOCK, g_isLocked);
     set(s.encoderKeys, BUTTON_PAGE2_SQUELCH, g_isSquelchButtonActive);
     set(s.encoderKeys, BUTTON_PAGE2_LIGHT, g_isBrightnessAdjustActive);
   }

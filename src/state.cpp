@@ -12,6 +12,7 @@ bool g_isSsbPatchLoaded      = false;
 bool g_isMainPageShown     = true;
 bool g_isSubScreenShown    = false;
 bool g_isSecondPageShown     = false;
+bool g_isLocked              = false;
 bool g_isThirdPageShown      = false;
 bool g_isRssiShown            = false;
 bool g_isFmRdsShown           = false;

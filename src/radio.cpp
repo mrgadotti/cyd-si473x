@@ -322,6 +322,10 @@ void readRds() {
 */
 bool shouldStopSeeking() {
   // Checks the touch and encoder
+  if (g_isLocked) { // only the web page stops a seek
+    g_encoderSteps = 0;
+    return webHasChange();
+  }
   return g_encoderSteps != 0 || readTouch(&g_touchX, &g_touchY) || isEncoderPressed() || webHasChange();   // returns true if the user rotates the encoder or touches on screen
 }
 

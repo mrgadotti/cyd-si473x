@@ -22,5 +22,6 @@ void handleThirdPageButtons();
 void handleRssiScreen();
 void handleNewScreen();
 void handleSecondPageButtons();
+void pollLockedPanel();
 void setMode(uint8_t mode);
 void setTuneStep(uint8_t step);

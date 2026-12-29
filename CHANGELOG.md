@@ -19,6 +19,8 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti.
 - `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,
   "Original radio").
+- LOCK key on the second key page: one tap locks the touch screen and the encoder, a hold of 5 s on the key unlocks.
+  The web page keeps working and the lock is not kept across a power cycle.
 - SLEEP key on the third key page: light sleep of the ESP32 while the radio goes on playing, woken by a touch or the
   encoder.
 - FM screen: the RSSI screen with the RDS data of the station in place of the S-meter (station name, radio text,

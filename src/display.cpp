@@ -192,7 +192,7 @@ bool isTwoLineKey(uint8_t layout, uint8_t id) {
   if (layout == LAYOUT_THIRD_PAGE) return id == BUTTON_PAGE3_SWAP;
   if (layout == LAYOUT_SECOND_PAGE)
     return id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_FM || id == BUTTON_PAGE2_SQUELCH ||
-           id == BUTTON_PAGE2_LIGHT;
+           id == BUTTON_PAGE2_LIGHT || id == BUTTON_PAGE2_LOCK;
   return false;
 }
 
@@ -214,7 +214,7 @@ void keyValue(const UiState &s, uint8_t layout, uint8_t id, char (&value)[12]) {
     if (id == BUTTON_MAIN_VOLUME) snprintf(value, sizeof(value), "%u", s.volume);
   }
   if (layout == LAYOUT_SECOND_PAGE) {
-    if (id == BUTTON_PAGE2_RDS) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
+    if (id == BUTTON_PAGE2_RDS || id == BUTTON_PAGE2_LOCK) strcpy(value, (s.onKeys >> id) & 1 ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_FM) strcpy(value, s.isFmPresetMode ? "ON" : "OFF");
     if (id == BUTTON_PAGE2_SQUELCH) snprintf(value, sizeof(value), "%u", s.squelch);
     if (id == BUTTON_PAGE2_LIGHT) snprintf(value, sizeof(value), "%u%%", s.dimmerPercent);

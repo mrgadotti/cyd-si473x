@@ -124,6 +124,7 @@ static const char *runCommand(const WebCommand &command) {
     case CMD_TUNE: return tune(command);
     case CMD_NUDGE: // one detent of the knob
       leaveSubScreens();
+      g_encoderBoost = 0; // none left by turns the locked panel dropped
       g_encoderSteps = value;
       handleEncoderRotation();
       return nullptr;

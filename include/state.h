@@ -126,6 +126,7 @@ extern bool g_isBfoActive;
 extern bool g_isSsbPatchLoaded;
 extern bool g_isMainPageShown;
 extern bool g_isSubScreenShown;
+extern bool g_isLocked;          // LOCK key: touch and encoder do nothing; never saved
 extern bool g_isSecondPageShown;
 extern bool g_isThirdPageShown;
 extern bool g_isRssiShown;          // the RSSI screen

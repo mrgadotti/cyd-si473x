@@ -282,9 +282,10 @@ void loop() {
 
   // Pressed will be set true is there is a valid touch on the screen
 
-  while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed())) {  // wait loop
+  while (g_isLocked or ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()))) {  // wait loop
     webPoll(WEB_ALL); // before the touch read: it publishes what it changes
-    g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
+    if (g_isLocked) pollLockedPanel();
+    else g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
     updateSignalQuality();
     g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
