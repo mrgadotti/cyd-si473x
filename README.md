@@ -161,6 +161,8 @@ The splash shows the version and build date, `QEX Team MOD`, and the credit `PP5
 [Demo mode](#demo-mode)). Holding the encoder switch at power-up loads the default settings and discards the touch
 calibration (see [Touch calibration](#touch-calibration)).
 
+![Boot splash in demo mode](docs/screens/boot-splash.png)
+
 ## Key pages
 
 NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B, SLEEP and

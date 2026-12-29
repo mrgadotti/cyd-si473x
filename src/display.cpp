@@ -1073,8 +1073,8 @@ void buildSplash(lv_obj_t *p, const UiState &s) {
     uiLabel(p, uiFontGlcd, UI_BLUE, 0, 227, 320, UI_LEFT, "PRESS & HOLD ENCODER TO LOAD DEFAULT SETTINGS");
     uiLabel(p, uiFontGlcd, UI_BLUE, 0, 237, 320, UI_LEFT, "TAP & HOLD ON DISPLAY TO ROTATE SCREEN");
   }
-  w.status = uiLabel(p, uiFontSmall, UI_RED, 7, 170, 200);
-  w.received = uiLabel(p, uiFontSmall, UI_RED, 7, 190, 200);
+  w.status = uiLabel(p, uiFontSmall, UI_RED, 7, 175, 200);
+  w.received = uiLabel(p, uiFontSmall, UI_RED, 7, 193, 200);
 }
 
 void updateSplash(const UiState &s) {
