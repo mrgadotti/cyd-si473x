@@ -206,6 +206,8 @@ figcaption {
   columns: 2;
   column-gap: 20pt;
   margin: 8pt 0;
+  list-style-position: inside;
+  padding-left: 0;
 }
 
 .toc li {
