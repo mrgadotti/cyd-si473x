@@ -256,7 +256,6 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   w.band = uiBadge(p, v ? 4 : 2, v ? 88 : 4, 44, 18, UI_BADGE_GREY);
   w.mode = uiBadge(p, v ? 4 : 2, v ? 110 : 26, 44, 18, isPreset ? UI_RED : UI_BADGE);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, 0, !v ? 39 : isFm ? 98 : 140, 28);
-  w.clock = uiLabel(p, uiFontSmall, UI_WHITE, 2, 55, 44, UI_CENTER);  // between the badges and the meter
   if (isFm) {
     if (isPreset) {
       w.preset = uiLabel(p, uiFontKey, UI_WHITE, v ? 56 : 52, v ? 104 : 39, v ? 100 : 96);
@@ -284,6 +283,8 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   lv_obj_set_style_border_color(w.knob, uiColor(UI_DIVIDER), 0);
   lv_obj_set_style_text_color(w.knob, uiColor(UI_ORANGE), 0);
   lv_obj_set_style_pad_top(w.knob, 2, 0);
+  // right of TUNE; portrait has the BFO offset there, so it takes less
+  w.clock = uiLabel(p, v ? uiFontKey : uiFontLarge, UI_WHITE, v ? 182 : 236, v ? 141 : 105, v ? 58 : 84, UI_CENTER);
   w.popup = uiPopup(p, 0, v ? 108 : 84, v ? 240 : 320, v ? 35 : 25);  // last: over the text column
 }
 
@@ -396,6 +397,15 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   uiSetSMeter(w.meter, sMeterBarPixels(s.meterRssi, isFm));
   uiSetText(w.vfo, s.isVfoB ? "B" : "A");
   uiSetText(w.clock, s.clock);
+  // the battery readout has the clock's place: while there is a time, it goes between the badges and the meter
+  bool isMoved = s.clock[0];
+  int batteryX = isMoved ? 0 : v ? 184 : 254, batteryY = isMoved ? 44 : v ? 122 : 86, batteryHeight = isMoved ? 13 : 16;
+  if (lv_obj_get_style_x(w.battery, LV_PART_MAIN) != batteryX || lv_obj_get_style_y(w.battery, LV_PART_MAIN) != batteryY) {
+    lv_obj_set_pos(w.battery, batteryX, batteryY);
+    lv_obj_set_height(w.battery, batteryHeight);
+    lv_obj_set_style_pad_top(w.battery, isMoved ? 0 : 3, 0);
+    lv_obj_set_pos(w.batteryNub, batteryX + 46, batteryY + (isMoved ? 3 : 4));
+  }
   updateKeys(p, s, s.layout);
 }
 

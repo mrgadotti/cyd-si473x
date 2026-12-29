@@ -20,7 +20,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - SETUP > WI-FI: the network name and password can be typed on the radio (LVGL keyboard, password masked with a show
   key), and turning Wi-Fi on opens a live status window (state, network, address, signal).
 - The access point password is now the fixed, public `12345678` instead of a random one.
-- A clock on the main pages once the time is read by NTP, and SETUP "UTC offset" (page USAGE, default -3).
+- A clock on the main pages, next to TUNE, once the time is read by NTP, and SETUP "UTC offset" (page USAGE, default -3).
 - Web page to control the radio, edit the memory bank, configure Wi-Fi, and download and import the stations and the
   settings as JSON files; for phones and computers, with dark and light themes. Changes show on the radio screen, and the
   page follows the radio.
