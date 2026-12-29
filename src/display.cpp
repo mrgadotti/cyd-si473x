@@ -74,6 +74,12 @@ const char *formatAdjust(char (&value)[12], const UiState &s) {
   return NAMES[s.adjust];
 }
 
+void showAdjust(UiPopup &popup, const UiState &s) {
+  char value[12] = "";
+  const char *name = s.adjust ? formatAdjust(value, s) : nullptr;
+  uiSetPopup(popup, name, value, s.adjustPercent);
+}
+
 namespace {
 
 // One strip of the screen is rendered at a time. shortcut: blocking SPI, one buffer; add DMA and a second
@@ -98,13 +104,14 @@ int screenHeight(const UiState &s) { return s.isVertical ? 320 : 240; }
 // The widgets of the current screen; cleared when it is rebuilt
 struct Widgets {
   UiKeyWidget keys[24];
+  UiPopup popup;  // the setting the encoder is on
   lv_obj_t *frequency, *mark, *unit, *band, *mode, *title, *vfo;
   // main pages
   UiMeter meter;
   lv_obj_t *filter, *filterLabel, *battery, *batteryNub, *preset, *stereo, *rdsName;
-  lv_obj_t *adjustName, *adjustValue, *adjustBar, *radioText, *recall, *rssi, *snr, *knobBox, *knob, *bfo;
+  lv_obj_t *radioText, *recall, *rssi, *snr, *knobBox, *knob, *bfo;
   // lists
-  lv_obj_t *entry, *entryUnit, *entryFrame, *received;
+  lv_obj_t *entry, *entryUnit, *entryFrame, *received, *scale;
   lv_obj_t *rows[4], *number[4], *rowFrequency[4], *name[4], *rowBand[4], *rowMode[4];
   lv_obj_t *cells[20], *cursor;
   // scope
@@ -115,6 +122,11 @@ struct Widgets {
 // ---------------------------------------------------------------------------------------- keys
 
 bool isPopLayout(uint8_t layout) { return layout >= LAYOUT_HAM_BANDS && layout <= LAYOUT_MODES; }
+
+// Keys of the dark windows: WIDTH, STEP, BFO and confirmations
+bool isTabLayout(uint8_t layout) {
+  return (layout >= LAYOUT_BANDWIDTH_SSB && layout <= LAYOUT_STEP_FM) || layout == LAYOUT_BFO || layout == LAYOUT_CONFIRM;
+}
 
 bool isDarkLayout(uint8_t layout) { return !isPopLayout(layout) && layout != LAYOUT_CONFIRM && layout != LAYOUT_BFO; }
 
@@ -161,7 +173,7 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
     const char *label = button.caption;
     if (!key.button) {
       key = isDarkLayout(layout) ? uiKey(parent, r.x, r.y, r.w, r.h, isTwoLineKey(layout, button.id))
-                                 : uiPopKey(parent, r.x, r.y, r.w, r.h);
+                                 : uiPopKey(parent, r.x, r.y, r.w, r.h, isTabLayout(layout));
     }
     if (layout == LAYOUT_MEMORY && (s.isMemoryEdit || s.isMemoryDelete)) {
       if (button.id == 0) label = "OK";
@@ -172,6 +184,7 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
       snprintf(stepLabel, sizeof(stepLabel), "%uHz", s.manualBfoStepHz);
       label = stepLabel;
     }
+    if (layout == LAYOUT_CONFIRM) label = button.id ? "OK" : "CANCEL";  // the FT-710's
     bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || layout == LAYOUT_CONFIRM);
     if (!isDarkLayout(layout)) {
       uiSetPopKey(key, label, isPressed || (isPopLayout(layout) && s.selectedKey == button.id));
@@ -212,7 +225,7 @@ void setBattery(lv_obj_t *label, lv_obj_t *nub, const char *text, uint16_t color
 }
 
 uint16_t batteryColor(const UiState &s, uint16_t normal) {
-  return s.batteryPercent < 5 ? UI_RED : s.batteryPercent < 15 ? UI_ORANGE : normal;
+  return s.batteryPercent < 5 ? UI_RED : s.batteryPercent < 15 ? UI_WARN : normal;
 }
 
 // ---------------------------------------------------------------------------------------- main pages
@@ -245,17 +258,7 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   w.filterLabel = uiLabel(p, uiFontGlcd, UI_BLUE, v ? 160 : 240, (v ? 86 : 48) + 31, 80, UI_CENTER);
   w.battery = batteryLabel(p, v ? 184 : 254, v ? 122 : 86, &w.batteryNub);  // portrait: clear of the BFO text
 
-  // text column below the meter: signal and recall, or the adjust bar, or the radio text
-  w.adjustName = uiLabel(p, uiFontSmall, UI_ORANGE, v ? 56 : 3, v ? 99 : 101, 58);
-  w.adjustValue = uiLabel(p, uiFontSmall, UI_WHITE, v ? 56 : 62, v ? 113 : 101, v ? 60 : 38);
-  w.adjustBar = lv_slider_create(p);
-  lv_obj_set_pos(w.adjustBar, v ? 56 : 104, v ? 118 : 94);
-  lv_obj_set_size(w.adjustBar, v ? 98 : 80, 8);
-  lv_obj_set_style_border_width(w.adjustBar, 1, LV_PART_MAIN);
-  lv_obj_set_style_border_color(w.adjustBar, uiColor(UI_DIVIDER), LV_PART_MAIN);
-  lv_obj_set_style_pad_all(w.adjustBar, 1, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(w.adjustBar, LV_OPA_COVER, LV_PART_INDICATOR);
-  lv_obj_set_style_bg_color(w.adjustBar, uiColor(UI_ORANGE), LV_PART_INDICATOR);
+  // text column below the meter: signal and recall, or the radio text
   w.radioText = uiLabel(p, uiFontGlcd, UI_WHITE, v ? 56 : 3, 95, 96);
   lv_label_set_long_mode(w.radioText, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_style_text_line_space(w.radioText, 2, 0);
@@ -268,6 +271,7 @@ void buildRadio(lv_obj_t *p, const UiState &s) {
   lv_obj_set_style_border_color(w.knob, uiColor(UI_DIVIDER), 0);
   lv_obj_set_style_text_color(w.knob, uiColor(UI_ORANGE), 0);
   lv_obj_set_style_pad_top(w.knob, 2, 0);
+  w.popup = uiPopup(p, 0, v ? 108 : 84, v ? 240 : 320, v ? 35 : 25);  // last: over the text column
 }
 
 void updateFilter(const UiState &s) {
@@ -284,15 +288,7 @@ void updateLowerText(const UiState &s, const char *recall) {
   bool isKnobShown = !hasRadioText || s.adjust || (v ? !s.isFmPresetMode && s.seek : s.seek || s.isFmPresetMode);
   int kind = s.adjust ? 1 : hasRadioText ? 2 : 0;
 
-  uiSetShown(w.adjustName, kind == 1);
-  uiSetShown(w.adjustValue, kind == 1);
-  uiSetShown(w.adjustBar, kind == 1);
-  if (kind == 1) {
-    char value[12];
-    uiSetText(w.adjustName, formatAdjust(value, s));
-    uiSetText(w.adjustValue, value);
-    if (lv_slider_get_value(w.adjustBar) != s.adjustPercent) lv_slider_set_value(w.adjustBar, s.adjustPercent, LV_ANIM_OFF);
-  }
+  showAdjust(w.popup, s);
 
   uiSetShown(w.radioText, kind == 2);
   if (kind == 2) {
@@ -404,36 +400,26 @@ void entryField(lv_obj_t *p, int x, int y, int width, int height) {
   w.entryUnit = uiLabel(p, uiFontKey, UI_ORANGE, x + width - 46, y + height - 12, 44);
 }
 
-lv_obj_t *messageBox(lv_obj_t *p, int x, int y, int width, int height, const char *title) {
-  lv_obj_t *box = lv_msgbox_create(p);
-  lv_obj_set_align(box, LV_ALIGN_TOP_LEFT);  // the msgbox centres itself
-  lv_obj_set_pos(box, x, y);
-  lv_obj_set_size(box, width, height);
-  lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(box, uiColor(UI_POP_BG), 0);
-  lv_obj_set_style_pad_all(box, 4, 0);
-  lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_t *label = lv_msgbox_add_title(box, title);
-  lv_obj_set_style_text_font(label, &uiFontKey, 0);
-  lv_obj_set_style_text_color(label, uiColor(UI_WHITE), 0);
-  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_flex_grow(label, 1);
-  lv_obj_t *header = lv_msgbox_get_header(box);
-  lv_obj_set_size(header, width - 8, 22);
-  lv_obj_set_style_bg_opa(header, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(header, uiColor(UI_POP_TITLE), 0);
-  lv_obj_set_style_pad_top(header, 1, 0);
-  return box;
-}
-
 void buildBfo(lv_obj_t *p, const UiState &s) {
   UiRect box = bfoDialog(s.isVertical);
   memset(w.keys, 0, sizeof(w.keys));
-  messageBox(p, box.x, box.y, box.w, box.h, "BFO");
-  entryField(p, box.x + 4, box.y + 30, box.w - 8, 48);
-  w.received = uiLabel(p, uiFontSmall, UI_GREY, box.x + 4, box.y + 92, box.w - 8);
-  lv_obj_set_style_bg_opa(w.received, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(w.received, uiColor(UI_BG), 0);
+  uiWindow(p, box.x, box.y, box.w, box.h);
+  uiLabel(p, uiFontLarge, UI_ORANGE, box.x + 12, box.y + 48, 60, UI_LEFT, "BFO");
+  w.entry = frequencyLabel(p, box.x + 70, box.x + box.w - 48, box.y + 52);
+  w.entryUnit = uiLabel(p, uiFontKey, UI_WHITE, box.x + box.w - 42, box.y + 50, 30);
+  w.scale = lv_slider_create(p);  // the offset, from the centre
+  lv_obj_set_pos(w.scale, box.x + 16, box.y + 60);
+  lv_obj_set_size(w.scale, box.w - 32, 8);
+  lv_slider_set_mode(w.scale, LV_SLIDER_MODE_SYMMETRICAL);
+  lv_slider_set_range(w.scale, -999, 999);
+  lv_obj_set_style_bg_opa(w.scale, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(w.scale, uiColor(UI_DIVIDER), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(w.scale, LV_OPA_COVER, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(w.scale, uiColor(UI_ORANGE), LV_PART_INDICATOR);
+  uiRect(p, box.x + box.w / 2, box.y + 56, 1, 16, UI_WHITE);
+  uiLabel(p, uiFontGlcd, UI_GREY, box.x + 16, box.y + 82, 40, UI_LEFT, "-999");
+  uiLabel(p, uiFontGlcd, UI_GREY, box.x + box.w - 56, box.y + 82, 40, UI_RIGHT, "+999");
+  w.received = uiLabel(p, uiFontSmall, UI_GREY, box.x + 60, box.y + 90, box.w - 120, UI_CENTER);
 }
 
 void updateBfo(lv_obj_t *p, const UiState &s) {
@@ -441,6 +427,7 @@ void updateBfo(lv_obj_t *p, const UiState &s) {
   snprintf(offset, sizeof(offset), "%d", s.manualBfoHz);
   uiSetText(w.entry, offset);
   uiSetText(w.entryUnit, "Hz");
+  if (lv_slider_get_value(w.scale) != s.manualBfoHz) lv_slider_set_value(w.scale, s.manualBfoHz, LV_ANIM_OFF);
   formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
   snprintf(received, sizeof(received), "RX %s", frequency);
   uiSetText(w.received, received);
@@ -477,23 +464,29 @@ const char *listTitle(uint8_t layout) {
     case LAYOUT_HAM_BANDS: return "HAM RADIO BAND";
     case LAYOUT_BANDS: return "BAND";
     case LAYOUT_MODES: return "MODE";
-    case LAYOUT_BANDWIDTH_AM: return "AM WIDTH in kHz";
-    case LAYOUT_BANDWIDTH_FM: return "FM WIDTH in kHz";
-    case LAYOUT_BANDWIDTH_SSB: return "SSB WIDTH in kHz";
-    case LAYOUT_STEP_AM: return "AM CH STEP";
-    case LAYOUT_STEP_FM: return "FM CH STEP";
   }
   return "";
 }
+
+// The WIDTH and STEP windows show the setting's name and value, as the FT-710's popups do
+bool isValueList(uint8_t layout) { return layout >= LAYOUT_BANDWIDTH_SSB && layout <= LAYOUT_STEP_FM; }
 
 void buildList(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical;
   bool isBandList = s.layout == LAYOUT_BANDS || s.layout == LAYOUT_HAM_BANDS;
   bool hasTopKeys = s.layout == LAYOUT_BANDS && !v;  // CB and GEN, top right
-  if (isBandList) uiRect(p, 0, 46, screenWidth(s), screenHeight(s) - 46, UI_POP_BG);
-  else uiRect(p, v ? 8 : 20, 62, v ? 224 : 280, v ? 240 : 176, UI_POP_BG);
-  uiTitleBar(p, isBandList ? 4 : v ? 12 : 24, isBandList ? 50 : 66,
-             hasTopKeys ? 232 : isBandList ? screenWidth(s) - 8 : v ? 216 : 272, 22, listTitle(s.layout));
+  if (isValueList(s.layout)) {
+    int x = v ? 8 : 16, width = v ? 224 : 288;
+    uiWindow(p, x, 62, width, v ? 240 : 176);
+    const char *name = s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM ? "STEP" : "WIDTH";
+    uiLabel(p, uiFontLarge, UI_ORANGE, x + 12, 87, 90, UI_LEFT, name);
+    w.title = uiLabel(p, uiFontLarge, UI_WHITE, x + 110, 87, width - 122, UI_RIGHT);  // the value
+  } else {
+    if (isBandList) uiRect(p, 0, 46, screenWidth(s), screenHeight(s) - 46, UI_POP_BG);
+    else uiRect(p, v ? 8 : 20, 62, v ? 224 : 280, v ? 240 : 176, UI_POP_BG);
+    uiTitleBar(p, isBandList ? 4 : v ? 12 : 24, isBandList ? 50 : 66,
+               hasTopKeys ? 232 : isBandList ? screenWidth(s) - 8 : v ? 216 : 272, 22, listTitle(s.layout));
+  }
   w.frequency = frequencyLabel(p, v || hasTopKeys ? 0 : 80, v || hasTopKeys ? 233 : 313, 43);
   // BAND and HAM keys start too high for the badges
   if (!isBandList) {
@@ -511,6 +504,13 @@ void updateList(lv_obj_t *p, const UiState &s) {
     uiSetText(w.band, s.bandName);
     uiSetText(w.mode, s.modeName);
     uiSetText(w.unit, unit);
+  }
+  if (isValueList(s.layout)) {
+    char value[16];
+    if (s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM)
+      snprintf(value, sizeof(value), "%ukHz", s.mode == MODE_FM ? s.stepKHz10 * 10 : s.stepKHz10);
+    else snprintf(value, sizeof(value), atof(s.bandwidthName) > 0 ? "%skHz" : "%s", s.bandwidthName);
+    uiSetText(w.title, value);
   }
   updateKeys(p, s, s.layout);
 }
@@ -698,7 +698,9 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
 
 void buildDialog(lv_obj_t *p, const UiState &s) {
   static const char *const TITLES[] = {"", "MENU CLEAR?", "DEFAULT MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
-  messageBox(p, s.isVertical ? 0 : 40, 40, 240, 120, TITLES[s.dialog]);
+  int x = s.isVertical ? 0 : 40;
+  uiWindow(p, x, 40, 240, 120);
+  uiLabel(p, uiFontKey, UI_WHITE, x, 74, 240, UI_CENTER, TITLES[s.dialog]);
 }
 
 // ---------------------------------------------------------------------------------------- scope
@@ -1079,7 +1081,8 @@ void render(const UiState &s) {
 
   // FM and the preset mode move the widgets of the main pages
   uint64_t wanted = s.screen | s.layout << 8 | s.dialog << 16 | uint32_t(s.isBatteryShown) << 20 | uint32_t(s.isVertical) << 21 |
-                    uint32_t(s.isSaverBlank) << 22 | uint64_t(s.repaintSeq) << 32;
+                    uint32_t(s.isSaverBlank) << 22 |
+                    uint32_t(s.theme) << 25 | uint64_t(s.repaintSeq) << 32;
   if (isPage(s.screen)) wanted |= uint32_t(s.mode == MODE_FM) << 23 | uint32_t(s.isFmPresetMode) << 24;
   bool full = wanted != shown;
   if (full) {
@@ -1093,6 +1096,8 @@ void render(const UiState &s) {
       lv_display_enable_invalidation(display, false);
       lv_obj_clean(screen);
       memset(&w, 0, sizeof(w));
+      uiSetTheme(s.theme);  // with nothing left that uses the old styles
+      lv_obj_set_style_bg_color(screen, uiColor(UI_BG), 0);
       tft.setRotation(s.isVertical ? 0 : 1);
       lv_display_set_resolution(display, screenWidth(s), screenHeight(s));
     }

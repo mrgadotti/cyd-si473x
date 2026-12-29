@@ -34,6 +34,7 @@ struct {
   lv_obj_t *rssi, *snr, *span, *speed, *hold, *chart, *top, *from, *middle, *keys;
   lv_chart_series_t *rssiSeries, *snrSeries;
   UiNeedle meter;
+  UiPopup popup;
   uint32_t plotted;
   int plottedSpan;
 } w;
@@ -151,7 +152,7 @@ void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
   buildMeter(p, width, v);
 
   lv_label_set_text(uiBadge(p, 2, 94, 48, 17, UI_BADGE_GREY), "VFO-A");
-  w.mode = uiBadge(p, 54, 94, 44, 17, UI_DX_RED);
+  w.mode = uiBadge(p, 54, 94, 44, 17, UI_DX_BADGE);
   w.name = uiLabel(p, uiFontSmall, UI_GREY, v ? 102 : 120, v ? 107 : 89, v ? 136 : 80, v ? UI_RIGHT : UI_CENTER);
   w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, v ? 2 : 128, v ? 140 : 119, v ? 234 : 158, UI_RIGHT);
   w.mark = uiRect(p, 0, v ? 142 : 121, 16, 2, UI_ORANGE);
@@ -173,6 +174,7 @@ void rssiScreenBuild(lv_obj_t *p, const UiState &s) {
   w.hold = uiLabel(p, uiFontSmall, UI_DX_RED, v ? 196 : 216, infoY, 40);
   buildChart(p, chartY, width, chartH);
   buildSoftKeys(p, s);
+  w.popup = uiPopup(p, 0, boxY, width, 30);  // over the status boxes
   w.plottedSpan = -1;
 }
 
@@ -201,14 +203,8 @@ void rssiScreenUpdate(const UiState &s) {
     formatFrequency(recall, s.recallFrequency, s.recallBandType, s.recallMode, 0);
     snprintf(text, sizeof(text), "RCL %s", recall);
   }
-  // the encoder may be on a setting: show it in place of the recall
-  if (s.adjust) {
-    char value[12];
-    const char *name = formatAdjust(value, s);
-    snprintf(text, sizeof(text), "%s %s", name, value);
-  }
   uiSetText(w.recall, text);
-  uiSetTextColor(w.recall, s.adjust ? UI_ORANGE : UI_GREY);
+  showAdjust(w.popup, s);
 
   char value[12];
   formatAttenuator(value, s);

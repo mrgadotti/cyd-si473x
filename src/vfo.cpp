@@ -7,6 +7,7 @@
 #include "control.h"
 #include "radio.h"
 #include "storage.h"
+#include "ui_theme.h"
 
 static const char *const NVS_NAME = "radio";
 static Vfo bandStack[64][STACK_BEHIND]; // by band index
@@ -123,6 +124,28 @@ void forgetVfos()  {
   g_isVfoB = false;
   g_isCbOn = false;
   g_cbGrid = CB_40;
+  g_theme = THEME_YAESU;
+}
+
+//=======================================================================================
+void loadTheme()  {
+  //=======================================================================================
+  // apart from loadVfos(): the splash is drawn with it
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  g_theme = preferences.getUChar("theme", THEME_YAESU);
+  preferences.end();
+  if (g_theme >= THEME_COUNT) g_theme = THEME_YAESU;
+}
+
+//=======================================================================================
+void setTheme(uint8_t theme)  {
+  //=======================================================================================
+  g_theme = theme;
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  preferences.putUChar("theme", theme);
+  preferences.end();
 }
 
 //=======================================================================================

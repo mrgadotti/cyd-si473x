@@ -48,6 +48,8 @@ Guidance for coding agents. README.md is the user documentation. This file lists
 - **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
   src/display_rssi.cpp, src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_` state, except the scope
   arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.
+- **Colours:** only the `UI_` names of include/ui_theme.h, which read the theme in use (`g_palette`): evaluate them on the
+  display task, never in a static initialiser. A new colour needs a value in every palette.
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
 - **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding

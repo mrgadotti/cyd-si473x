@@ -9,6 +9,7 @@ namespace {
 
 struct {
   UiNeedle meter;
+  UiPopup popup;
   lv_obj_t *vfo, *vfoOther, *mode, *name, *frequency, *mark, *unit, *modeB, *frequencyB, *value[4], *filter, *info, *rssi, *snr;
 } w;
 
@@ -26,14 +27,14 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   // the active VFO: badges beside (landscape) or over (portrait) the large frequency
   int rightX = v ? 208 : 206, baseline = v ? 141 : 123;
   w.vfo = uiBadge(p, 2, 94, 44, 15, UI_BADGE_GREY);
-  w.mode = uiBadge(p, v ? 50 : 2, v ? 94 : 110, 44, 15, UI_DX_RED);
+  w.mode = uiBadge(p, v ? 50 : 2, v ? 94 : 110, 44, 15, UI_DX_BADGE);
   w.frequency = uiLabel(p, uiFontFreqNew, UI_WHITE, rightX - 158, baseline, 158, UI_RIGHT);
   w.mark = uiRect(p, 0, baseline + 2, 16, 2, UI_ORANGE);
   w.unit = uiLabel(p, uiFontSmall, UI_GREY, rightX + 2, baseline, 28);
 
   // the other one, which A/B brings
   w.vfoOther = uiBadge(p, v ? 2 : 232, v ? 147 : 94, 42, 15, UI_BADGE_GREY);
-  w.modeB = uiBadge(p, v ? 48 : 276, v ? 147 : 94, v ? 40 : 42, 15, UI_DX_RED);
+  w.modeB = uiBadge(p, v ? 48 : 276, v ? 147 : 94, v ? 40 : 42, 15, UI_DX_BADGE);
   w.frequencyB = uiLabel(p, v ? uiFontLarge : uiFontKey, UI_GREY, v ? 92 : 230, v ? 162 : 123, v ? 116 : 88, UI_RIGHT);
 
   static const char *const CAPTIONS[] = {"ATT", "AGC", "WIDTH", "STEP"};
@@ -41,6 +42,7 @@ void newScreenBuild(lv_obj_t *p, const UiState &s) {
   for (int i = 0; i < 4; i++) w.value[i] = uiStatusBox(p, i * boxW, boxY, boxW - 1, CAPTIONS[i]);
   w.filter = uiFilter(p, v ? 120 : 202, v ? 201 : 128, 118, 30);
   w.info = uiLabel(p, uiFontSmall, UI_ORANGE, 2, v ? 221 : 171, v ? 116 : 316);
+  w.popup = uiPopup(p, 0, v ? 168 : 128, width, 30);  // last: over the status boxes
 }
 
 void newScreenUpdate(lv_obj_t *p, const UiState &s) {
@@ -84,12 +86,10 @@ void newScreenUpdate(lv_obj_t *p, const UiState &s) {
   snprintf(text, sizeof(text), "SNR %u", s.snr);
   uiSetText(w.snr, text);
 
-  // what the encoder is on, the seek, or the manual BFO
+  showAdjust(w.popup, s);
+  // the seek or the manual BFO
   text[0] = 0;
-  if (s.adjust) {
-    const char *name = formatAdjust(value, s);
-    snprintf(text, sizeof(text), "%s %s", name, value);
-  } else if (s.seek) strcpy(text, "SEEK");
+  if (s.seek) strcpy(text, "SEEK");
   else if (isSsbMode(s.mode) && s.manualBfoHz) snprintf(text, sizeof(text), "BFO %+d Hz", s.manualBfoHz);
   uiSetText(w.info, text);
 

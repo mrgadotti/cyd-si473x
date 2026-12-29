@@ -38,6 +38,8 @@ void copyVfo();
 void stepBandStack();
 void rememberScreen();
 void loadVfos();
+void loadTheme();
+void setTheme(uint8_t theme);
 void forgetVfos();
 void setCbGrid(uint8_t grid);
 bool isCbChannelMode();

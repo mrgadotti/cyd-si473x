@@ -6,6 +6,7 @@
 #include "radio.h"
 #include "web_radio.h"
 #include "ui_buttons.h"
+#include "ui_theme.h"
 #include "ui_memo.h"
 #include "ui_scan.h"
 
@@ -241,6 +242,7 @@ static void fillSetupRows(UiState &s) {
     case 1:
       checkbox(0, "RDS only FM button", !g_isRdsAlwaysOn);
       checkbox(1, "Memory in preset", g_isMemoryInPresetsEnabled);
+      strcpy(item(2, "Theme"), THEME_NAMES[g_theme]);
       break;
     case 2:
       checkbox(0, "Screen saver", g_isScreenSaverEnabled);
@@ -312,6 +314,7 @@ void publish() {
   s.layout = currentLayout(s);
   s.dialog = g_dialog;
   s.isVertical = g_isScreenVertical and s.screen != SCREEN_CALIBRATE;
+  s.theme = g_theme;
   s.calibrationStep = max<int>(g_calibrationStep, 0);
   s.repaintSeq = g_repaintSeq;
   fillKeys(s);

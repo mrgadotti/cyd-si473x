@@ -117,6 +117,7 @@ bool  g_isScanAutoScaleEnabled;
 int  g_scanScaleCode;
 bool g_isScanAccurate;
 bool g_isScreenVertical;
+uint8_t g_theme;
 bool g_isBrightnessControlDisabled;
 uint16_t g_optionFlags;
 bool g_isRdsAlwaysOn;

@@ -1,11 +1,13 @@
 #include <Arduino.h>
 #include "ui_widgets.h"
 
+const UiPalette *g_palette = &UI_PALETTES[THEME_YAESU];
+
 namespace {
 
 const int SCOPE_GRID_PX = 30;
 
-lv_style_t keyStyle, keyPressedStyle, keyEncoderStyle, popStyle, popSelectedStyle;
+lv_style_t keyStyle, keyPressedStyle, keyEncoderStyle, popStyle, popSelectedStyle, tabStyle, tabSelectedStyle;
 
 void setGradient(lv_style_t &style, uint16_t top, uint16_t bottom) {
   lv_style_set_bg_opa(&style, LV_OPA_COVER);
@@ -125,25 +127,39 @@ lv_color_t uiColor(uint16_t c) {
 }
 
 void uiWidgetsInit() {
-  lv_style_init(&keyStyle);
+  // reset, not init: a theme change sets them again
+  for (lv_style_t *style : {&keyStyle, &keyPressedStyle, &keyEncoderStyle, &popStyle, &popSelectedStyle, &tabStyle,
+                            &tabSelectedStyle})
+    lv_style_reset(style);
   setGradient(keyStyle, UI_KEY_TOP, UI_KEY_BOT);
   lv_style_set_border_color(&keyStyle, uiColor(UI_DIVIDER));
   lv_style_set_border_width(&keyStyle, 1);
   lv_style_set_border_side(&keyStyle, LV_BORDER_SIDE_RIGHT);
-  lv_style_init(&keyPressedStyle);
   setGradient(keyPressedStyle, UI_PRESS_TOP, UI_PRESS_BOT);
-  lv_style_init(&keyEncoderStyle);
   lv_style_set_outline_color(&keyEncoderStyle, uiColor(UI_ORANGE));
   lv_style_set_outline_width(&keyEncoderStyle, 1);
   lv_style_set_outline_pad(&keyEncoderStyle, -2);
-  lv_style_init(&popStyle);
   setGradient(popStyle, UI_POP_KEY_TOP, UI_POP_KEY_BOT);
+  lv_style_set_text_color(&popStyle, uiColor(UI_POP_KEY_TEXT));
   lv_style_set_border_color(&popStyle, uiColor(UI_POP_EDGE));
   lv_style_set_border_width(&popStyle, 1);
-  lv_style_init(&popSelectedStyle);
   setGradient(popSelectedStyle, UI_POP_SEL, UI_POP_SEL);
+  lv_style_set_text_color(&popSelectedStyle, uiColor(UI_WHITE));
   lv_style_set_border_color(&popSelectedStyle, uiColor(UI_POP_SEL_EDGE));
   lv_style_set_border_width(&popSelectedStyle, 2);
+  setGradient(tabStyle, UI_KEY_MID, UI_KEY_MID);
+  lv_style_set_text_color(&tabStyle, uiColor(UI_WHITE));
+  lv_style_set_border_color(&tabStyle, uiColor(UI_DIM));
+  lv_style_set_border_width(&tabStyle, 1);
+  setGradient(tabSelectedStyle, UI_TAB_SEL, UI_TAB_SEL);
+  lv_style_set_text_color(&tabSelectedStyle, uiColor(UI_TAB_SEL_TEXT));
+}
+
+void uiSetTheme(uint8_t theme) {
+  const UiPalette *palette = &UI_PALETTES[theme < THEME_COUNT ? theme : THEME_YAESU];
+  if (palette == g_palette) return;
+  g_palette = palette;
+  uiWidgetsInit();
 }
 
 int uiTextWidth(const char *text, const lv_font_t &font) {
@@ -255,12 +271,12 @@ void uiSetKey(UiKeyWidget &key, const char *label, const char *value, UiKeyState
   }
 }
 
-UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h) {
+UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTab) {
   lv_obj_t *button = lv_button_create(parent);
   lv_obj_set_pos(button, x, y);
   lv_obj_set_size(button, w, h);
-  lv_obj_add_style(button, &popStyle, 0);
-  lv_obj_add_style(button, &popSelectedStyle, LV_STATE_CHECKED);
+  lv_obj_add_style(button, isTab ? &tabStyle : &popStyle, 0);
+  lv_obj_add_style(button, isTab ? &tabSelectedStyle : &popSelectedStyle, LV_STATE_CHECKED);
   lv_obj_t *label = lv_label_create(button);
   lv_obj_center(label);
   return {button, label, nullptr};
@@ -271,7 +287,46 @@ void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected) {
   const lv_font_t *font = uiTextWidth(label, uiFontLarge) > lv_obj_get_style_width(key.button, LV_PART_MAIN) - 8 ? &uiFontKey : &uiFontLarge;
   if (lv_obj_get_style_text_font(key.caption, LV_PART_MAIN) != font) lv_obj_set_style_text_font(key.caption, font, 0);
   uiSetText(key.caption, label);
-  uiSetTextColor(key.caption, selected ? UI_WHITE : UI_BG);
+}
+
+lv_obj_t *uiWindow(lv_obj_t *parent, int x, int y, int w, int h) {
+  lv_obj_t *box = uiRect(parent, x, y, w, h, UI_WIN_BG);
+  lv_obj_set_style_radius(box, 6, 0);
+  lv_obj_set_style_border_width(box, 2, 0);
+  lv_obj_set_style_border_color(box, uiColor(UI_WIN_EDGE), 0);
+  return box;
+}
+
+UiPopup uiPopup(lv_obj_t *parent, int x, int y, int w, int h) {
+  UiPopup p;
+  p.box = uiWindow(parent, x, y, w, h);
+  int middle = (h - 4) / 2;  // inside the 2 px frame
+  p.name = uiLabel(p.box, uiFontKey, UI_ORANGE, 6, middle + 6, 76);
+  p.value = uiLabel(p.box, uiFontLarge, UI_WHITE, 88, middle + 8, 56, UI_RIGHT);
+  p.bar = lv_slider_create(p.box);
+  lv_obj_set_pos(p.bar, 152, middle - 4);
+  lv_obj_set_size(p.bar, w - 152 - 30, 8);
+  lv_obj_set_style_border_width(p.bar, 1, LV_PART_MAIN);
+  lv_obj_set_style_border_color(p.bar, uiColor(UI_DIM), LV_PART_MAIN);
+  lv_obj_set_style_pad_all(p.bar, 1, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(p.bar, LV_OPA_COVER, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(p.bar, uiColor(UI_ORANGE), LV_PART_INDICATOR);
+  // the knob mark: a slot with a dot at its top
+  lv_obj_t *slot = uiBox(p.box, w - 23, middle - 9, 12, 18);
+  lv_obj_set_style_radius(slot, 6, 0);
+  lv_obj_set_style_border_width(slot, 1, 0);
+  lv_obj_set_style_border_color(slot, uiColor(UI_WHITE), 0);
+  lv_obj_set_style_radius(uiRect(slot, 1, 1, 8, 8, UI_ORANGE), 4, 0);
+  uiSetShown(p.box, false);
+  return p;
+}
+
+void uiSetPopup(UiPopup &p, const char *name, const char *value, int percent) {
+  uiSetShown(p.box, name);
+  if (!name) return;
+  uiSetText(p.name, name);
+  uiSetText(p.value, value);
+  if (lv_slider_get_value(p.bar) != percent) lv_slider_set_value(p.bar, percent, LV_ANIM_OFF);
 }
 
 lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *title) {
@@ -307,7 +362,7 @@ void uiSMeter(lv_obj_t *parent, UiMeter &meter, int y) {
   for (int i = 0; i < 16; i++) {
     int left = i == 0 ? 15 : i < 9 ? 20 + i * 12 : i < 15 ? 128 + (i - 9) * 16 : 224;
     int width = i == 0 ? 15 : i < 9 ? 10 : i < 15 ? 14 : 3;
-    uint16_t color = i == 0 || i == 15 ? UI_RED : i < 9 ? UI_WHITE : UI_SCALE_HI;
+    uint16_t color = i == 0 || i == 15 ? UI_METER_END : i < 9 ? UI_METER : UI_SCALE_HI;
     meter.segments[i] = uiRect(parent, left, y + 38, width, 6, color);
     lv_obj_add_flag(meter.segments[i], LV_OBJ_FLAG_HIDDEN);
   }
@@ -404,7 +459,7 @@ void uiNeedleMeter(lv_obj_t *parent, UiNeedle &meter, int w, int h, int apexY, i
     lv_obj_set_style_text_color(scale, uiColor(color), LV_PART_INDICATOR);
     lv_obj_set_style_pad_radial(scale, -1, LV_PART_INDICATOR);
   };
-  arc(S9_ANGLE, LAST_ANGLE, 7, DB_TEXT, UI_DX_BLUE);
+  arc(S9_ANGLE, LAST_ANGLE, 7, DB_TEXT, UI_DX_HI);
   arc(FIRST_ANGLE, S9_ANGLE, 10, S_TEXT, UI_WHITE);
   meter.line = lv_line_create(panel);
   lv_obj_set_style_line_color(meter.line, uiColor(UI_DX_RED), 0);
@@ -429,6 +484,6 @@ void uiSetNeedle(UiNeedle &meter, int barPixels, bool isSlow) {
 
 lv_obj_t *uiStatusBox(lv_obj_t *parent, int x, int y, int w, const char *caption) {
   lv_obj_t *box = uiRect(parent, x, y, w, 30, UI_DX_BOX);
-  uiLabel(box, uiFontSmall, UI_DX_RED, 0, 11, w, UI_CENTER, caption);
+  uiLabel(box, uiFontSmall, UI_DX_CAPTION, 0, 11, w, UI_CENTER, caption);
   return uiLabel(box, uiFontKey, UI_WHITE, 0, 27, w, UI_CENTER);
 }

@@ -16,6 +16,9 @@ const int UI_NO_BFO = -32768;
 struct UiKeyWidget {
   lv_obj_t *button, *caption, *value;
 };
+struct UiPopup {  // adjust popup, after the FT-710's
+  lv_obj_t *box, *name, *value, *bar;
+};
 struct UiMeter {
   lv_obj_t *segments[16];
   int lit;
@@ -41,6 +44,7 @@ struct UiScopeColumn {
 
 lv_color_t uiColor(uint16_t rgb565);
 void uiWidgetsInit();  // the shared styles
+void uiSetTheme(uint8_t theme);  // UiTheme; widgets already made keep their colours: rebuild them
 int uiTextWidth(const char *text, const lv_font_t &font);
 
 lv_obj_t *uiBox(lv_obj_t *parent, int x, int y, int w, int h);  // plain object, transparent
@@ -60,11 +64,17 @@ void uiSetShown(lv_obj_t *obj, bool isShown);
 // Dark key of the pages. isTwoLine: orange caption over a value
 UiKeyWidget uiKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTwoLine);
 void uiSetKey(UiKeyWidget &key, const char *label, const char *value, UiKeyState state);
-// Light key of lists, keypad and dialogs
-UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h);
+// Light key of lists and keypad; isTab: flat dark key of the windows below
+UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTab = false);
 void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected);
 
 lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *title);  // returns the label
+
+// Dark window with a light rounded frame, after the FT-710's popups
+lv_obj_t *uiWindow(lv_obj_t *parent, int x, int y, int w, int h);
+// One row in such a window: name, value, level bar and knob mark. Hidden until uiSetPopup() gets a name
+UiPopup uiPopup(lv_obj_t *parent, int x, int y, int w, int h);
+void uiSetPopup(UiPopup &popup, const char *name, const char *value, int percent);  // name nullptr: hide
 
 // FT-710 style S-meter: two lv_scale and the bar segments
 void uiSMeter(lv_obj_t *parent, UiMeter &meter, int y);

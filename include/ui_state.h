@@ -39,6 +39,7 @@ struct UiState {
   uint32_t screenSeq;        // bumped when what a touch would hit changes
   uint8_t  screen, layout, dialog;
   bool     isVertical;
+  uint8_t  theme;            // UiTheme
   uint16_t repaintSeq;       // bumped to force a full repaint
   // keys of the layout: bits are button ids
   uint32_t blockedKeys, onKeys, encoderKeys;

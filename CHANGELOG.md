@@ -9,6 +9,11 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Added
 
+- SETUP "Theme" (page USAGE): YAESU (the look so far, default) or ICOM (the colours of the Icom IC-7300), on every
+  screen and dialog. Applies at once and is kept in NVS.
+- The adjust popups and dialogs follow the Yaesu FT-710: AF, SQL, ATT and DIMMER open a framed one-row popup with a
+  level bar; BFO, WIDTH, STEP and the confirmations are dark framed windows, with the offset on a scale in BFO and the
+  current value in the WIDTH and STEP headers. The confirmation keys read OK and CANCEL.
 - Web page to control the radio, edit the memory bank, configure Wi-Fi, and download and import the stations and the
   settings as JSON files; for phones and computers, with dark and light themes. Changes show on the radio screen, and the
   page follows the radio.

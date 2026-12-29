@@ -37,7 +37,7 @@
 #define LV_USE_LABEL 1
 #define LV_USE_LINE 1
 #define LV_USE_LIST 1
-#define LV_USE_MSGBOX 1
+#define LV_USE_MSGBOX 0
 #define LV_USE_SCALE 1
 #define LV_USE_SLIDER 1
 #define LV_USE_ANIMIMG 0
@@ -65,7 +65,7 @@
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_SIMPLE 0
 #define LV_USE_THEME_MONO 0
-#define LV_USE_FLEX 1  // list and msgbox
+#define LV_USE_FLEX 1  // list
 #define LV_USE_GRID 0
 
 // the fonts are the project's own (src/ui_fonts.cpp)

@@ -100,6 +100,7 @@ void setup() {
 
   int16_t si4735Addr = g_si4735.getDeviceI2CAddress(PIN_SI4735_RESET);
   beep(1, 200);
+  loadTheme();
   displayStart(); // before the first publish()
   g_touch.begin();
 

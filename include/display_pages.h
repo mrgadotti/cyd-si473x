@@ -19,6 +19,8 @@ const char *formatReadout(char (&text)[16], const UiState &state);
 void pageKeys(lv_obj_t *parent, const UiState &state, uint8_t layout);
 // Value of the setting the encoder is on (state.adjust); returns its name
 const char *formatAdjust(char (&value)[12], const UiState &state);
+// Shows that setting in the popup, or hides it
+void showAdjust(UiPopup &popup, const UiState &state);
 
 // RSSI screen
 // The full width needle S-meter of the RSSI and NEW screens: 74 px high at the top

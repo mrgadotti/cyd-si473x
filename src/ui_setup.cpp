@@ -8,6 +8,7 @@
 #include "ui_buttons.h"
 #include "net.h"
 #include "web_radio.h"
+#include "ui_theme.h"
 
 //=======================================================================================
 void showStatusScreen() {
@@ -148,12 +149,13 @@ void resetSetupToDefaults() {
   netSetEnabled(false);
   g_isCbOn = false;
   setCbGrid(CB_40);
+  setTheme(THEME_YAESU);
   applyExtendedFm();
   saveSettings();
 }
 
 //=======================================================================================
-// Factory reset and default memories erase data: the next boot does it, after a YES
+// Factory reset and default memories erase data: the next boot does it, after an OK
 static void rebootToErase(uint8_t dialog) {
   //=======================================================================================
   waitForTouchRelease();
@@ -197,6 +199,9 @@ void toggleSetupItem(int row) {
           g_isMemoryInPresetsEnabled = !g_isMemoryInPresetsEnabled;
           loadPresets();
           sortPresets();
+          break;
+        case 2:
+          setTheme((g_theme + 1) % THEME_COUNT);
           break;
       }
       break;

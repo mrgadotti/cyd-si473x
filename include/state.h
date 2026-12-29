@@ -214,6 +214,7 @@ extern bool g_isScanAutoScaleEnabled;
 extern int g_scanScaleCode;
 extern bool g_isScanAccurate;
 extern bool g_isScreenVertical;
+extern uint8_t g_theme;            // UiTheme, kept in NVS
 extern bool g_isBrightnessControlDisabled;
 extern uint16_t g_optionFlags;
 extern bool g_isRdsAlwaysOn;
