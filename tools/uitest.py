@@ -96,7 +96,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_SECOND, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_THIRD = 2, 5, 6, 12  # UiScreen in include/ui_state.h
-WIFI_PAGE, NAME_PAGE, RESET_PAGE, BATTERY_PAGE = 9, 10, 11, 12  # last SETUP pages: Wi-Fi; address; resets; battery
+WIFI_PAGE, NAME_PAGE, BATTERY_PAGE, RESET_PAGE = 9, 10, 11, 12  # last SETUP pages: Wi-Fi; address; battery; resets
 DIALOG_ROTATE = 6  # UiDialog: Vertical screen, the one dialog whose OK erases nothing
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE

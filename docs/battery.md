@@ -9,7 +9,7 @@ above 3.0 V are not usable: choose the divider for the highest voltage of the ba
 | 2 cells (8.4 V)   | 330k / 100k            | 4.3   |
 | 3 cells (12.6 V)  | 470k / 100k            | 5.7   |
 
-Set it up once, on **SETUP 13 BATTERY**:
+Set it up once, on **SETUP 12 BATTERY**:
 
 1. **Battery type**: `1 CELL` (0-100 % over 3.30-4.15 V), `2 CELLS` (6.60-8.30 V), `3 CELLS` (9.90-12.45 V) or `CUSTOM`
    (an external supply: volts only, no percent and no low battery beep).

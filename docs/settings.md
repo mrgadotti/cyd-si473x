@@ -44,8 +44,8 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | 9 STEPS/ANT | MW seek step 9/10 kHz, FM seek step 100/200/50 kHz, Tune accel. MED/HIGH/OFF/LOW, Ant switch |
 | 10 WI-FI | Wi-Fi on or off, the network name and password, and the status window ([Web page](web-page.md#web-page)) |
 | 11 WI-FI NAME | The radio's `.local` address ([Web page](web-page.md#web-page)) |
-| 12 | Default memories, Reset to factory (both ask for a YES, then reboot) |
-| 13 BATTERY | Battery type, Set voltage, Default ratio ([Battery](battery.md#battery)) |
+| 12 BATTERY | Battery type, Set voltage, Default ratio ([Battery](battery.md#battery)) |
+| 13 | Default memories, Reset to factory (both ask for a YES, then reboot) |
 
 To set an antenna capacitor, tap its row and turn the encoder (AUTO, then 1 to 6143); the title shows RSSI and SNR
 meanwhile. Tap the row again to give the encoder back to the pages. On FM the **MODE** key, on the main page and on the

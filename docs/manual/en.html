@@ -497,8 +497,8 @@ applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
   <tr><td>9 STEPS/ANT</td><td>MW seek step (9 or 10 kHz), FM seek step (100, 200 or 50 kHz), Tune accel. (MED, HIGH, OFF or LOW), Ant switch</td></tr>
   <tr><td>10 WI-FI</td><td>Wi-Fi on or off, the stored network (SSID and Password, which open a keyboard), and Status (the status window). See section 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>The radio's name on the network, as <i>name.local</i>. See section 10.</td></tr>
-  <tr><td>12 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
-  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS or CUSTOM, which shows volts only), Set voltage (type the voltage a multimeter shows on the battery now; the radio computes the divider ratio), Default ratio (back to 2.0). The pin must never see more than 3.3 V.</td></tr>
+  <tr><td>12 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS or CUSTOM, which shows volts only), Set voltage (type the voltage a multimeter shows on the battery now; the radio computes the divider ratio), Default ratio (back to 2.0). The pin must never see more than 3.3 V.</td></tr>
+  <tr><td>13 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
 </table>
 
 <h2>The pages on screen</h2>
@@ -514,7 +514,7 @@ applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
   <figure><img src="img/setup-page-09.png" alt="SETUP page 9"><figcaption>9 STEPS/ANT</figcaption></figure>
   <figure><img src="img/setup-page-10-wifi.png" alt="SETUP page 10, Wi-Fi"><figcaption>10 WI-FI (the network row is masked)</figcaption></figure>
   <figure><img src="img/setup-page-11.png" alt="SETUP page 11"><figcaption>11 WI-FI NAME</figcaption></figure>
-  <figure><img src="img/setup-page-12.png" alt="SETUP page 12"><figcaption>12 RESET</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP page 12"><figcaption>13 RESET</figcaption></figure>
 </div>
 
 <h2>Theme</h2>
@@ -542,7 +542,7 @@ The result is stored and survives a factory reset. Holding the encoder switch at
 <p>The battery reaches the battery sense pin (GPIO35 on the CYD) through a resistive divider. The pin must never see more
 than 3.3 V, so choose the divider for the highest battery voltage, about 2.5 V at the pin or less. 100k / 100k suits one
 4.2 V cell (ratio 2), 330k / 100k two cells (ratio 4.3) and 470k / 100k three cells (ratio 5.7).</p>
-<p>Set it up once on SETUP page 13 BATTERY. Choose the <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS, or CUSTOM, which
+<p>Set it up once on SETUP page 12 BATTERY. Choose the <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS, or CUSTOM, which
 shows volts only. Then tap <i>Set voltage</i>, type the voltage a multimeter shows on the battery, and press OK: the radio
 computes the divider ratio from it and keeps it. <i>Default ratio</i> goes back to 2.0. Without a reading (under 0.2 V at
 the pin) a tap on <i>Set voltage</i> only beeps. Turn the readout on with <i>Battery show</i> (SETUP page 5); a tap on it
@@ -673,7 +673,7 @@ CYD: its pins and its display are different, and the build is selected separatel
   <tr><td>Touches land off target.</td><td>Calibrate the touch (SETUP page 5). Touch the four crosses.</td></tr>
   <tr><td>The radio ignores the touch and the encoder.</td><td>LOCK may be on. Hold LOCK on the second page for 5 s.</td></tr>
   <tr><td>Settings are lost after power-off.</td><td>Changes other than SETUP options are saved 10 s after the last change. Wait 10 s before switching off.</td></tr>
-  <tr><td>The memory bank is empty or shows the defaults.</td><td>A blank bank gets the built-in default memories. <i>Default memories</i> on SETUP page 12 loads them again, after a YES.</td></tr>
+  <tr><td>The memory bank is empty or shows the defaults.</td><td>A blank bank gets the built-in default memories. <i>Default memories</i> on SETUP page 13 loads them again, after a YES.</td></tr>
   <tr><td>The web page does not open.</td><td>Check that Wi-Fi is on (SETUP page 10) and that the Status window shows Connected. Use the IP address from the status window if <code>.local</code> does not resolve.</td></tr>
   <tr><td>The access point <code>si473x-setup</code> opens again.</td><td>The saved network could not be joined within 15 s, or was lost for 30 s. Check the network name and password on SETUP page 10.</td></tr>
   <tr><td>There is no clock on the main screen.</td><td>The radio has no time yet. It needs Wi-Fi joined to a network with internet access.</td></tr>

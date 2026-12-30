@@ -748,7 +748,7 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
 }
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "RESET", "BATTERY"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "BATTERY", "RESET"};
   char title[32];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch

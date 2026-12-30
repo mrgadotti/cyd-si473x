@@ -512,8 +512,8 @@ wechseln. <i>DEF</i> bedeutet den üblichen Standardwert der Firmware.</p>
   <tr><td>9 STEPS/ANT</td><td>MW seek step (9 oder 10 kHz), FM seek step (100, 200 oder 50 kHz), Tune accel. (MED, HIGH, OFF oder LOW), Ant switch</td></tr>
   <tr><td>10 WI-FI</td><td>WLAN ein oder aus, das gespeicherte Netz (SSID und Password, die eine Tastatur öffnen) und Status (das Statusfenster). Siehe Abschnitt 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>Der Name des Radios im Netz, als <i>Name.local</i>. Siehe Abschnitt 10.</td></tr>
-  <tr><td>12 RESET</td><td>Default memories und Reset to factory. Beide fragen nach einem YES und starten das Radio danach neu.</td></tr>
-  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS oder CUSTOM, das nur Volt zeigt), Set voltage (die Spannung eingeben, die ein Multimeter jetzt an der Batterie zeigt; das Radio berechnet daraus das Teilerverhältnis), Default ratio (zurück auf 2,0). Am Pin dürfen nie mehr als 3,3 V liegen.</td></tr>
+  <tr><td>12 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS oder CUSTOM, das nur Volt zeigt), Set voltage (die Spannung eingeben, die ein Multimeter jetzt an der Batterie zeigt; das Radio berechnet daraus das Teilerverhältnis), Default ratio (zurück auf 2,0). Am Pin dürfen nie mehr als 3,3 V liegen.</td></tr>
+  <tr><td>13 RESET</td><td>Default memories und Reset to factory. Beide fragen nach einem YES und starten das Radio danach neu.</td></tr>
 </table>
 
 <h2>Die Seiten auf dem Bildschirm</h2>
@@ -529,7 +529,7 @@ wechseln. <i>DEF</i> bedeutet den üblichen Standardwert der Firmware.</p>
   <figure><img src="img/setup-page-09.png" alt="SETUP Seite 9"><figcaption>9 STEPS/ANT</figcaption></figure>
   <figure><img src="img/setup-page-10-wifi.png" alt="SETUP Seite 10, WLAN"><figcaption>10 WI-FI (die Netzzeile ist unkenntlich gemacht)</figcaption></figure>
   <figure><img src="img/setup-page-11.png" alt="SETUP Seite 11"><figcaption>11 WI-FI NAME</figcaption></figure>
-  <figure><img src="img/setup-page-12.png" alt="SETUP Seite 12"><figcaption>12 RESET</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP Seite 12"><figcaption>13 RESET</figcaption></figure>
 </div>
 
 <h2>Design</h2>
@@ -559,7 +559,7 @@ Werksreset. Den Drehgeber-Schalter beim Einschalten gedrückt zu halten verwirft
 3,3 V sehen: Wählen Sie den Teiler für die höchste Batteriespannung, etwa 2,5 V am Pin oder weniger. 100k / 100k passt zu
 einer Zelle mit 4,2 V (Verhältnis 2), 330k / 100k zu zwei Zellen (Verhältnis 4,3) und 470k / 100k zu drei Zellen
 (Verhältnis 5,7).</p>
-<p>Richten Sie es einmal auf SETUP Seite 13 BATTERY ein. Wählen Sie den <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS oder
+<p>Richten Sie es einmal auf SETUP Seite 12 BATTERY ein. Wählen Sie den <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS oder
 CUSTOM, das nur Volt zeigt. Tippen Sie dann auf <i>Set voltage</i>, geben Sie die Spannung ein, die ein Multimeter an der
 Batterie zeigt, und drücken Sie OK: Das Radio berechnet daraus das Teilerverhältnis und behält es. <i>Default ratio</i>
 geht zurück auf 2,0. Ohne Messwert (unter 0,2 V am Pin) gibt ein Tippen auf <i>Set voltage</i> nur einen Piepton. Die

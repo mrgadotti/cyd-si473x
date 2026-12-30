@@ -501,8 +501,8 @@ faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor ha
   <tr><td>9 STEPS/ANT</td><td>MW seek step (9 ou 10 kHz), FM seek step (100, 200 ou 50 kHz), Tune accel. (MED, HIGH, OFF ou LOW), Ant switch</td></tr>
   <tr><td>10 WI-FI</td><td>Wi-Fi ligado ou desligado, a rede gravada (SSID e Password, que abrem um teclado) e Status (a janela de estado). Veja a seção 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>O nome do rádio na rede, como <i>nome.local</i>. Veja a seção 10.</td></tr>
-  <tr><td>12 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
-  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra só volts), Set voltage (digite a tensão que o multímetro mostra agora na bateria; o rádio calcula a razão do divisor), Default ratio (volta a 2,0). O pino nunca pode receber mais de 3,3 V.</td></tr>
+  <tr><td>12 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra só volts), Set voltage (digite a tensão que o multímetro mostra agora na bateria; o rádio calcula a razão do divisor), Default ratio (volta a 2,0). O pino nunca pode receber mais de 3,3 V.</td></tr>
+  <tr><td>13 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
 </table>
 
 <h2>As páginas na tela</h2>
@@ -518,7 +518,7 @@ faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor ha
   <figure><img src="img/setup-page-09.png" alt="SETUP página 9"><figcaption>9 STEPS/ANT</figcaption></figure>
   <figure><img src="img/setup-page-10-wifi.png" alt="SETUP página 10, Wi-Fi"><figcaption>10 WI-FI (a linha da rede está mascarada)</figcaption></figure>
   <figure><img src="img/setup-page-11.png" alt="SETUP página 11"><figcaption>11 WI-FI NAME</figcaption></figure>
-  <figure><img src="img/setup-page-12.png" alt="SETUP página 12"><figcaption>12 RESET</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP página 12"><figcaption>13 RESET</figcaption></figure>
 </div>
 
 <h2>Tema</h2>
@@ -547,7 +547,7 @@ ligação descarta a calibração.</p>
 <p>A bateria chega ao pino de leitura (GPIO35 na CYD) por um divisor resistivo. O pino nunca pode ver mais de 3,3 V, então
 escolha o divisor para a maior tensão da bateria, cerca de 2,5 V no pino ou menos. 100k / 100k serve para uma célula de
 4,2 V (razão 2), 330k / 100k para duas células (razão 4,3) e 470k / 100k para três células (razão 5,7).</p>
-<p>Ajuste uma vez na SETUP página 13 BATTERY. Escolha o <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra
+<p>Ajuste uma vez na SETUP página 12 BATTERY. Escolha o <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra
 só volts. Depois toque em <i>Set voltage</i>, digite a tensão que um multímetro mostra na bateria e pressione OK: o rádio
 calcula a razão do divisor a partir dela e a mantém. <i>Default ratio</i> volta a 2,0. Sem leitura (abaixo de 0,2 V no
 pino), tocar em <i>Set voltage</i> só emite um bipe. Ligue a indicação com <i>Battery show</i> (SETUP página 5); tocar nela
@@ -682,7 +682,7 @@ os pinos e o display são outros, e a versão é escolhida à parte. A tabela co
   <tr><td>Os toques caem fora do alvo.</td><td>Calibre o toque (SETUP página 5). Toque nas quatro cruzes.</td></tr>
   <tr><td>O rádio ignora o toque e o encoder.</td><td>O LOCK pode estar ligado. Mantenha LOCK pressionado por 5 s na segunda página.</td></tr>
   <tr><td>Os ajustes se perdem depois de desligar.</td><td>Mudanças que não são opções do SETUP são gravadas 10 s depois da última. Espere 10 s antes de desligar.</td></tr>
-  <tr><td>O banco de memórias está vazio ou mostra os padrões.</td><td>Um banco vazio recebe as memórias padrão embutidas. <i>Default memories</i> na SETUP página 12 as carrega de novo, depois de um YES.</td></tr>
+  <tr><td>O banco de memórias está vazio ou mostra os padrões.</td><td>Um banco vazio recebe as memórias padrão embutidas. <i>Default memories</i> na SETUP página 13 as carrega de novo, depois de um YES.</td></tr>
   <tr><td>A página web não abre.</td><td>Confira se o Wi-Fi está ligado (SETUP página 10) e se a janela de estado mostra Connected. Use o endereço IP da janela de estado se <code>.local</code> não resolver.</td></tr>
   <tr><td>O ponto de acesso <code>si473x-setup</code> volta a abrir.</td><td>A rede gravada não pôde ser alcançada em 15 s, ou foi perdida por 30 s. Confira o nome e a senha da rede na SETUP página 10.</td></tr>
   <tr><td>Não há relógio na tela principal.</td><td>O rádio ainda não tem a hora. Precisa estar conectado a uma rede com acesso à internet.</td></tr>
