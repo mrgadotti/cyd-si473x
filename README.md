@@ -9,7 +9,7 @@ Base project: [SI4735_2.8_TFT_QEXTeam](https://github.com/mrgadotti/SI4735_2.8_T
 
 ## Screens
 
-Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. NEW and RSSI are
+Captured from the board in demo mode (no Si473x connected, simulated signal) with the LVGL build. NEW, RSSI, DIGI and CW are
 on the third key page. The portrait view is the same screens turned: SETUP 3 DISPLAY, Vertical screen.
 
 | Main, HF SSB | Main, FM in MONO | Main, ICOM theme |
@@ -19,6 +19,8 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 | ![Second key page](docs/screens/key-page-2.png) | ![Second page with LOCK on](docs/screens/lock-active-landscape.png) | ![Third key page](docs/screens/key-page-3.png) |
 | **FM RDS** | **FM RDS, portrait** | **RSSI** |
 | ![FM RDS screen](docs/screens/fm-rds-landscape.png) | ![FM RDS screen in portrait](docs/screens/fm-rds-portrait.png) | ![RSSI screen](docs/screens/rssi-screen.png) |
+| **DIGI, FT8 (demo)** | **DIGI, FT4 (demo)** | **CW decoder (demo)** |
+| ![DIGI screen in FT8](docs/screens/digi-ft8.png) | ![DIGI screen in FT4](docs/screens/digi-ft4.png) | ![CW decoder screen](docs/screens/cw-screen.png) |
 | **NEW, page 1** | **NEW, page 2** | **NEW, ICOM theme** |
 | ![NEW screen, page 1](docs/screens/new-page-1.png) | ![NEW screen, page 2](docs/screens/new-page-2.png) | ![NEW screen, ICOM theme](docs/screens/new-icom-page-1.png) |
 | **BAND** | **FREQ** | **MODE** |
@@ -305,7 +307,7 @@ move the view and "+N new" counts them beside the headings; drag or turn to the 
 **The waterfall** has a fixed axis from 0 to 3000 Hz. It is painted, and FT8 and FT4 are decoded, only up to the audio
 bandwidth selected for the mode when the screen is opened: 2.2 kHz paints 0 to 2200 Hz and leaves the rest blank, 3 and
 4 kHz paint the whole axis, 0.5 kHz only the first 500 Hz. In SSB, the mode of these screens, the chip offers 0.5, 1.0,
-1.2, 2.2, 3.0 and 4.0 kHz (FILTER key of the main page); the screens do not change it.
+1.2, 2.2, 3.0 and 4.0 kHz (WIDTH key of the main page); the screens do not change it.
 
 The waterfall is 50 rows high, newest on top. On DIGI a row is 0.6 s on FT8 and 0.3 s on FT4, so two whole slots are in
 view (30 s and 15 s); each row holds the peaks of the audio in that time. Short white ticks at both edges mark where a
@@ -313,7 +315,7 @@ slot begins, when the slots are known (clock set, or demo mode). Time in which n
 decode, is left blank. The CW waterfall scrolls faster, one row every 85 ms.
 
 **What to expect.** To fit the RAM, the audio grid has one row per symbol and one bin per tone spacing (no
-oversampling). On the 31 recordings of ft8_lib's tests, with the 3 kHz span, the host test decodes 145 of 362 messages:
+oversampling). On the 22 recordings of ft8_lib's tests that come with expected messages, with the 3 kHz span, the host test decodes 145 of 362 messages:
 strong and medium signals, not weak ones. A decode takes a moment at the end of each slot and the waterfall stops for
 that time, then shows it as blank rows. Callsigns sent as hashes show as `<...>`.
 
@@ -337,7 +339,7 @@ page is back once the radio has rejoined the network). The setting does not chan
 FT8 and FT4 slots start on UTC quarter minutes, so live decoding needs the time, which comes from NTP over Wi-Fi (see
 [Web page](#web-page)). Turn Wi-Fi on in SETUP > WI-FI and save a network. If the time is not there yet when DIGI is
 opened, the radio waits up to 20 s for it before it turns Wi-Fi off. The time is kept until power off. Without it, DIGI
-shows the waterfall and "Clock not set": leave the screen, check Wi-Fi and open it again. CW needs no clock.
+shows the waterfall and the state NO CLOCK: leave the screen, check Wi-Fi and open it again. CW needs no clock.
 
 ### Audio input
 
