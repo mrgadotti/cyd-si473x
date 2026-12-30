@@ -135,6 +135,7 @@ extern uint8_t g_rssiSpan;          // its options, not stored
 extern uint8_t g_digiScreen;       // SCREEN_DIGI, SCREEN_CW or 0
 extern uint8_t g_digiMode;         // DIGI_FT8 or DIGI_FT4, not stored
 extern bool g_isEncoderScroll;     // on those screens the encoder scrolls instead of tuning
+extern bool g_isEncoderTone;       // CW: it moves the decoded tone; never set together with the above
 extern int16_t g_digiScroll;       // CW: detents it has scrolled
 extern uint32_t g_digiEnd;         // DIGI: as UiState::digiEnd
 extern bool g_isNeedleSlow;

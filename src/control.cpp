@@ -109,7 +109,10 @@ static void fillKeys(UiState &s) {
     set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
   }
   if (s.layout == LAYOUT_DIGI) set(s.onKeys, BUTTON_DIGI_SCROLL, !g_isEncoderScroll);
-  if (s.layout == LAYOUT_CW) set(s.onKeys, BUTTON_DIGI_SCROLL, g_isEncoderScroll);
+  if (s.layout == LAYOUT_CW) {
+    set(s.onKeys, BUTTON_DIGI_SCROLL, g_isEncoderScroll);
+    set(s.onKeys, BUTTON_CW_TONE, g_isEncoderTone);
+  }
   s.pressedKey = g_pressedKey;
   s.selectedKey = -1;
   if (s.layout == LAYOUT_HAM_BANDS or s.layout == LAYOUT_BANDS) s.selectedKey = g_bandIndex;
@@ -344,6 +347,7 @@ static void fillDigi(UiState &s) {
   s.digiStatus = digiStatus();
   s.cwWpm = digiCwWpm();
   s.cwKey = digiCwKey();
+  s.cwToneHz = digiCwTone();
   s.isDigiDemo = g_si4735.isDemo;
   s.isEncoderScroll = g_isEncoderScroll;
   s.digiScroll = g_digiScroll;

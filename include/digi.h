@@ -13,9 +13,8 @@ enum DigiStatus : uint8_t {
 };
 
 const int DIGI_ROWS = 100;         // decodes kept (on the heap), to scroll back through
-const int DIGI_WATER_ROWS = 38;    // of the waterfall, two 4 bit indexes a byte; the axis labels are below
+const int DIGI_WATER_ROWS = 42;    // of the waterfall, two 4 bit indexes a byte; the axis labels are below
 const int DIGI_CW_TEXT = 500;      // characters kept
-const int CW_TONE_HZ = 700;        // the CW offset of the receiver
 
 struct DigiRow {
   char       time[7];  // hhmmss of the slot: UTC, or since the start when the clock is not set (demo)
@@ -40,6 +39,8 @@ void digiStop();  // returns when the buffers are freed
 void digiClear();
 DigiStatus digiStatus();
 int digiCwWpm();
+void digiSetCwTone(int hz);  // taken at once; kept until power off, 700 (the CW offset of the receiver) at first
+int digiCwTone();
 bool digiCwKey();  // a tone is being received
 
 #ifdef UI_TEST

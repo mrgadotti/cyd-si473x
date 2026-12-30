@@ -192,7 +192,7 @@ float CwSynth::sample() {
     }
   }
   level += ((isKeyed ? 0.1f : 0) - level) * 0.1f;  // soft keying, no clicks
-  phase += TWO_PI_F * 700 / DIGI_SAMPLE_RATE;
+  phase += TWO_PI_F * toneHz / DIGI_SAMPLE_RATE;
   if (phase > TWO_PI_F) phase -= TWO_PI_F;
   return level * sinf(phase) + gaussian(noise) * 0.015f;
 }
@@ -231,7 +231,17 @@ static int lookUp(int code, char (&out)[4], int count) {
   return count;
 }
 
-CwDecoder::CwDecoder(float toneHz) : coefficient(2 * cosf(TWO_PI_F * toneHz / DIGI_SAMPLE_RATE)) {}
+CwDecoder::CwDecoder(float toneHz) { setTone(toneHz); }
+
+void CwDecoder::setTone(float toneHz) {
+  coefficient = 2 * cosf(TWO_PI_F * toneHz / DIGI_SAMPLE_RATE);
+  peak = 0;  // or it would squelch a weaker signal for seconds
+}
+
+int cwToneClamp(int hz, int spanHz) {
+  int top = spanHz - 50 < CW_TONE_MAX_HZ ? spanHz - 50 : CW_TONE_MAX_HZ;
+  return hz > top ? top : hz < CW_TONE_MIN_HZ ? CW_TONE_MIN_HZ : hz;
+}
 
 int CwDecoder::feed(const float *samples, char (&out)[4]) {
   // Goertzel over this step and the one before: 10 ms, 100 Hz wide

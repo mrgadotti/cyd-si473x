@@ -81,6 +81,10 @@ void handleEncoderRotation()  {
   int steps = g_encoderSteps.exchange(0); // detents arriving from now on wait for the next pass
   if (steps != 0)
   {
+    if (g_digiScreen and g_isEncoderTone and !g_isBfoActive and !g_isVolumeAdjustActive) {
+      cwToneBy(steps);
+      return;
+    }
     if (g_digiScreen and g_isEncoderScroll and !g_isBfoActive and !g_isVolumeAdjustActive) {
       if (g_digiScreen == SCREEN_DIGI) digiScrollBy(-steps);  // clockwise: towards the newest
       else g_digiScroll += steps;

@@ -43,6 +43,10 @@ void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, floa
 // rows (positive: back in time). count decodes so far, the last history of them kept, visible of them in view.
 uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t visible, int rows);
 
+// The audio tone the CW decoder listens to. Below 200 Hz its 100 Hz wide detector takes in the hum and the DC.
+const int CW_TONE_MIN_HZ = 200, CW_TONE_MAX_HZ = 2800, CW_TONE_STEP_HZ = 10;
+int cwToneClamp(int hz, int spanHz);  // within those and inside the audio that passes
+
 // ---------------------------------------------------------------------------------------- demo signals
 
 const int DEMO_STATIONS = 3;
@@ -65,7 +69,7 @@ struct CwSynth {
   uint32_t n = 0;
   int      at = 0, element = 0, left = 0;  // character, dit or dah of it, samples left
   bool     isKeyed = false;
-  float    level = 0;
+  float    level = 0, toneHz = 700;
   float sample();
 };
 
@@ -76,6 +80,7 @@ class CwDecoder {
 public:
   static const int STEP = 30;  // samples between decisions: 5 ms
   explicit CwDecoder(float toneHz = 700);
+  void setTone(float toneHz);  // at once; the level of the old tone is forgotten
   // Takes STEP samples; writes the characters that are complete now (0 to 3) and returns their number
   int feed(const float *samples, char (&out)[4]);
   bool isKeyDown() const { return isDown; }

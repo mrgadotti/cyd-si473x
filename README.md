@@ -312,10 +312,19 @@ oversampling). On the 31 recordings of ft8_lib's tests, with the 3 kHz span, the
 strong and medium signals, not weak ones. A decode takes a moment at the end of each slot and the waterfall stops for
 that time. Callsigns sent as hashes show as `<...>`.
 
-**CW** follows a tone at 700 Hz (the CW offset of the radio): tune until the signal sits on the red mark of the
-waterfall. The dot blinks with the tone, the line shows the speed (5 to 60 WPM, adapts by itself) and the text scrolls
-by touch. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK
-as above.
+**CW** has the same layout: the line at the top (CW, the frequency, a dot that blinks with the tone, the decoded audio
+tone and the speed), the waterfall, the text, and the keys. It listens to one audio tone, 700 Hz at first (the CW offset
+of the radio), marked in red on the waterfall: tune until the signal sits on the mark, or move the mark onto the signal.
+The speed (5 to 60 WPM) adapts by itself and the text scrolls by touch.
+
+| Key | Action |
+|-----|--------|
+| SCROLL | Lit: the encoder scrolls the text |
+| TONE | Lit: the encoder moves the decoded tone, 10 Hz a detent, from 200 Hz to 2800 Hz or 50 Hz under the filter's bandwidth |
+| CLR | Empties the text |
+| BACK | Returns to the third key page and frees the decoder's memory |
+
+With neither SCROLL nor TONE lit the encoder tunes; lighting one turns the other off. The tone is kept until power off.
 
 **Wi-Fi and the web page are off while DIGI or CW is open**: the decoders need that RAM. BACK turns them on again (the
 page is back once the radio has rejoined the network). The setting does not change.

@@ -141,6 +141,7 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define BUTTON_DIGI_SCROLL 1  // TUNE on DIGI, SCROLL on CW: what the encoder does
 #define BUTTON_DIGI_CLEAR  2
 #define BUTTON_DIGI_BACK   3
+#define BUTTON_CW_TONE     4  // the encoder moves the decoded tone
 
 #define BUTTON_RSSI_SPAN    0
 #define BUTTON_RSSI_SPEED   1

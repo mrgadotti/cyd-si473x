@@ -165,6 +165,26 @@ static void testViewEnd() {
   assert(digiViewEnd(47, 500, 100, 14, -1) == 415);  // and one step forward from there moves at once
 }
 
+// The tone moves: a signal at 1500 Hz is read only once the decoder listens there
+static void testCwTone() {
+  assert(cwToneClamp(100, 3000) == 200 && cwToneClamp(5000, 3000) == 2800 && cwToneClamp(700, 500) == 450);
+  CwSynth synth;
+  synth.toneHz = 1500;
+  CwDecoder decoder(700);
+  std::string text;
+  for (int step = 0; step < 90 * DIGI_SAMPLE_RATE / CwDecoder::STEP; step++) {
+    if (step == 30 * DIGI_SAMPLE_RATE / CwDecoder::STEP) {
+      assert(text.find("DEMO") == std::string::npos);
+      decoder.setTone(1500);
+    }
+    float samples[CwDecoder::STEP];
+    for (float &s : samples) s = synth.sample();
+    char out[4];
+    for (int i = 0, n = decoder.feed(samples, out); i < n; i++) text += out[i];
+  }
+  assert(text.find("DE Q1DEMO Q1DEMO DEMO SIGNAL 73 K") != std::string::npos);
+}
+
 int main(int argc, char **argv) {
   if (argc == 1) {
     testViewEnd();
@@ -172,6 +192,7 @@ int main(int argc, char **argv) {
     testDemoSlots(true);
     testSpans();
     testCw();
+    testCwTone();
     puts("OK");
     return 0;
   }

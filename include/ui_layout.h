@@ -87,9 +87,10 @@ inline constexpr ButtonDef buttons[] = {
   {2,   LAYOUT_DIGI,        "CLR",    120,  288,  160,  208},
   {3,   LAYOUT_DIGI,        "BACK",   180,  288,  240,  208},
 
-  {1,   LAYOUT_CW,          "SCROLL",   0,  288,   80,  208},
-  {2,   LAYOUT_CW,          "CLR",     80,  288,  160,  208},
-  {3,   LAYOUT_CW,          "BACK",   160,  288,  240,  208},
+  {1,   LAYOUT_CW,          "SCROLL",   0,  288,    0,  208},
+  {4,   LAYOUT_CW,          "TONE",    60,  288,   80,  208},
+  {2,   LAYOUT_CW,          "CLR",    120,  288,  160,  208},
+  {3,   LAYOUT_CW,          "BACK",   180,  288,  240,  208},
 
   {3,   LAYOUT_HAM_BANDS,   "NDB",      0,   80,   40,   80},
   {4,   LAYOUT_HAM_BANDS,   "630M",     0,  120,   40,  120},
@@ -211,8 +212,7 @@ inline UiRect buttonRect(const ButtonDef &button, bool vertical) {
   if (button.layout == LAYOUT_MAIN_PAGE || button.layout == LAYOUT_SECOND_PAGE || button.layout == LAYOUT_THIRD_PAGE) r.h = 44;
   if (button.layout == LAYOUT_RSSI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys, a buttonmatrix
   if (button.layout == LAYOUT_NEW || button.layout == LAYOUT_NEW2) { r.w = vertical ? 60 : 80; r.h = vertical ? 44 : 33; }
-  if (button.layout == LAYOUT_DIGI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys
-  if (button.layout == LAYOUT_CW) r.h = 32;
+  if (button.layout == LAYOUT_DIGI || button.layout == LAYOUT_CW) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys
   if (button.layout == LAYOUT_KEYPAD && !vertical && !strcmp(button.caption, "ENT")) r.h = 80;
   return r;
 }
@@ -247,15 +247,16 @@ inline void calibrationTarget(int step, int &x, int &y) {
   y = step >= 2 ? 240 - CALIBRATION_INSET : CALIBRATION_INSET;
 }
 
-// DIGI screen: a line of readouts, the waterfall and its axis, the column headings, the decode list and the soft keys
-const int DIGI_WATER_Y = 19, DIGI_HEAD_Y = 69, DIGI_LIST_Y = 83, DIGI_ROW_H = 10, DIGI_KEYS_H = 32;
+// DIGI and CW screens: a line of readouts, the waterfall and its axis, the decode list under its column headings or the
+// CW text, and the soft keys
+const int DIGI_WATER_Y = 19, DIGI_HEAD_Y = 73, DIGI_LIST_Y = 87, DIGI_ROW_H = 10, DIGI_KEYS_H = 32;
 inline int digiListRows(bool vertical) { return ((vertical ? 320 : 240) - DIGI_KEYS_H - DIGI_LIST_Y) / DIGI_ROW_H; }
 inline UiRect digiListZone(bool vertical) {
   return {0, DIGI_LIST_Y, int16_t(vertical ? 240 : 320), int16_t(digiListRows(vertical) * DIGI_ROW_H)};
 }
-// CW screen: the waterfall, then the text, which scrolls by touch (down to the soft keys)
-const int CW_WATER_Y = 61;
-inline UiRect cwTextZone(bool vertical) { return {0, 111, int16_t(vertical ? 240 : 320), int16_t(vertical ? 175 : 95)}; }
+inline UiRect cwTextZone(bool vertical) {
+  return {0, DIGI_HEAD_Y, int16_t(vertical ? 240 : 320), int16_t((vertical ? 320 : 240) - DIGI_KEYS_H - DIGI_HEAD_Y - 1)};
+}
 
 // Scope graph
 const int SCAN_TOP_Y = 93;

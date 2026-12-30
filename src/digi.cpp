@@ -28,6 +28,7 @@ const uint32_t TIME_WAIT_MS = 20000;      // to join the network and get the tim
 SemaphoreHandle_t mutex, done;
 std::atomic<bool> isStopping;
 std::atomic<uint8_t> status, wpm;
+std::atomic<int> cwTone{700};
 std::atomic<bool> isKeyDown;
 bool isRunning;
 DigiMode mode;
@@ -309,13 +310,15 @@ DigiStatus runCw(Audio &audio) {
   DigiStatus result = DIGI_NO_MEMORY;
   if (fft && allocateShared()) {
     result = DIGI_NO_AUDIO;
-    CwDecoder decoder(CW_TONE_HZ);
+    int tone = cwTone;
+    CwDecoder decoder(tone);
     float samples[CwDecoder::STEP], recent[CW_FFT] = {}, floor = 0;
     int at = 0;
     status = DIGI_LISTENING;
     audio.flush();
     while (!isStopping && audio.read(samples, CwDecoder::STEP)) {
       char out[4];
+      if (tone != cwTone) decoder.setTone(tone = cwTone);
       int count = decoder.feed(samples, out);
       isKeyDown = decoder.isKeyDown();
       wpm = decoder.wpm();
@@ -443,4 +446,6 @@ void digiStop() {
 
 DigiStatus digiStatus() { return DigiStatus(status.load()); }
 int digiCwWpm() { return wpm; }
+void digiSetCwTone(int hz) { cwTone = hz; }
+int digiCwTone() { return cwTone; }
 bool digiCwKey() { return isKeyDown; }

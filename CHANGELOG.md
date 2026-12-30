@@ -22,7 +22,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Added
 
-- DIGI (FT8/FT4) and CW receive screens on the third key page, listening on GPIO35, with a 0-3 kHz waterfall. Wi-Fi and the web page are off
+- DIGI (FT8/FT4) and CW receive screens on the third key page, listening on GPIO35, with a 0-3 kHz waterfall and, on CW, an adjustable decode tone. Wi-Fi and the web page are off
   while one is open.
 - CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti.
 - `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,

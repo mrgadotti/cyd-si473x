@@ -15,7 +15,7 @@ bool g_isSecondPageShown     = false;
 bool g_isLocked              = false;
 bool g_isThirdPageShown      = false;
 uint8_t g_digiScreen, g_digiMode;
-bool g_isEncoderScroll;
+bool g_isEncoderScroll, g_isEncoderTone;
 int16_t g_digiScroll;
 uint32_t g_digiEnd;
 #ifdef BOARD_ORIGINAL

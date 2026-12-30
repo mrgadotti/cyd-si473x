@@ -10,11 +10,12 @@
 namespace {
 
 struct {
-  lv_obj_t *frequency, *mode, *radioMode, *status, *demo, *led, *table, *text;
+  lv_obj_t *frequency, *mode, *status, *led, *table, *text;
   uint32_t shownCount, shownGeneration, shownWater;
   lv_obj_t *older;
   int16_t scroll;
   uint32_t shownEnd;
+  uint16_t shownTone;
   int visibleRows;
 } w;
 
@@ -99,7 +100,7 @@ void buildText(lv_obj_t *p, bool v) {
   w.text = lv_textarea_create(p);
   lv_obj_set_pos(w.text, 0, zone.y);
   lv_obj_set_size(w.text, zone.w, zone.h);
-  styleScrolled(w.text, uiFontKey);
+  styleScrolled(w.text, uiFontGlcd);  // the font of the decode list
   lv_obj_set_style_pad_all(w.text, 4, 0);
   lv_obj_set_style_opa(w.text, LV_OPA_TRANSP, LV_PART_CURSOR);
 }
@@ -139,20 +140,6 @@ void fillText() {
   else lv_obj_scroll_to_y(w.text, y, LV_ANIM_OFF);
 }
 
-const char *statusText(const UiState &s) {
-  switch (s.digiStatus) {
-    case DIGI_STARTING: return "Starting...";
-    case DIGI_SYNCING: return "Wi-Fi: reading the time...";
-    case DIGI_NO_CLOCK: return "Clock not set: SETUP > WI-FI";
-    case DIGI_WAITING: return "Waiting for the slot";
-    case DIGI_RECEIVING: return "Receiving";
-    case DIGI_DECODING: return "Decoding...";
-    case DIGI_NO_MEMORY: return "Not enough memory";
-    case DIGI_NO_AUDIO: return "No audio input (ADC)";
-  }
-  return "";
-}
-
 // the FT-710 waterfall: black through blue, cyan and yellow to red
 const uint16_t PALETTE[16] = {0x0000, 0x0006, 0x000B, 0x0011, 0x0017, 0x001F, 0x033F, 0x055F,
                               0x07FF, 0x07F0, 0x87E0, 0xFFE0, 0xFD20, 0xFBE0, 0xF800, 0xF9E7};
@@ -179,27 +166,18 @@ void digiScreenBuild(lv_obj_t *p, const UiState &s) {
   w.shownGeneration = ~0u;
   w.scroll = s.digiScroll;
   int width = v ? 240 : 320;
-  if (isCw) {
-    w.mode = uiBadge(p, 2, 4, 44, 18, UI_RED);
-    w.radioMode = uiBadge(p, 2, 26, 44, 18, UI_BADGE);
-    w.frequency = frequencyLabel(p, v ? 46 : 80, v ? 238 : 316, 41);
-    w.status = uiLabel(p, uiFontSmall, UI_ORANGE, 2, 57, v ? 180 : 200);
-    w.demo = uiBadge(p, width - 46, 46, 44, 14, UI_RED);
-    lv_label_set_text(w.demo, "DEMO");
-    uiSetShown(w.demo, s.isDigiDemo);
-  } else {  // one line: mode, frequency, then the time and the state
-    w.mode = uiBadge(p, 2, 1, 44, 16, UI_RED);
-    w.frequency = uiLabel(p, uiFontSmall, UI_WHITE, 48, 13, 80, UI_CENTER);
-    w.status = uiLabel(p, uiFontGlcd, UI_ORANGE, width - 110, 12, 108, UI_RIGHT);
-  }
+  // one line: mode, frequency, then the state
+  w.mode = uiBadge(p, 2, 1, 44, 16, UI_RED);
+  w.frequency = uiLabel(p, uiFontSmall, UI_WHITE, 48, 13, 70, UI_CENTER);
+  w.status = uiLabel(p, uiFontGlcd, UI_ORANGE, width - 116, 12, 114, UI_RIGHT);
   // the axis of the waterfall, under it
-  int axisY = (isCw ? CW_WATER_Y : DIGI_WATER_Y) + DIGI_WATER_ROWS + 9;
+  int axisY = DIGI_WATER_Y + DIGI_WATER_ROWS + 9;
   uiLabel(p, uiFontGlcd, UI_ORANGE, 0, axisY, 30, UI_LEFT, "0");
   uiLabel(p, uiFontGlcd, UI_ORANGE, width / 3 - 20, axisY, 40, UI_CENTER, "1000");
   uiLabel(p, uiFontGlcd, UI_ORANGE, width * 2 / 3 - 20, axisY, 40, UI_CENTER, "2000");
   uiLabel(p, uiFontGlcd, UI_ORANGE, width - 50, axisY, 50, UI_RIGHT, "3000 Hz");
   if (isCw) {
-    w.led = uiRect(p, v ? 180 : 250, 48, 10, 10, UI_DIVIDER);
+    w.led = uiRect(p, 119, 6, 6, 6, UI_DIVIDER);
     buildText(p, v);
   } else {
     buildTable(p, v);
@@ -212,10 +190,10 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
   formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
   uiSetText(w.frequency, frequency);
   uiSetText(w.mode, isCw ? "CW" : s.digiMode == DIGI_FT4 ? "FT4" : "FT8");
-  if (isCw) uiSetText(w.radioMode, s.modeName);
   char status[48];
-  if (s.digiStatus == DIGI_LISTENING) snprintf(status, sizeof(status), "Tone %d Hz   %u WPM", CW_TONE_HZ, s.cwWpm);
-  else if (isCw) strlcpy(status, statusText(s), sizeof(status));
+  if (isCw && s.digiStatus == DIGI_LISTENING)
+    snprintf(status, sizeof(status), "%s%u Hz %u WPM", s.isDigiDemo ? "DEMO " : "", s.cwToneHz, s.cwWpm);
+  else if (isCw) snprintf(status, sizeof(status), "%u Hz %s", s.cwToneHz, shortStatus(s.digiStatus));
   else snprintf(status, sizeof(status), "%s %s", s.isDigiDemo ? "DEMO" : s.utcClock, shortStatus(s.digiStatus));
   uiSetText(w.status, status);
   if (w.led) uiSetBg(w.led, s.cwKey ? 0xFFE0 : UI_DIVIDER);
@@ -233,7 +211,7 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
 
   if (isCw && s.digiScroll != w.scroll) {
     lv_obj_update_layout(w.text);
-    lv_obj_scroll_by_bounded(w.text, 0, (w.scroll - s.digiScroll) * lv_font_get_line_height(&uiFontKey), LV_ANIM_OFF);
+    lv_obj_scroll_by_bounded(w.text, 0, (w.scroll - s.digiScroll) * lv_font_get_line_height(&uiFontGlcd), LV_ANIM_OFF);
     w.scroll = s.digiScroll;
   }
   pageKeys(p, s, s.layout);
@@ -242,7 +220,8 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
 void digiScreenPushWaterfall(const UiState &s, bool isRepainted) {
   int width = s.isVertical ? 240 : 320;
   digiLock();
-  if (g_digi.water && (isRepainted || g_digi.waterCount != w.shownWater)) {
+  if (g_digi.water && (isRepainted || g_digi.waterCount != w.shownWater || s.cwToneHz != w.shownTone)) {
+    w.shownTone = s.cwToneHz;
     w.shownWater = g_digi.waterCount;
     // newest row on top
     for (int y = 0; y < DIGI_WATER_ROWS; y++) {
@@ -256,10 +235,10 @@ void digiScreenPushWaterfall(const UiState &s, bool isRepainted) {
       }
       // the red mark: where a CW signal belongs
       if (s.screen == SCREEN_CW && (y < 6 || y >= DIGI_WATER_ROWS - 6)) {
-        int mark = CW_TONE_HZ * width / DIGI_SPAN_MAX_HZ;
+        int mark = s.cwToneHz * width / DIGI_SPAN_MAX_HZ;
         line[mark] = line[mark + 1] = 0xF800;
       }
-      displayPushRow(0, (s.screen == SCREEN_CW ? CW_WATER_Y : DIGI_WATER_Y) + y, width, line);
+      displayPushRow(0, DIGI_WATER_Y + y, width, line);
     }
   }
   digiUnlock();
