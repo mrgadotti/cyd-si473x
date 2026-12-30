@@ -41,8 +41,9 @@ void digiStop();  // returns when the buffers are freed
 void digiClear();
 DigiStatus digiStatus();
 int digiCwWpm();
-void digiSetCwTone(int hz);  // taken at once; kept until power off, 700 (the CW offset of the receiver) at first
-int digiCwTone();
+// The chosen tone is kept until power off, 700 (the CW offset of the receiver) at first
+void digiTurnCwTone(int detents);  // from the tone in use; taken at once
+int digiCwTone();                  // in use: the chosen one, within the audio that passes
 bool digiCwKey();  // a tone is being received
 
 #ifdef UI_TEST

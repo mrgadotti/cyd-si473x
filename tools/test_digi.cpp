@@ -180,6 +180,37 @@ static void testRowClock() {
   }
 }
 
+// Level of a tone after the decimator, in dB against the input, as the ADC would deliver it
+static double decimatedDb(double hz) {
+  Decimator filter(2048);
+  double power = 0;
+  int count = 0;
+  for (int n = 0; count < 6000; n++) {
+    float out;
+    if (!filter.push(int(lround(2048 + 2000 * sin(2 * M_PI * hz * n / 24000))), out)) continue;
+    if (n < 2 * Decimator::TAPS) continue;
+    power += (out - 2048.0) * (out - 2048.0);
+    count++;
+  }
+  return 10 * log10(power / count / (2000.0 * 2000 / 2) + 1e-20);
+}
+
+static void testDecimator() {
+  double ripple = 0, leak = -200;
+  for (int hz = 25; hz <= 2700; hz += 25) ripple = fmax(ripple, fabs(decimatedDb(hz)));
+  for (int hz = 3310; hz < 12000; hz += 25) leak = fmax(leak, decimatedDb(hz));
+  printf("Decimator: ripple %.3f dB to 2700 Hz, %.1f dB from 3300 Hz; 2800 %.1f, 2900 %.1f, 3000 %.1f, 3100 %.1f, "
+         "3200 %.1f, 3500 %.1f dB\n", ripple, leak, decimatedDb(2800), decimatedDb(2900), decimatedDb(2999),
+         decimatedDb(3100), decimatedDb(3200), decimatedDb(3500));
+  assert(ripple < 0.1 && leak < -50);
+}
+
+static void testCwToneTurn() {
+  assert(cwToneTurn(700, 1, 3000) == 710 && cwToneTurn(700, -2, 3000) == 680);
+  assert(cwToneTurn(700, 0, 500) == 700 && cwToneTurn(700, 1, 500) == 700);  // narrow filter: the choice is kept
+  assert(cwToneTurn(700, -1, 500) == 440);                                  // from the 450 in use
+}
+
 // The tone moves: a signal at 1500 Hz is read only once the decoder listens there
 static void testCwTone() {
   assert(cwToneClamp(100, 3000) == 200 && cwToneClamp(5000, 3000) == 2800 && cwToneClamp(700, 500) == 450);
@@ -203,6 +234,8 @@ static void testCwTone() {
 int main(int argc, char **argv) {
   if (argc == 1) {
     testViewEnd();
+    testDecimator();
+    testCwToneTurn();
     testRowClock();
     testDemoSlots(false);
     testDemoSlots(true);

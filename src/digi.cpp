@@ -23,7 +23,7 @@ const int ADC_CHANNELS = 1;
 #endif
 const int CHUNK = 96;                    // samples of one read: 16 ms
 const int CW_FFT = 512;
-const uint32_t TIME_WAIT_MS = 20000;      // to join the network and get the time
+static_assert(ADC_RATE == Decimator::FACTOR * DIGI_SAMPLE_RATE, "the filter is made for this ratio");
 
 SemaphoreHandle_t mutex, done;
 std::atomic<bool> isStopping;
@@ -118,16 +118,11 @@ public:
         continue;
       }
 #endif
-      sum += data->type1.data;
-      summed++;
-      // the mean of the samples of each output period: a plain decimating filter
-      if ((phase += DIGI_SAMPLE_RATE) >= ADC_RATE) {
-        phase -= ADC_RATE;
-        float value = float(sum) / summed / 2048 - 1;
-        sum = summed = 0;
-        bias += (value - bias) * 0.001f;  // the input rides on half the supply
-        out[i++] = value - bias;
-      }
+      float value;
+      if (!filter.push(data->type1.data, value)) continue;
+      value = value / 2048 - 1;
+      bias += (value - bias) * 0.001f;  // the input rides on half the supply
+      out[i++] = value - bias;
     }
     return !isStopping;
   }
@@ -138,7 +133,8 @@ public:
 private:
   adc_continuous_handle_t adc = nullptr;
   uint8_t raw[512];
-  int have = 0, used = 0, sum = 0, summed = 0, phase = 0;
+  Decimator filter{2048};  // half the supply
+  int have = 0, used = 0;
   float bias = 0;
   int64_t cursorUs = 0;
   uint32_t slot = UINT32_MAX;
@@ -327,7 +323,7 @@ DigiStatus runCw(Audio &audio) {
   DigiStatus result = DIGI_NO_MEMORY;
   if (fft && allocateShared()) {
     result = DIGI_NO_AUDIO;
-    int tone = cwTone;
+    int tone = digiCwTone();
     CwDecoder decoder(tone);
     float samples[CwDecoder::STEP], recent[CW_FFT] = {}, floor = 0;
     int at = 0;
@@ -335,7 +331,7 @@ DigiStatus runCw(Audio &audio) {
     audio.flush();
     while (!isStopping && audio.read(samples, CwDecoder::STEP)) {
       char out[4];
-      if (tone != cwTone) decoder.setTone(tone = cwTone);
+      if (tone != digiCwTone()) decoder.setTone(tone = digiCwTone());
       int count = decoder.feed(samples, out);
       isKeyDown = decoder.isKeyDown();
       wpm = decoder.wpm();
@@ -370,23 +366,25 @@ DigiStatus runCw(Audio &audio) {
 // ---------------------------------------------------------------------------------------- the task
 
 // The decoder buffers do not fit beside Wi-Fi and the web server: they are off while the screen is open (netSleep(false)
-// by whoever leaves it). FT8 and FT4 first wait for the time, which SNTP keeps after the network is gone.
+// by whoever leaves it). FT8 and FT4 cannot work without the time, so they first wait for it, for as long as the screen
+// is open; SNTP keeps it after the network is gone.
 void releaseNetwork() {
   if (!netEnabled()) return;
   char ssid[33];
   netSavedNetwork(ssid);
   if (mode != DIGI_CW && !clockIsSet() && ssid[0]) {
-    netSleep(false);  // FT8/FT4 toggled after a failed wait: try again
+    netSleep(false);  // whatever left it asleep: the time needs the network
     status = DIGI_SYNCING;
-    for (uint32_t startMs = millis(); !clockIsSet() && !isStopping && millis() - startMs < TIME_WAIT_MS;) delay(100);
+    while (!clockIsSet() && !isStopping) delay(100);
   }
-  while (!netSleep(true) && !isStopping) delay(20);
+  // not when leaving: a toggle would drop the network the next task waits on
+  while (!isStopping && !netSleep(true)) delay(20);
 }
 
 void digiTask(void *) {
   releaseNetwork();
   demoStartUs = esp_timer_get_time() - (mode == DIGI_FT4 ? 6500000 : 14000000);  // the first slot starts in 1 s
-  Audio *audio = new (std::nothrow) Audio();
+  Audio *audio = isStopping ? nullptr : new (std::nothrow) Audio();  // left during SYNC: Wi-Fi may be on
   DigiStatus result = DIGI_NO_MEMORY;
   if (audio) {
     if (!audio->open()) result = DIGI_NO_AUDIO;
@@ -463,6 +461,6 @@ void digiStop() {
 
 DigiStatus digiStatus() { return DigiStatus(status.load()); }
 int digiCwWpm() { return wpm; }
-void digiSetCwTone(int hz) { cwTone = hz; }
-int digiCwTone() { return cwTone; }
+void digiTurnCwTone(int detents) { cwTone = cwToneTurn(cwTone, detents, spanHz); }
+int digiCwTone() { return cwToneClamp(cwTone, spanHz); }
 bool digiCwKey() { return isKeyDown; }

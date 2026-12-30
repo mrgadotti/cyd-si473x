@@ -20,6 +20,20 @@ const int FT8_CAPTURE_BLOCKS = 85;   // 13.6 s of 15
 const int FT4_CAPTURE_BLOCKS = 124;  // 5.95 s of 7.5
 const int DIGI_MAX_CANDIDATES = 80, DIGI_MIN_SCORE = 10, DIGI_LDPC_ITERATIONS = 25, DIGI_MAX_DECODES = 16;
 
+// The ADC's 24 kHz down to DIGI_SAMPLE_RATE: a windowed sinc cut at the new Nyquist frequency, computed once per output
+// sample. Flat to 2.7 kHz, -6 dB at 3 kHz, at least 50 dB down from 3.3 kHz (what folds to below 2.7 kHz).
+class Decimator {
+public:
+  static const int FACTOR = 4, TAPS = 128;
+  explicit Decimator(int rest = 0);  // the input level before the first sample
+  bool push(int in, float &out);     // true when in completed an output sample
+
+private:
+  float   taps[TAPS];
+  int16_t history[2 * TAPS];  // every sample twice, so that the window never wraps
+  int     at = 0, phase = 0;
+};
+
 int digiBins(bool isFt4, int spanHz);  // 6.25 Hz each on FT8, 20.8 Hz on FT4
 monitor_config_t digiMonitorConfig(bool isFt4, int spanHz);
 
@@ -53,6 +67,8 @@ uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t vi
 // The audio tone the CW decoder listens to. Below 200 Hz its 100 Hz wide detector takes in the hum and the DC.
 const int CW_TONE_MIN_HZ = 200, CW_TONE_MAX_HZ = 2800, CW_TONE_STEP_HZ = 10;
 int cwToneClamp(int hz, int spanHz);  // within those and inside the audio that passes
+// The chosen tone after turning the encoder from the value in use: unchanged while that value cannot move
+int cwToneTurn(int chosen, int detents, int spanHz);
 
 // ---------------------------------------------------------------------------------------- demo signals
 

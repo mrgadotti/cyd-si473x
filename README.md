@@ -309,6 +309,9 @@ bandwidth selected for the mode when the screen is opened: 2.2 kHz paints 0 to 2
 4 kHz paint the whole axis, 0.5 kHz only the first 500 Hz. In SSB, the mode of these screens, the chip offers 0.5, 1.0,
 1.2, 2.2, 3.0 and 4.0 kHz (WIDTH key of the main page); the screens do not change it.
 
+Before that, the audio is low-pass filtered so that what lies above the axis does not appear on it: flat up to 2.7 kHz,
+half the voltage at 3 kHz, at least 50 dB down from 3.3 kHz.
+
 The waterfall is 50 rows high, newest on top. On DIGI a row is 0.6 s on FT8 and 0.3 s on FT4, so two whole slots are in
 view (30 s and 15 s); each row holds the peaks of the audio in that time. Short white ticks at both edges mark where a
 slot begins, when the slots are known (clock set, or demo mode). Time in which no audio was read, such as during a long
@@ -332,14 +335,18 @@ The speed (5 to 60 WPM) adapts by itself and the text scrolls by touch.
 | BACK | Returns to the third key page and frees the decoder's memory |
 
 With neither SCROLL nor TONE lit the encoder tunes; lighting one turns the other off. The tone is kept until power off.
+While the filter is too narrow for it, the nearest tone that passes is used and shown; the chosen one comes back with a
+wider filter, unless TONE was turned to another.
 
 **Wi-Fi and the web page are off while DIGI or CW is open**: the decoders need that RAM. BACK turns them on again (the
 page is back once the radio has rejoined the network). The setting does not change.
 
 FT8 and FT4 slots start on UTC quarter minutes, so live decoding needs the time, which comes from NTP over Wi-Fi (see
 [Web page](#web-page)). Turn Wi-Fi on in SETUP > WI-FI and save a network. If the time is not there yet when DIGI is
-opened, the radio waits up to 20 s for it before it turns Wi-Fi off. The time is kept until power off. Without it, DIGI
-shows the waterfall and the state NO CLOCK: leave the screen, check Wi-Fi and open it again. CW needs no clock.
+opened, Wi-Fi stays on and the top line shows SYNC until the time arrives; then Wi-Fi goes off and reception starts.
+BACK and FT8/FT4 work meanwhile. The web page can be open during SYNC, but the radio refuses changes from it. The time is
+kept until power off. With Wi-Fi off or no saved network, DIGI shows the waterfall and NO CLOCK: leave the screen,
+set up Wi-Fi and open it again. CW needs no clock.
 
 ### Audio input
 

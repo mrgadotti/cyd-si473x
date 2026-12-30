@@ -1,6 +1,7 @@
 #include "state.h"
 #include "input.h"
 #include "ui_digi.h"
+#include "digi.h"
 #include "chip_settings.h"
 #include "control.h"
 #include "radio.h"
@@ -82,7 +83,7 @@ void handleEncoderRotation()  {
   if (steps != 0)
   {
     if (g_digiScreen and g_isEncoderTone and !g_isBfoActive and !g_isVolumeAdjustActive) {
-      cwToneBy(steps);
+      digiTurnCwTone(steps);
       return;
     }
     if (g_digiScreen and g_isEncoderScroll and !g_isBfoActive and !g_isVolumeAdjustActive) {

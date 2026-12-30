@@ -40,15 +40,12 @@ static void dragList(uint16_t y) {
   g_lastActivityMs = millis();
 }
 
-void cwToneBy(int detents) { digiSetCwTone(cwToneClamp(digiCwTone() + detents * CW_TONE_STEP_HZ, audioSpanHz())); }
-
 void openDigiScreen(uint8_t screen) {
   g_digiScreen = screen;
   g_isThirdPageShown = false;
   g_isSubScreenShown = true;
   g_digiEnd = 0;
   g_isEncoderTone = false;
-  cwToneBy(0);  // the filter may have narrowed since
   g_isEncoderScroll = screen == SCREEN_DIGI;  // CW: the encoder tunes the tone onto the red mark
   digiStart(screen == SCREEN_CW ? DIGI_CW : DigiMode(g_digiMode), g_si4735.isDemo, audioSpanHz());
 }

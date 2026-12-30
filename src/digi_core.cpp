@@ -8,6 +8,28 @@ extern "C" {
 #include <ft8/encode.h>
 }
 
+Decimator::Decimator(int rest) {
+  float sum = 0;
+  for (int i = 0; i < TAPS; i++) {
+    float x = i - (TAPS - 1) * 0.5f;  // never 0: TAPS is even
+    taps[i] = sinf(3.14159265f / FACTOR * x) / x * (0.54f - 0.46f * cosf(6.2831853f * i / (TAPS - 1)));
+    sum += taps[i];
+  }
+  for (float &tap : taps) tap /= sum;  // unity gain at DC
+  for (int16_t &value : history) value = rest;
+}
+
+bool Decimator::push(int in, float &out) {
+  history[at] = history[at + TAPS] = in;
+  at = (at + 1) % TAPS;
+  if (++phase < FACTOR) return false;
+  phase = 0;
+  float sum = 0;
+  for (int i = 0; i < TAPS; i++) sum += taps[i] * history[at + i];
+  out = sum;
+  return true;
+}
+
 int digiBins(bool isFt4, int spanHz) { return int(spanHz * (isFt4 ? FT4_SYMBOL_PERIOD : FT8_SYMBOL_PERIOD) + 0.001f); }
 
 monitor_config_t digiMonitorConfig(bool isFt4, int spanHz) {
@@ -247,6 +269,11 @@ void CwDecoder::setTone(float toneHz) {
 int cwToneClamp(int hz, int spanHz) {
   int top = spanHz - 50 < CW_TONE_MAX_HZ ? spanHz - 50 : CW_TONE_MAX_HZ;
   return hz > top ? top : hz < CW_TONE_MIN_HZ ? CW_TONE_MIN_HZ : hz;
+}
+
+int cwToneTurn(int chosen, int detents, int spanHz) {
+  int shown = cwToneClamp(chosen, spanHz), next = cwToneClamp(shown + detents * CW_TONE_STEP_HZ, spanHz);
+  return next == shown ? chosen : next;
 }
 
 int CwDecoder::feed(const float *samples, char (&out)[4]) {
