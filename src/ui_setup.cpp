@@ -11,6 +11,7 @@
 #include "ui_theme.h"
 #include "lv_input.h"
 #include "web_data.h"
+#include "battery.h"
 
 //=======================================================================================
 void showStatusScreen() {
@@ -197,10 +198,11 @@ static void forwardTouch(uint16_t x, uint16_t y) {
 
 //=======================================================================================
 // Shows the keyboard until OK, Esc or the encoder button; true with the typed text
-static bool askText(const char *title, bool isSecret, char (&text)[KEYBOARD_TEXT_SIZE], int length) {
+static bool askText(const char *title, bool isSecret, char (&text)[KEYBOARD_TEXT_SIZE], int length, bool isNumeric = false) {
   //=======================================================================================
   g_keyboardTitle = title;
   g_keyboardSecret = isSecret;
+  g_keyboardNumeric = isNumeric;
   g_keyboardLength = length;
   strcpy(g_keyboardText, text);
   g_keyboardResult = 0;
@@ -261,6 +263,29 @@ static void typeHostname() {
     netSaveHostname(name);
     break;
   }
+}
+
+//=======================================================================================
+// The voltage a multimeter shows on the battery now gives the ratio of the divider
+static void typeBatteryVoltage() {
+  //=======================================================================================
+  if (readBatteryPinMv() < BATTERY_PIN_MIN_MV) { // Wi-Fi on the original radio, or nothing on the pin
+    errorBeep();
+    return;
+  }
+  char text[KEYBOARD_TEXT_SIZE] = "";
+  waitForTouchRelease();
+  g_touchX = g_touchY = 0;
+  while (askText("Battery volts (2.5-30)", false, text, 5, true)) {
+    float ratio = batteryRatio(parseBatteryMv(text), readBatteryPinMv());
+    if (!ratio) {
+      errorBeep();
+      continue;
+    }
+    setBatteryRatio(ratio);
+    break;
+  }
+  readBattery();
 }
 
 //=======================================================================================
@@ -376,6 +401,12 @@ void toggleSetupItem(int row) {
       if (row == 1) rebootToErase(DIALOG_MEMORIES);
       if (row == 2) rebootToErase(DIALOG_FACTORY);
       return; // nothing to save
+    case BATTERY_SETUP_PAGE:
+      if (row == 0) setBatteryType((g_batteryType + 1) % BATTERY_TYPE_COUNT);
+      if (row == 1) typeBatteryVoltage();
+      if (row == 2) setBatteryRatio(BATTERY_RATIO_DEFAULT);
+      readBattery();
+      return; // kept in NVS
     default: {
       int id = CHIP_PAGES[g_setupPage - CHIP_FIRST_PAGE][row];
       if (id >= 0) changeChipSetting(id);

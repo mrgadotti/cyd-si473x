@@ -269,7 +269,7 @@ void setup() {
   loadVfos();
   beep(2, 200);
   g_touchX = g_touchY = 0;
-  if (g_isBatteryShown) readBattery();
+  readBattery(); // before Wi-Fi: on the original radio it takes the converter
   g_isSplashShown = false;
   showMainPage();
   netBegin(); // starts nothing while Wi-Fi is off
@@ -289,7 +289,7 @@ void loop() {
     if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
     updateSignalQuality();
     g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
-    if (g_isBatteryShown) updateBatteryReadout();
+    updateBatteryReadout();
     updateRds();
     if (g_isRecallTapPending and millis() - g_recallTapMs > 500) {
       g_isRecallTapPending = false;

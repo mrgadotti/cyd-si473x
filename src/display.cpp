@@ -12,6 +12,7 @@
 #include "logo.h"
 #include "lv_input.h"
 #include "smeter.h"
+#include "battery.h"
 #include "uitest.h"
 
 static TFT_eSPI tft;
@@ -23,6 +24,7 @@ SPIClass &displaySpi() { return tft.getSPIinstance(); }
 std::atomic<uint32_t> g_pointer{0};
 const char *g_keyboardTitle = "";
 bool g_keyboardSecret;
+bool g_keyboardNumeric;
 char g_keyboardText[KEYBOARD_TEXT_SIZE];
 int g_keyboardLength;
 std::atomic<int> g_keyboardResult{0};
@@ -288,6 +290,12 @@ void setBattery(lv_obj_t *label, lv_obj_t *nub, const char *text, uint16_t color
   uiSetBg(nub, color);
 }
 
+// The badge holds five characters: one decimal from 10 V on
+void formatVolts(char *text, size_t size, unsigned centivolts) {
+  if (centivolts < 1000) snprintf(text, size, "%u.%02uV", centivolts / 100, centivolts % 100);
+  else snprintf(text, size, "%u.%uV", centivolts / 100, centivolts / 10 % 10);
+}
+
 uint16_t batteryColor(const UiState &s, uint16_t normal) {
   return s.batteryPercent < 5 ? UI_RED : s.batteryPercent < 15 ? UI_WARN : normal;
 }
@@ -440,7 +448,7 @@ void updateRadio(lv_obj_t *p, const UiState &s) {
   uiSetShown(w.battery, s.isBatteryShown);
   uiSetShown(w.batteryNub, s.isBatteryShown);
   char battery[8];
-  if (s.isBatteryInVolts) snprintf(battery, sizeof(battery), "%u.%02uV", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
+  if (s.isBatteryInVolts) formatVolts(battery, sizeof(battery), s.batteryCentivolts);
   else snprintf(battery, sizeof(battery), "%u%%", s.batteryPercent);
   setBattery(w.battery, w.batteryNub, battery, batteryColor(s, UI_WHITE));
 
@@ -736,7 +744,7 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
 }
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "RESET"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "RESET", "BATTERY"};
   char title[32];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch
@@ -831,6 +839,7 @@ void keyboardBuild(lv_obj_t *p, const UiState &s) {
   lv_obj_set_style_radius(keyboard, 3, LV_PART_ITEMS);
   lv_obj_set_style_bg_color(keyboard, uiColor(UI_PRESS_TOP), lv_style_selector_t(LV_PART_ITEMS) | LV_STATE_PRESSED);
   lv_keyboard_set_textarea(keyboard, w.input);
+  if (g_keyboardNumeric) lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_NUMBER);
   lv_obj_add_event_cb(keyboard, keyboardEvent, LV_EVENT_READY, nullptr);
   lv_obj_add_event_cb(keyboard, keyboardEvent, LV_EVENT_CANCEL, nullptr);
 }
@@ -1043,7 +1052,7 @@ void buildInfo(lv_obj_t *p, const UiState &s) {
   add("AM step", "%u kHz", s.swStepKHz);
   add("SSB dial", "%s", s.tuneDigit == 0 ? "1 kHz" : s.tuneDigit == 1 ? "100 Hz" : "10 Hz");
   add("FM step", "%u kHz", s.fmStep10KHz * 10);
-  add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
+  if (s.batteryCentivolts) add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
   add("EEPROM", "%u B", s.eepromSize);
   add("Free", "%u B", s.eepromFree);
   add("Settings", "%u at %u", s.settingsSize, s.settingsOffset);
@@ -1123,7 +1132,8 @@ void buildSaver(lv_obj_t *p, const UiState &s) {
     lv_obj_t *nub;
     lv_obj_t *battery = batteryLabel(w.saver, 4, 47, &nub);
     char text[8];
-    snprintf(text, sizeof(text), "%u%%", s.batteryPercent);
+    if (s.batteryPercent == BATTERY_NO_PERCENT) formatVolts(text, sizeof(text), s.batteryCentivolts);
+    else snprintf(text, sizeof(text), "%u%%", s.batteryPercent);
     setBattery(battery, nub, text, batteryColor(s, UI_GREY));
   }
 }

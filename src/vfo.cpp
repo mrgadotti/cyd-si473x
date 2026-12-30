@@ -127,18 +127,44 @@ void forgetVfos()  {
   g_cbGrid = CB_40;
   g_theme = THEME_YAESU;
   g_utcOffset = UTC_OFFSET_DEFAULT;
+  g_batteryType = BATTERY_LI_1;
+  g_batteryRatio = BATTERY_RATIO_DEFAULT;
 }
 
 //=======================================================================================
 void loadTheme()  {
   //=======================================================================================
-  // apart from loadVfos(): the splash is drawn with it
+  // apart from loadVfos(): the splash is drawn with it, and the battery is read before the radio is tuned
   Preferences preferences;
   preferences.begin(NVS_NAME);
   g_theme = preferences.getUChar("theme", THEME_YAESU);
   g_utcOffset = preferences.getChar("utc", UTC_OFFSET_DEFAULT);
+  g_batteryType = preferences.getUChar("battType", BATTERY_LI_1);
+  g_batteryRatio = preferences.getFloat("battRatio", BATTERY_RATIO_DEFAULT);
   preferences.end();
   if (g_theme >= THEME_COUNT) g_theme = THEME_YAESU;
+  if (g_batteryType >= BATTERY_TYPE_COUNT) g_batteryType = BATTERY_LI_1;
+  if (!isBatteryRatio(g_batteryRatio)) g_batteryRatio = BATTERY_RATIO_DEFAULT;
+}
+
+//=======================================================================================
+void setBatteryType(uint8_t type)  {
+  //=======================================================================================
+  g_batteryType = type;
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  preferences.putUChar("battType", type);
+  preferences.end();
+}
+
+//=======================================================================================
+void setBatteryRatio(float ratio)  {
+  //=======================================================================================
+  g_batteryRatio = ratio;
+  Preferences preferences;
+  preferences.begin(NVS_NAME);
+  preferences.putFloat("battRatio", ratio);
+  preferences.end();
 }
 
 //=======================================================================================

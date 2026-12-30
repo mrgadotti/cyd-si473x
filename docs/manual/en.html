@@ -455,6 +455,7 @@ applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
   <tr><td>10 WI-FI</td><td>Wi-Fi on or off, the stored network (SSID and Password, which open a keyboard), and Status (the status window). See section 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>The radio's name on the network, as <i>name.local</i>. See section 10.</td></tr>
   <tr><td>12 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
+  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS or CUSTOM, which shows volts only), Set voltage (type the voltage a multimeter shows on the battery now; the radio computes the divider ratio), Default ratio (back to 2.0). The pin must never see more than 3.3 V.</td></tr>
 </table>
 
 <h2>The pages on screen</h2>
@@ -603,7 +604,7 @@ CYD: its pins and its display are different, and the build is selected separatel
   <tr><td>Display</td><td>The panel cannot be read back, so screen dumps of the UI test do not work.</td></tr>
   <tr><td>Touch and encoder button</td><td>The touch shares the display's SPI bus, and it is polled, with no interrupt line. The encoder button reads as an analog level on a divider.</td></tr>
   <tr><td>Sleep</td><td>The ESP32 wakes ten times a second to look at the touch and the button: hold them briefly to wake it.</td></tr>
-  <tr><td>Battery</td><td>The battery reading is not updated while Wi-Fi is on; the last value stays.</td></tr>
+  <tr><td>Battery</td><td>The battery indication is hidden while Wi-Fi is on: the pin cannot be read then.</td></tr>
   <tr><td>Wi-Fi and power</td><td>Field note: Wi-Fi may reboot the board on a weak USB supply. Use a USB port or a supply that gives enough current when Wi-Fi is on. (This is the maintainer's note; the source has no code for it.)</td></tr>
   <tr><td>Reset</td><td>After a reset while the firmware was running, the radio reset line can still be high. The board may then reset for about 9 s before it boots. Wait that long before sending serial commands.</td></tr>
   <tr><td>Flashing</td><td>Flashing can fail with "MD5 of file does not match". <code>pio run -e original -t upload</code> forces the flash to 3.3 V first. Keep a backup of the flash before the first upload.</td></tr>
