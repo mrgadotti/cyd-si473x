@@ -324,9 +324,13 @@ void toggleSetupItem(int row) {
           loadPresets();
           sortPresets();
           break;
-        case 2:
-          setTheme((g_theme + 1) % THEME_COUNT);
-          break;
+        case 2: {
+          waitForTouchRelease();
+          g_touchX = g_touchY = 0; // the tap on the row must not choose
+          int theme = askConfirmation(DIALOG_THEME);
+          if (theme >= 0) setTheme(theme);
+          return; // kept in NVS
+        }
         case 3:  // shortcut: whole hours only; step by minutes if a half-hour zone needs it
           setUtcOffset(g_utcOffset >= 14 ? -12 : g_utcOffset + 1);
           break;
@@ -422,6 +426,7 @@ int askConfirmation(uint8_t dialog) {
   g_dialog = dialog;
   publish();
   int answer = -1;
+  uint8_t layout = dialog == DIALOG_WIFI ? LAYOUT_WIFI : dialog == DIALOG_THEME ? LAYOUT_THEME : LAYOUT_CONFIRM;
   uint32_t shownMs = millis();
   while (answer < 0 and millis() - g_lastActivityMs < 120000) {
     if (dialog == DIALOG_WIFI and millis() - shownMs >= 250) { // its status changes by itself
@@ -430,7 +435,14 @@ int askConfirmation(uint8_t dialog) {
     }
     readTouch(&g_touchX, &g_touchY);
     webPoll(WEB_REFUSE);
-    answer = pressTouchedButton(dialog == DIALOG_WIFI ? LAYOUT_WIFI : LAYOUT_CONFIRM);
+    if (dialog == DIALOG_THEME and HEADER_ZONE.contains(g_touchX, g_touchY)) { // close, as the lists do
+      beep(1, 0);
+      waitForTouchRelease(); // the finger must not reach the row under it
+      g_touchX = g_touchY = 0;
+      g_lastActivityMs = millis();
+      break;
+    }
+    answer = pressTouchedButton(layout);
   }
   if (answer >= 0) {
     g_lastActivityMs = millis();

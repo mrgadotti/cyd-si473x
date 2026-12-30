@@ -4,15 +4,17 @@
 
 #include <stdint.h>
 
-enum UiTheme { THEME_YAESU, THEME_ICOM, THEME_COUNT };  // stored in NVS: append only
-inline constexpr const char *THEME_NAMES[THEME_COUNT] = {"YAESU", "ICOM"};
+enum UiTheme { THEME_YAESU, THEME_ICOM, THEME_LIGHT, THEME_COUNT };  // stored in NVS: append only
+inline constexpr const char *THEME_NAMES[THEME_COUNT] = {"YAESU", "ICOM", "LIGHT"};
 
 struct UiPalette {
   uint16_t
     bg, white, accent, warn, blue, badge, badgeGrey, red, meter, meterEnd, scaleHi, grey, dim, divider, keyTop,
     keyMid, keyBot, pressTop, pressBot, specLo, specMid, specHi, specBase, scopeLine, popBg, popTitle, popKeyTop,
     popKeyBot, popKeyText, popEdge, popSel, popSelEdge, rowSel, filterTop, filterBot, winBg, winEdge, tabSel,
-    tabSelText, dxRed, dxBadge, dxCaption, dxBlue, dxHi, dxCyan, dxBox;
+    tabSelText, dxRed, dxBadge, dxCaption, dxBlue, dxHi, dxCyan, dxBox,
+    onFill,  // text on a badge, a selected pop key and a row to be deleted
+    cwLed;   // CW key indicator, lit
 };
 
 inline constexpr UiPalette UI_PALETTES[THEME_COUNT] = {
@@ -24,7 +26,8 @@ inline constexpr UiPalette UI_PALETTES[THEME_COUNT] = {
    .popBg = 0x7C31, .popTitle = 0x5B0C, .popKeyTop = 0xFFDF, .popKeyBot = 0xCE7A, .popKeyText = 0x0000,
    .popEdge = 0x4A8A, .popSel = 0x3B16, .popSelEdge = 0xEA85, .rowSel = 0x29CF, .filterTop = 0x5ACC,
    .filterBot = 0x18C3, .winBg = 0x18A3, .winEdge = 0x9CF3, .tabSel = 0xED64, .tabSelText = 0x0000, .dxRed = 0xE924,
-   .dxBadge = 0xE924, .dxCaption = 0xE924, .dxBlue = 0x3C3F, .dxHi = 0x3C3F, .dxCyan = 0x07FF, .dxBox = 0x2945},
+   .dxBadge = 0xE924, .dxCaption = 0xE924, .dxBlue = 0x3C3F, .dxHi = 0x3C3F, .dxCyan = 0x07FF, .dxBox = 0x2945,
+   .onFill = 0xFFFF, .cwLed = 0xFFE0},
   // ICOM: the colours of the IC-7300
   {.bg = 0x0000, .white = 0xFFFF, .accent = 0x5DBE, .warn = 0xF4A3, .blue = 0x7DDF, .badge = 0x2B55,
    .badgeGrey = 0x4A49, .red = 0xD8C3, .meter = 0x347F, .meterEnd = 0x347F, .scaleHi = 0xE104, .grey = 0x9CD3,
@@ -33,7 +36,18 @@ inline constexpr UiPalette UI_PALETTES[THEME_COUNT] = {
    .popBg = 0x18E3, .popTitle = 0x39E7, .popKeyTop = 0x6B6D, .popKeyBot = 0x2965, .popKeyText = 0xFFFF,
    .popEdge = 0x9492, .popSel = 0x2B55, .popSelEdge = 0x65BF, .rowSel = 0x1A2E, .filterTop = 0x4BD4,
    .filterBot = 0x0909, .winBg = 0x10A2, .winEdge = 0x9CF3, .tabSel = 0x2B55, .tabSelText = 0xFFFF, .dxRed = 0xE924,
-   .dxBadge = 0x2B55, .dxCaption = 0x9CD3, .dxBlue = 0x5DBE, .dxHi = 0xE104, .dxCyan = 0x07FF, .dxBox = 0x2124},
+   .dxBadge = 0x2B55, .dxCaption = 0x9CD3, .dxBlue = 0x5DBE, .dxHi = 0xE104, .dxCyan = 0x07FF, .dxBox = 0x2124,
+   .onFill = 0xFFFF, .cwLed = 0xFFE0},
+  // LIGHT: ICOM on white; checked by tools/test_theme.cpp. Flat fills: RGB565 has too few light greys for a gradient
+  {.bg = 0xFFFF, .white = 0x10A3, .accent = 0x02D2, .warn = 0x9A40, .blue = 0x2A57, .badge = 0x2B55,
+   .badgeGrey = 0x528A, .red = 0xC082, .meter = 0x1B9B, .meterEnd = 0x1B9B, .scaleHi = 0xC082, .grey = 0x4A6A,
+   .dim = 0x73D0, .divider = 0xCE7A, .keyTop = 0xE73C, .keyMid = 0xE73C, .keyBot = 0xE73C, .pressTop = 0xC6FF,
+   .pressBot = 0xC6FF, .specLo = 0x1154, .specMid = 0x0356, .specHi = 0x23C0, .specBase = 0xD6DF, .scopeLine = 0xB5B7,
+   .popBg = 0xEF5D, .popTitle = 0xDEDB, .popKeyTop = 0xFFFF, .popKeyBot = 0xFFFF, .popKeyText = 0x0000,
+   .popEdge = 0x632D, .popSel = 0x2B55, .popSelEdge = 0x1B18, .rowSel = 0xCF1F, .filterTop = 0xBEBF,
+   .filterBot = 0xBEBF, .winBg = 0xF79E, .winEdge = 0x4A6A, .tabSel = 0x2B55, .tabSelText = 0xFFFF, .dxRed = 0xC085,
+   .dxBadge = 0x2B55, .dxCaption = 0x4A6A, .dxBlue = 0x02D2, .dxHi = 0xC082, .dxCyan = 0x034E, .dxBox = 0xEF5D,
+   .onFill = 0xFFFF, .cwLed = 0xB300},
 };
 
 extern const UiPalette *g_palette;  // src/ui_widgets.cpp
@@ -84,3 +98,5 @@ extern const UiPalette *g_palette;  // src/ui_widgets.cpp
 #define UI_DX_HI         (g_palette->dxHi)
 #define UI_DX_CYAN       (g_palette->dxCyan)
 #define UI_DX_BOX        (g_palette->dxBox)
+#define UI_ON_FILL       (g_palette->onFill)
+#define UI_CW_LED        (g_palette->cwLed)

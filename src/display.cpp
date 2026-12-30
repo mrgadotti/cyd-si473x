@@ -178,7 +178,7 @@ struct Widgets {
 
 bool isPopLayout(uint8_t layout) { return layout >= LAYOUT_HAM_BANDS && layout <= LAYOUT_MODES; }
 
-bool isDialogLayout(uint8_t layout) { return layout == LAYOUT_CONFIRM || layout == LAYOUT_WIFI; }
+bool isDialogLayout(uint8_t layout) { return layout == LAYOUT_CONFIRM || layout == LAYOUT_WIFI || layout == LAYOUT_THEME; }
 
 // Keys of the dark windows: WIDTH, STEP, BFO and dialogs
 bool isTabLayout(uint8_t layout) {
@@ -253,7 +253,9 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
     if (layout == LAYOUT_CONFIRM) label = button.id ? "OK" : "CANCEL";  // the FT-710's
     bool isPressed = *label && s.pressedKey == button.id && (!s.dialog || isDialogLayout(layout));
     if (!isDarkLayout(layout)) {
-      uiSetPopKey(key, label, isPressed || (isPopLayout(layout) && s.selectedKey == button.id));
+      bool isCurrent = (isPopLayout(layout) && s.selectedKey == button.id) || (layout == LAYOUT_THEME && s.theme == button.id);
+      // one font for the theme names, which do not all fit the large one
+      uiSetPopKey(key, label, isPressed || isCurrent, layout == LAYOUT_THEME ? &uiFontKey : nullptr);
       continue;
     }
     char value[12];
@@ -544,16 +546,20 @@ const char *listTitle(uint8_t layout) {
 // The WIDTH and STEP windows show the setting's name and value, as the FT-710's popups do
 bool isValueList(uint8_t layout) { return layout >= LAYOUT_BANDWIDTH_SSB && layout <= LAYOUT_STEP_FM; }
 
+// The window of WIDTH, STEP and THEME; returns the label of the current value
+lv_obj_t *valueWindow(lv_obj_t *p, bool v, const char *name) {
+  int x = v ? 8 : 16, width = v ? 224 : 288;
+  uiWindow(p, x, 62, width, v ? 240 : 176);
+  uiLabel(p, uiFontLarge, UI_ORANGE, x + 12, 87, 90, UI_LEFT, name);
+  return uiLabel(p, uiFontLarge, UI_WHITE, x + 110, 87, width - 122, UI_RIGHT);
+}
+
 void buildList(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical;
   bool isBandList = s.layout == LAYOUT_BANDS || s.layout == LAYOUT_HAM_BANDS;
   bool hasTopKeys = s.layout == LAYOUT_BANDS && !v;  // CB and GEN, top right
   if (isValueList(s.layout)) {
-    int x = v ? 8 : 16, width = v ? 224 : 288;
-    uiWindow(p, x, 62, width, v ? 240 : 176);
-    const char *name = s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM ? "STEP" : "WIDTH";
-    uiLabel(p, uiFontLarge, UI_ORANGE, x + 12, 87, 90, UI_LEFT, name);
-    w.title = uiLabel(p, uiFontLarge, UI_WHITE, x + 110, 87, width - 122, UI_RIGHT);  // the value
+    w.title = valueWindow(p, v, s.layout == LAYOUT_STEP_AM || s.layout == LAYOUT_STEP_FM ? "STEP" : "WIDTH");
   } else {
     if (isBandList) uiRect(p, 0, 46, screenWidth(s), screenHeight(s) - 46, UI_POP_BG);
     else uiRect(p, v ? 8 : 20, 62, v ? 224 : 280, v ? 240 : 176, UI_POP_BG);
@@ -709,10 +715,11 @@ void updateMemory(lv_obj_t *p, const UiState &s) {
     if (isEdited && s.isVertical) number[0] = 0;
     uiSetBg(w.rows[k], state == UI_ROW_CURRENT ? UI_ROW_SEL : state == UI_ROW_DELETE ? UI_RED : UI_BG);
     uiSetText(w.number[k], number);
-    uiSetTextColor(w.number[k], state == UI_ROW_DELETE ? UI_WHITE : UI_ORANGE);
+    uiSetTextColor(w.number[k], state == UI_ROW_DELETE ? UI_ON_FILL : UI_ORANGE);
     uiSetText(w.rowFrequency[k], text);
-    uiSetTextColor(w.rowFrequency[k], state == UI_ROW_NORMAL ? UI_BLUE : UI_WHITE);
+    uiSetTextColor(w.rowFrequency[k], state == UI_ROW_DELETE ? UI_ON_FILL : state == UI_ROW_CURRENT ? UI_WHITE : UI_BLUE);
     uiSetText(w.name[k], name);
+    uiSetTextColor(w.name[k], state == UI_ROW_DELETE ? UI_ON_FILL : UI_WHITE);
     bool hasBadges = row.number && row.frequency > 0;
     uiSetShown(w.rowBand[k], hasBadges);
     uiSetShown(w.rowMode[k], hasBadges);
@@ -772,6 +779,10 @@ void updateSetup(lv_obj_t *p, const UiState &s) {
 void buildDialog(lv_obj_t *p, const UiState &s) {
   static const char *const TITLES[] = {"", "MENU CLEAR?", "DEFAULT MEMORIES?", "FACTORY RESET?", "REBOOTING..."};
   int x = s.isVertical ? 0 : 40;
+  if (s.dialog == DIALOG_THEME) {
+    lv_label_set_text(valueWindow(p, s.isVertical, "THEME"), THEME_NAMES[s.theme]);
+    return;
+  }
   if (s.dialog == DIALOG_WIFI) {
     uiWindow(p, x, 40, 240, 182);
     uiLabel(p, uiFontKey, UI_ORANGE, x, 62, 240, UI_CENTER, "WI-FI");
@@ -1002,10 +1013,11 @@ void updateScope(lv_obj_t *p, const UiState &s) {
 
 void logoImage(lv_obj_t *p, int x, int y) {
   static const lv_image_dsc_t image = {
-      {LV_IMAGE_HEADER_MAGIC, LV_COLOR_FORMAT_RGB565, 0, LOGO_WIDTH, LOGO_HEIGHT, LOGO_WIDTH * 2, 0},
-      sizeof(logo), reinterpret_cast<const uint8_t *>(logo), nullptr, nullptr};
+      {LV_IMAGE_HEADER_MAGIC, LV_COLOR_FORMAT_A8, 0, LOGO_WIDTH, LOGO_HEIGHT, LOGO_WIDTH, 0},
+      sizeof(logo), logo, nullptr, nullptr};
   lv_obj_t *obj = lv_image_create(p);
   lv_image_set_src(obj, &image);
+  lv_obj_set_style_image_recolor(obj, uiColor(UI_WHITE), 0);
   lv_obj_set_pos(obj, x, y);
 }
 
@@ -1295,7 +1307,7 @@ void render(const UiState &s) {
     // the confirmation keys, over the message box
     if (s.dialog == DIALOG_WIFI)
       for (int i = 0; i < 5; i++) uiSetText(w.net[i], s.netLines[i]);
-    if (s.dialog != DIALOG_REBOOTING) updateKeys(overlay, s, s.dialog == DIALOG_WIFI ? LAYOUT_WIFI : LAYOUT_CONFIRM, 8);
+    if (s.dialog != DIALOG_REBOOTING) updateKeys(overlay, s, s.dialog == DIALOG_WIFI ? LAYOUT_WIFI : s.dialog == DIALOG_THEME ? LAYOUT_THEME : LAYOUT_CONFIRM, 8);
   }
 
   if (!lv_display_is_invalidation_enabled(display)) {
