@@ -12,7 +12,7 @@ The script needs pyserial. Commands run in order:
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
-  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`), the EEPROM blocks written since boot (`eeprom_writes`: it must not grow while tuning), the largest free block (`block8_max`)
+  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`), the stored blocks changed since boot (`storage_writes`: it must not grow while tuning), the largest free block (`block8_max`)
   and the decoder counters (`digi_slots`, `decode_ms`, `decode_max_ms`, `decodes`, `digi_stack_free`).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,

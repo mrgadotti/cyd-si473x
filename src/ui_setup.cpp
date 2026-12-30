@@ -172,8 +172,8 @@ static void rebootToErase(uint8_t dialog) {
   } else g_shouldLoadDefaultMemories = true;
   g_dialog = DIALOG_REBOOTING;
   publishShown();
-  saveSettings();
-  ESP.restart();
+  if (saveSettings()) ESP.restart();
+  g_dialog = DIALOG_NONE; // not stored (the beep): saveIfDue() tries again, the next boot then completes it
 }
 
 //=======================================================================================
@@ -393,7 +393,7 @@ void toggleSetupItem(int row) {
       if (row == 1) typeWifiSetting(false);
       if (row == 2) typeWifiSetting(true);
       if ((row == 0 or row == 3) and netEnabled()) showWifiStatus();
-      return; // kept by the network module, not in the EEPROM
+      return; // kept by the network module, not in the settings
     case WIFI_NAME_SETUP_PAGE:
       if (row == 0) typeHostname();
       return; // kept by the network module

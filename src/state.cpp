@@ -282,7 +282,7 @@ static_assert(offsetof(StoredSettings, bfoSwHz) - offsetof(StoredSettings, bfoLw
 uint8_t g_bandModes[(LAST_BAND_INDEX + 1)];
 
 StoredSettings g_settings = {
-  EEPROM_LAYOUT_MARKER,  //layoutMarker  first time check
+  SETTINGS_LAYOUT_MARKER,  //layoutMarker  first time check
   0,  //bandIndex
   8930,  //frequency
   0,  //currentMode
@@ -298,7 +298,7 @@ StoredSettings g_settings = {
   45,  //volume
   25,  //manualBfoStepHz
   1,  //isRdsEnabled
-  3276800,  //reserved1 (was si5351Frequency; kept so the EEPROM bytes do not change)
+  3276800,  //reserved1 (was si5351Frequency; kept so the stored bytes do not change)
   0,  //backlightDuty
   1,  //attenuatorIndex
   0,  //reserved2 (was si5351Calibration)

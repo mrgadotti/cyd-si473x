@@ -1,6 +1,6 @@
 #pragma once
 
-// The only way from the network side to the radio and the EEPROM. The HTTP task fills a request and waits; the
+// The only way from the network side to the radio and the storage. The HTTP task fills a request and waits; the
 // control task (loopTask) carries it out in webPoll(). One request at a time: there is one HTTP task.
 
 #include "web_data.h"

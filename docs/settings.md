@@ -1,14 +1,21 @@
 # Settings
 
-- At boot, a stored marker that differs from `EEPROM_LAYOUT_MARKER` (an older build) writes the default settings. The
+- Everything is stored in NVS. The settings, touch calibration, chip options and memory bank are in the namespace
+  `store`, one key each (`settings`, `touch`, `chip`, `memories`).
+- Older builds kept these four in the EEPROM emulation. The first boot of this firmware copies them once. The old data
+  stays in place, so going back to an older build finds it as it was at that first boot: what changed since is not in it,
+  and what is changed in the older build is not copied again.
+- A save that fails beeps once and is tried again every 10 s. If the storage cannot be opened or the copy fails, the
+  radio stops at the splash with `failed to initialise storage` and writes no settings.
+- At boot, a stored marker that differs from `SETTINGS_LAYOUT_MARKER` (an older build) writes the default settings. The
   memory bank is kept.
 - Holding the encoder switch at power-up also writes the defaults.
-- The chip options (SETUP pages 6 to 9, stereo/mono) have their own EEPROM block (`ChipSettings`), so older settings stay
+- The chip options (SETUP pages 6 to 9, stereo/mono) have their own key (`ChipSettings`), so older settings stay
   valid. Whatever writes the default settings resets them too.
 - A blank memory bank gets the built-in default memories.
 - The inactive VFO, the band stack, the CB settings, the theme, the UTC offset, the battery type and divider ratio, and
   the open screen are kept in NVS
-  (namespace `radio`), not in the EEPROM. The web backup does not include them. Reset to factory returns them to their
+  (namespace `radio`). The web backup does not include them. Reset to factory returns them to their
   defaults.
 - SETUP options, stereo/mono, RDS, the VFO swap and memories are saved at once. A capacitor turned with the encoder is
   saved 0.5 s after the last detent.

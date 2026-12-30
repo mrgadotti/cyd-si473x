@@ -317,7 +317,7 @@ and <span class="keys">NEXT</span>.</p>
 <div class="grid">
   <figure><img src="img/key-page-2.png" alt="Second key page"><figcaption>The second key page, on SSB.</figcaption></figure>
   <figure><img src="img/info.png" alt="INFO screen"><figcaption>INFO: a tap closes it. It shows the mode, RSSI, SNR, the
-  filter widths, step, EEPROM and memory use, and the supply.</figcaption></figure>
+  filter widths, step, NVS and memory use, and the supply.</figcaption></figure>
 </div>
 
 <h2>NEW screen</h2>
@@ -653,7 +653,7 @@ CYD: its pins and its display are different, and the build is selected separatel
   <tr><th>Topic</th><th>On the original hardware</th></tr>
   <tr><td>Screenshots</td><td>None in this manual: the original board cannot be read back for screen dumps.</td></tr>
   <tr><td>Interface</td><td>English only. The retro dial interface and its button are gone.</td></tr>
-  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The EEPROM layout changed (see docs/settings.md).</td></tr>
+  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The stored settings changed (see docs/settings.md).</td></tr>
   <tr><td>Display</td><td>The panel cannot be read back, so screen dumps of the UI test do not work.</td></tr>
   <tr><td>Touch and encoder button</td><td>The touch shares the display's SPI bus, and it is polled, with no interrupt line. The encoder button reads as an analog level on a divider.</td></tr>
   <tr><td>Sleep</td><td>The ESP32 wakes ten times a second to look at the touch and the button: hold them briefly to wake it.</td></tr>

@@ -1,4 +1,4 @@
-// Wi-Fi, mDNS and the web server, on core 0. Nothing here touches the radio or the EEPROM: requests for them go
+// Wi-Fi, mDNS and the web server, on core 0. Nothing here touches the radio or the storage: requests for them go
 // through webSubmit() to the control task.
 
 #include <atomic>

@@ -328,7 +328,7 @@ und <span class="keys">NEXT</span>.</p>
 <div class="grid">
   <figure><img src="img/key-page-2.png" alt="Zweite Tastenseite"><figcaption>Die zweite Tastenseite, bei SSB.</figcaption></figure>
   <figure><img src="img/info.png" alt="INFO-Bildschirm"><figcaption>INFO: ein Tipp schließt den Bildschirm. Er zeigt Betriebsart,
-  RSSI, SNR, die Filterbreiten, die Schrittweite, die Auslastung von EEPROM und Speicher sowie die Versorgung.</figcaption></figure>
+  RSSI, SNR, die Filterbreiten, die Schrittweite, die Auslastung von NVS und Speicher sowie die Versorgung.</figcaption></figure>
 </div>
 
 <h2>NEW-Bildschirm</h2>
@@ -681,7 +681,7 @@ docs/original-radio.md. Die wichtigsten Unterschiede sind:</p>
   <tr><th>Thema</th><th>Auf der Originalhardware</th></tr>
   <tr><td>Bildschirmfotos</td><td>Keine in diesem Handbuch: Die Originalplatine lässt sich für Bildschirmabzüge nicht zurücklesen.</td></tr>
   <tr><td>Oberfläche</td><td>Nur Englisch. Die Retro-Dial-Oberfläche und ihr Taster sind entfallen.</td></tr>
-  <tr><td>Einstellungen</td><td>Der erste Start nach dem V4.05-Sketch schreibt die Standardeinstellungen. Ihre Speicherbank hat dasselbe Layout und bleibt erhalten. Das EEPROM-Layout hat sich geändert (siehe docs/settings.md).</td></tr>
+  <tr><td>Einstellungen</td><td>Der erste Start nach dem V4.05-Sketch schreibt die Standardeinstellungen. Ihre Speicherbank hat dasselbe Layout und bleibt erhalten. Die gespeicherten Einstellungen haben sich geändert (siehe docs/settings.md).</td></tr>
   <tr><td>Display</td><td>Das Panel kann nicht zurückgelesen werden, daher funktionieren Bildschirmabzüge des UI-Tests nicht.</td></tr>
   <tr><td>Touch und Drehgeber-Taster</td><td>Der Touch teilt den SPI-Bus mit dem Display und wird abgefragt, ohne Interrupt-Leitung. Der Taster des Drehgebers liefert über einen Spannungsteiler einen analogen Pegel.</td></tr>
   <tr><td>Schlaf</td><td>Der ESP32 wacht zehnmal pro Sekunde auf, um Touch und Taster zu prüfen: Halten Sie sie kurz gedrückt, um ihn zu wecken.</td></tr>

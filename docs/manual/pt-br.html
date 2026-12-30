@@ -320,7 +320,7 @@ e <span class="keys">NEXT</span>.</p>
 <div class="grid">
   <figure><img src="img/key-page-2.png" alt="Segunda página de teclas"><figcaption>A segunda página de teclas, em SSB.</figcaption></figure>
   <figure><img src="img/info.png" alt="Tela INFO"><figcaption>INFO: um toque fecha a tela. Mostra o modo, RSSI, SNR, as larguras
-  de filtro, o passo, o uso da EEPROM e da memória, e a alimentação.</figcaption></figure>
+  de filtro, o passo, o uso da NVS e da memória, e a alimentação.</figcaption></figure>
 </div>
 
 <h2>Tela NEW</h2>
@@ -662,7 +662,7 @@ os pinos e o display são outros, e a versão é escolhida à parte. A tabela co
   <tr><th>Assunto</th><th>No hardware original</th></tr>
   <tr><td>Capturas de tela</td><td>Nenhuma neste manual: a placa original não permite ler o display de volta, então as capturas de tela não funcionam.</td></tr>
   <tr><td>Interface</td><td>Somente em inglês. A interface de dial retrô e o botão dela foram removidos.</td></tr>
-  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. O layout da EEPROM mudou (veja docs/settings.md).</td></tr>
+  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. Os ajustes armazenados mudaram (veja docs/settings.md).</td></tr>
   <tr><td>Display</td><td>O painel não pode ser lido de volta, então as capturas de tela do teste de interface não funcionam.</td></tr>
   <tr><td>Toque e botão do encoder</td><td>O toque divide o barramento SPI do display, e é lido por consulta, sem linha de interrupção. O botão do encoder lê um nível analógico em um divisor.</td></tr>
   <tr><td>Sono</td><td>O ESP32 acorda dez vezes por segundo para verificar o toque e o botão: mantenha-os por um instante para acordá-lo.</td></tr>

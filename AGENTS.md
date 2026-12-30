@@ -24,6 +24,7 @@ and lists what breaks when ignored.
   - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   - Unlock hold (include/hold.h): `g++ -Wall -I include tools/test_hold.cpp -o /tmp/th && /tmp/th`.
   - Save rest time (include/rest.h): `g++ -Wall -I include tools/test_rest.cpp -o /tmp/tr && /tmp/tr`.
+  - Old EEPROM import (include/legacy_eeprom.h): `g++ -Wall -I include tools/test_legacy_eeprom.cpp -o /tmp/tl && /tmp/tl`.
   - Battery math (include/battery.h): `g++ -Wall -I include tools/test_battery.cpp -o /tmp/tb && /tmp/tb`.
   - RDS decoder (include/rds.h): `g++ -Wall -I include tools/test_rds.cpp -o /tmp/trds && /tmp/trds`.
 - Do not claim a test passed unless you ran it and read its output.
@@ -47,11 +48,11 @@ The file table is in docs/development.md ("Source layout"). In short:
 - Shared state: `state.cpp` and `include/state.h`. Include `state.h`, not `config.h`. Shared globals carry the `g_` prefix.
 - `tools/`: the UI test script and the host tests. `src/uitest.cpp` is the firmware side of the test hook.
 - Pure headers, no hardware: `tuning.h`, `vfo.h`, `cb.h`, `hold.h` (LOCK), `rest.h` (save delay), `rds.h` (RDS decoder),
-  `battery.h` (ratio and percent) have host tests; `smeter.h` (S-meter scale) has none.
+  `battery.h` (ratio and percent), `legacy_eeprom.h` have host tests; `smeter.h` (S-meter scale) has none.
 
 ## Architecture
 
-- `loopTask` (core 1, Arduino `loop()`): touch, encoder, SI473x over I2C, EEPROM, battery, beeper, backlight, serial.
+- `loopTask` (core 1, Arduino `loop()`): touch, encoder, SI473x over I2C, NVS, battery, beeper, backlight, serial.
   `publish()` (src/control.cpp) builds a `UiState` snapshot. When it differs from the last one, it goes to the display
   task through a one-slot mailbox (`displaySend`). In UI_TEST builds `publish()` asserts that it runs on core 1.
 - `display` task (core 0, src/display_task.cpp): the only user of LVGL and TFT_eSPI. It calls `displayInit()`, `render()`
@@ -60,7 +61,7 @@ The file table is in docs/development.md ("Source layout"). In short:
   that the next one would replace at once. `readTouch()` (src/input.cpp) takes no touch until `isScreenShown()` says
   the screen it acts on is up, or 1 s has passed.
 - Web page: the `net` and `httpd` tasks on core 0 (src/net.cpp), started only when Wi-Fi is on. JSON is parsed and
-  validated in src/web_data.cpp; the radio and the EEPROM are reached only through `webSubmit()`, carried out by
+  validated in src/web_data.cpp; the radio and the storage are reached only through `webSubmit()`, carried out by
   `webPoll()` on loopTask (src/web_radio.cpp).
 - `g_scanMux` guards the scope arrays (`g_scanRssiY`, `g_scanSnr`, `g_isScanColumnMarked`), which the sweep writes.
   Hold it to move several columns or to copy them. Never hold it to draw.
@@ -70,7 +71,7 @@ The file table is in docs/development.md ("Source layout"). In short:
 
 ## Rules that break things
 
-- **Web requests:** never touch the radio, the EEPROM or a `g_` global that changes from src/net.cpp. A new loop that
+- **Web requests:** never touch the radio, the storage or a `g_` global that changes from src/net.cpp. A new loop that
   blocks loopTask for long calls `webPoll()`: `WEB_DEFER` and leave when `webHasChange()`, or `WEB_REFUSE`.
 - **Memory with Wi-Fi on:** static DRAM is nearly full (about 5 kB left in the static segment), so put new buffers on
   the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
@@ -82,7 +83,7 @@ The file table is in docs/development.md ("Source layout"). In short:
 - **ADC1 while DIGI or CW is open:** the sampler owns it. No `analogRead()` of an ADC1 pin then: the CYD battery
   (GPIO35, shared with the audio input) is skipped. On the original radio the encoder switch (GPIO33) is a second
   channel of the sampler, and `isEncoderPressed()` reads `g_sampledSwitch` while it runs.
-- **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size
+- **Partitions:** `min_spiffs.csv`. NVS (everything the radio stores) must keep offset 0x9000 and size
   0x5000.
 - **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
   src/display_rssi.cpp, src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_`
@@ -107,17 +108,23 @@ The file table is in docs/development.md ("Source layout"). In short:
   include/DemoSI4735.h first. Without a chip the library waits forever. Shadowed methods are not virtual, so call them
   through `g_si4735`, which is a `DemoSI4735`.
 - **No invented data:** simulated signal, RDS and clock values exist only in demo mode (`isDemo`, include/DemoSI4735.h).
-- **EEPROM is frozen:** `StoredSettings` (164 bytes) and `MemorySlot` (24 bytes) are frozen by static_asserts in
-  include/state.h. Keep the field order and sizes, and keep the reserved fields (`reserved1`, `reserved2`) and bit 0 of
-  `optionFlags`. Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the
-  default settings, and the memory bank is kept.
-- **NVS `radio` namespace** (src/vfo.cpp): what did not fit the EEPROM. `Vfo` and the band stack are stored as raw
+- **Stored structs are frozen:** `StoredSettings` (164 bytes), `MemorySlot` (24 bytes), `ChipSettings` and
+  `TouchCalibration` are stored as raw bytes in the NVS namespace `store`, one key each (include/legacy_eeprom.h). A
+  value of another size is ignored at load, so a size change needs a conversion or the memories are lost. Keep the field
+  order, the reserved fields (`reserved1`, `reserved2`) and bit 0 of `optionFlags`. A change of meaning needs a new
+  `SETTINGS_LAYOUT_MARKER` (include/config.h): the next boot writes the default settings and keeps the memory bank.
+- **Old EEPROM emulation:** `storageBegin()` copies its blob (NVS namespace and key `eeprom`) once, at the offsets of
+  include/legacy_eeprom.h, which never change, and writes the `imported` key last. The blob is never erased (rollback).
+  Never clear `store`, or the old data comes back. A failed save returns false and is retried by `saveIfDue()`.
+- **NVS space:** 504 usable entries of 32 bytes (0x5000, one page reserved). Worst case: the old blob 68, `store` 80,
+  `radio` 35, `net` 12, PHY calibration 67, plus 68 while a blob is rewritten: 330. What the Wi-Fi driver keeps is not
+  counted (INFO shows the real use). Count again before adding a key.
+- **NVS `radio` namespace** (src/vfo.cpp): what is not in `store`. `Vfo` and the band stack are stored as raw
   bytes: a change of layout or size drops the old value. `CbGrid` values are append only. The theme, the UTC offset
   and the battery type and divider ratio are kept here too. A factory reset clears it.
-- **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
-- **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
-  index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls
-  `applyChipSettings()`. The block ends where the memory bank starts: there is no room for another id.
+- **Chip options:** the ids of `ChipSettings` (include/chip_settings.h) are append only (a new one changes the size, see
+  above), index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls
+  `applyChipSettings()`.
 - **Keys:** key positions live only in include/ui_layout.h, and `buttonRect()` serves both drawing and touch.
   tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
 - **Original radio** (`BOARD_ORIGINAL`): touch shares the display's SPI bus, so every access goes through
@@ -148,8 +155,8 @@ The file table is in docs/development.md ("Source layout"). In short:
 
 ## Traps
 
-- **Frozen EEPROM layout:** a struct change without a new `EEPROM_LAYOUT_MARKER` misreads the stored values. A new marker
-  makes the next boot write the default settings; the memory bank is kept. See "EEPROM is frozen" above.
+- **Frozen stored structs:** a field change that keeps the size and has no new `SETTINGS_LAYOUT_MARKER` misreads the
+  stored values. See "Stored structs are frozen" above.
 - **DemoSI4735 must shadow every used I2C method:** a method the sketch newly calls and that talks to the chip has to be
   added to include/DemoSI4735.h. Otherwise the firmware waits forever when no radio is connected.
 - **Always pass `--upload-port`:** `pio run -e <env> -t upload --upload-port PORT`, for every environment.

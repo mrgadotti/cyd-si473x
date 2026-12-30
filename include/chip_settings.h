@@ -1,7 +1,7 @@
 #pragma once
 
 // SI473x properties and later options the user can change: the chip SETUP pages and stereo/mono (MODE key in FM).
-// Values apply at once and are stored in their own EEPROM block.
+// Values apply at once and are stored in their own NVS key.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -18,7 +18,7 @@ struct ChipSettings {
   uint16_t magic;
   uint16_t value[CS_COUNT]; // index of the option, 0 = default; capacitors: chip value, 0 = AUTO
 };
-static_assert(sizeof(ChipSettings) == 36, "ChipSettings layout is stored in EEPROM");
+static_assert(sizeof(ChipSettings) == 36, "ChipSettings layout is stored in NVS");
 
 const int CHIP_FIRST_PAGE = 5; // SETUP pages after HARDWARE
 const int CHIP_PAGE_COUNT = 4;
@@ -38,7 +38,7 @@ extern int8_t g_selectedSetting; // the encoder turns this one, -1: none
 
 void loadChipSettings();
 bool isChipValueValid(int id, uint16_t value);
-void storeChipSettings();  // into the EEPROM buffer: the caller commits
+bool storeChipSettings();
 void eraseChipSettings();
 int chipOption(int id);                // the value behind the stored index
 bool isChipSettingActive(int id);      // may be sent to the chip in the current band and mode

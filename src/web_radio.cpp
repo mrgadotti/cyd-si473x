@@ -1,4 +1,4 @@
-// The control side of the web page: carries out a WebRequest on loopTask, the owner of the radio and the EEPROM.
+// The control side of the web page: carries out a WebRequest on loopTask, the owner of the radio and the storage.
 
 #include <atomic>
 #include "state.h"
@@ -257,7 +257,7 @@ static const char *saveBank() {
     loadPresets();
     sortPresets();
   }
-  return saveMemoryBank() ? nullptr : "could not write the EEPROM";
+  return saveMemoryBank() ? nullptr : "could not save";
 }
 
 //=======================================================================================
@@ -299,7 +299,7 @@ static_assert(offsetof(StoredSettings, bfoSwHz) - offsetof(StoredSettings, bfoLw
               "the band BFOs are read as an array");
 
 //=======================================================================================
-// Writes the imported settings to the EEPROM. They take effect at the boot that follows, which checks them again.
+// Writes the imported settings. They take effect at the boot that follows, which checks them again.
 static const char *storeSettings(const WebSettings &s) {
   //=======================================================================================
   for (int i = 0; i < s.chipCount and i < CS_COUNT; i++)
@@ -332,8 +332,9 @@ static const char *storeSettings(const WebSettings &s) {
   int *bfo = &g.bfoLwHz;
   for (int i = 0; i < WEB_BAND_BFOS; i++) bfo[i] = s.bandBfo[i];
   for (int i = 0; i < CS_COUNT; i++) g_chip.value[i] = i < s.chipCount ? s.chip[i] : 0;
-  storeChipSettings();
-  return saveConfig() ? nullptr : "could not write the EEPROM"; // one commit for both blocks
+  bool isSaved = storeChipSettings();
+  isSaved &= saveConfig();
+  return isSaved ? nullptr : "could not save";
 }
 
 //=======================================================================================

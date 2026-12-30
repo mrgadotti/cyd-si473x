@@ -1,6 +1,7 @@
 #ifdef BOARD_ORIGINAL
 #include <WiFi.h>
 #endif
+#include <nvs.h>
 #include "control.h"
 #include "chip_settings.h"
 #include "display.h"
@@ -432,12 +433,12 @@ void publish() {
     s.mwStepKHz = g_mwStepKHz;
     s.swStepKHz = g_swStepKHz;
     s.fmStep10KHz = g_fmStep10KHz;
-    s.eepromSize = EEPROM_SIZE;
-    s.eepromFree = EEPROM_SIZE - EEPROM_SETTINGS_OFFSET - sizeof(g_memoryBank) - sizeof(g_settings);
+    nvs_stats_t nvs = {};
+    nvs_get_stats(nullptr, &nvs);
+    s.nvsUsed = nvs.used_entries;
+    s.nvsFree = nvs.available_entries;
     s.settingsSize = sizeof(g_settings);
-    s.settingsOffset = EEPROM_SETTINGS_OFFSET;
     s.memorySize = sizeof(g_memoryBank);
-    s.memoryOffset = EEPROM_MEMORY_OFFSET;
   }
   // setup pages and the preset bank change what a tap does without changing the layout
   static uint32_t lastScreen, screenSeq;

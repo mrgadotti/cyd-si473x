@@ -162,14 +162,9 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define LONG_PRESS_MS 800 // of a key with a second action
 //======================================================= End THE Band Definitions     ========================
 
-#define EEPROM_LAYOUT_MARKER          'A' // EEPROM layout marker: change it when StoredSettings changes
-#define EEPROM_SETTINGS_OFFSET       32
-#define EEPROM_SIZE        2048
+#define SETTINGS_LAYOUT_MARKER      'A' // change it when the meaning of StoredSettings changes: writes the defaults
 #define SETTINGS_SETTLE_MS 500 // saveSoon(): this long after the last change
 #define RDS_PACE_MS 80 // between RDS reads; a station sends a group every 88 ms
 #define RDS_GROUPS_PER_PASS 4 // taken from the chip's FIFO in one loop pass, about 3.5 ms each
 #define RDS_HOLD_MS 20000 // RDS data stays this long after the last usable group
 
-#define EEPROM_TOUCH_OFFSET        200 // TouchCalibration, in the gap between the settings and the memory bank
-#define EEPROM_CHIP_OFFSET         212 // ChipSettings, after the touch calibration
-#define EEPROM_MEMORY_OFFSET       248

@@ -7,7 +7,7 @@ Source layout and tasks of the firmware. The build and test commands, and the ru
 | File | Contents |
 |------|----------|
 | `src/main.cpp` | `setup()` and `loop()`, boot sequence |
-| `include/config.h` | pins, compile-time options, constants, mode, band and button ids, EEPROM marker |
+| `include/config.h` | pins, compile-time options, constants, mode, band and button ids, settings marker |
 | `src/state.cpp` | shared globals, band, preset and memory tables, devices |
 | `src/control.cpp` | `publish()` builds the `UiState` snapshot; `publishShown()`, `isScreenShown()` |
 | `include/hold.h` | the 5 s hold that unlocks the panel (LOCK key) |
@@ -27,11 +27,12 @@ Source layout and tasks of the firmware. The build and test commands, and the ru
 | `src/display_task.cpp` | the display task and its mailbox (declared in `display.h`) |
 | `src/ui_widgets.cpp` | keys, S-meter, labels, filter shape and scope graph; colours in `include/ui_theme.h` |
 | `include/ui_layout.h` | key positions, shared by drawing and touch |
-| `src/chip_settings.cpp` | Si473x options: values, EEPROM block, applying them |
+| `src/chip_settings.cpp` | Si473x options: values, storing and applying them |
 | `src/radio.cpp` | Si473x control, squelch, AGC, RDS, seek, SSB patch (`include/patch_full.h`) |
 | `src/input.cpp` | touch and encoder input, encoder button gestures, beeper |
 | `include/CydTouch.h` | resistive touch on its own SPI bus, calibration |
-| `src/storage.cpp` | EEPROM settings, memory bank, option flags |
+| `src/storage.cpp` | stored settings, memory bank, option flags, the import of the old EEPROM emulation |
+| `include/legacy_eeprom.h` | the stored keys and the layout of the old EEPROM emulation |
 | `src/ui_buttons.cpp` | key actions, lists, frequency keypad |
 | `src/ui_scan.cpp` | band scope: sweep and cursor |
 | `src/ui_memo.cpp` | memory bank screen |
@@ -56,7 +57,7 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 
 | Task | Core | Priority | Stack | Does |
 |------|------|----------|-------|------|
-| `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), EEPROM, battery, beeper, backlight, serial |
+| `loopTask` (Arduino `loop()`) | 1 | framework default | framework default | touch, encoder, Si473x (I2C), NVS, battery, beeper, backlight, serial |
 | `display` | 0 | 1 | 8192 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
 | `net` | 0 | 1 | 4096 B | Wi-Fi and mDNS; only once Wi-Fi was turned on |
 | `httpd` | 0 | 1 | 8192 B | web server; only while Wi-Fi is on |

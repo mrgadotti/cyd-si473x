@@ -7,7 +7,7 @@ The screens, keys and gestures of the radio. The SETUP pages are in [settings.md
 - The "retro" dial interface and its button are gone.
 - The interface is English only: no Russian texts or Cyrillic glyphs.
 - The presets are the station lists in `include/Preset.h`: FM (`FM SC`), MW (`MW SC`), LW (`LW Europe`) and SW.
-- The EEPROM layout changed (`EEPROM_LAYOUT_MARKER` in `include/config.h`). See [Settings](settings.md#settings).
+- The stored settings changed (`SETTINGS_LAYOUT_MARKER` in `include/config.h`). See [Settings](settings.md#settings).
 
 ## Boot
 
@@ -124,7 +124,7 @@ when the screen was opened.
 ## Touch calibration
 
 Resistive panels differ. If touches land off target, use **SETUP > HARDWARE > Calibrate touch** and touch the four
-crosses. A missed cross keeps the old values; an encoder turn or press cancels. The result is stored in EEPROM and
+crosses. A missed cross keeps the old values; an encoder turn or press cancels. The result is stored in NVS and
 survives a factory reset. Holding the encoder switch at power-up discards it. The defaults are `TOUCH_DEFAULTS` in
 `include/CydTouch.h`.
 

@@ -13,7 +13,7 @@ enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIAL
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
 const uint8_t CB_BETWEEN = 255;
-enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
+enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_STORAGE_FAILED };
 
 const int RSSI_SPAN_COUNT = 4;
 constexpr uint16_t RSSI_SPAN_SECONDS[RSSI_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the RSSI screen graph
@@ -96,7 +96,7 @@ struct UiState {
   uint16_t antennaCapacitor;
   bool     isAgcEnabled;
   const char *preferredModeName, *ssbBandwidthName, *amBandwidthName, *fmBandwidthName;
-  uint16_t eepromSize, eepromFree, settingsSize, settingsOffset, memorySize, memoryOffset;
+  uint16_t nvsUsed, nvsFree, settingsSize, memorySize;  // nvs: 32 byte entries
   // splash
   uint8_t  splash, chipAddress;
   // screen saver

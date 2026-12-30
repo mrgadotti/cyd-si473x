@@ -114,11 +114,11 @@ void setup() {
   displayStart(); // before the first publish()
   g_touch.begin();
 
-  if (!EEPROM.begin(EEPROM_SIZE))
+  if (!storageBegin()) // stop here: saving the defaults would hide what the radio had
   {
-    g_splash = SPLASH_EEPROM_FAILED;
+    g_splash = SPLASH_STORAGE_FAILED;
     publish();
-    Serial.println(F("failed to initialise EEPROM"));
+    Serial.println(F("failed to initialise storage"));
     while (1) delay(1000);
   }
 
@@ -138,7 +138,8 @@ void setup() {
   publish();
   delay(1500);
 
-  if (EEPROM.read(EEPROM_SETTINGS_OFFSET) != g_settings.layoutMarker || isEncoderPressed()) {
+  StoredSettings stored;
+  if (!loadBlock(BLOCK_SETTINGS, &stored) or stored.layoutMarker != g_settings.layoutMarker or isEncoderPressed()) {
     errorBeep();
     Serial.println(F("Writing defaults...."));
     saveConfig();
@@ -170,7 +171,7 @@ void setup() {
     g_si4735.setDeviceI2CAddress(1);
   }
 
-  // Setup the radio from last setup in EEPROM
+  // Setup the radio from last stored setup
   g_bandIndex                   =  g_settings.bandIndex;
   g_bands[g_bandIndex].currentFreq =  g_settings.frequency;
   g_currentMode               =  g_settings.currentMode;
@@ -247,8 +248,7 @@ void setup() {
     g_memoryBank[i].label[20] = 0;
   }
   if (g_shouldLoadDefaultMemories) {
-    saveMemoryBank();
-    g_shouldLoadDefaultMemories = false;
+    if (saveMemoryBank()) g_shouldLoadDefaultMemories = false; // else the next boot tries again
   }
   loadMemoryBank();
 

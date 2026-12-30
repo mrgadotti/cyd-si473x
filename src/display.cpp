@@ -1057,10 +1057,10 @@ void buildInfo(lv_obj_t *p, const UiState &s) {
   add("SSB dial", "%s", s.tuneDigit == 0 ? "1 kHz" : s.tuneDigit == 1 ? "100 Hz" : "10 Hz");
   add("FM step", "%u kHz", s.fmStep10KHz * 10);
   if (s.batteryCentivolts) add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
-  add("EEPROM", "%u B", s.eepromSize);
-  add("Free", "%u B", s.eepromFree);
-  add("Settings", "%u at %u", s.settingsSize, s.settingsOffset);
-  add("Memories", "%u at %u", s.memorySize, s.memoryOffset);
+  add("NVS used", "%u", s.nvsUsed);
+  add("NVS free", "%u", s.nvsFree);
+  add("Settings", "%u B", s.settingsSize);
+  add("Memories", "%u B", s.memorySize);
   int offset = s.isVertical ? 52 : 72;
   for (int column = 0; column < 2; column++) {
     int x = column ? width / 2 + 2 : 3;
@@ -1094,7 +1094,7 @@ void updateSplash(const UiState &s) {
   char text[32] = "";
   if (s.splash == SPLASH_DEMO) strcpy(text, "Si4735/32 not detected");
   else if (s.splash == SPLASH_CHIP) snprintf(text, sizeof(text), "Si473X addr : %X", s.chipAddress);
-  else if (s.splash == SPLASH_EEPROM_FAILED) strcpy(text, "failed to initialise EEPROM");
+  else if (s.splash == SPLASH_STORAGE_FAILED) strcpy(text, "failed to initialise storage");
   uiSetText(w.status, text);
   uiSetTextColor(w.status, s.splash == SPLASH_CHIP ? UI_BLUE : UI_RED);
   uiSetText(w.received, s.splash == SPLASH_DEMO ? "DEMO MODE" : "");

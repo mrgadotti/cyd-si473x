@@ -102,6 +102,7 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 - Letters and digits have smoothed edges (4 bit fonts); the 6x8 font of the meter scale, radio text and INFO does not.
 - Key, list and dialog bitmaps and the old fonts are gone.
 - The EEPROM settings marker changed (`EEPROM_LAYOUT_MARKER` in `include/config.h`). The first boot after upgrading resets the settings to defaults; saved memories are kept.
+- Settings, touch calibration, chip options and memory bank moved from the EEPROM emulation to NVS keys. The first boot copies them once and leaves the old data in place. INFO shows the NVS use.
 
 ### Fixed
 
