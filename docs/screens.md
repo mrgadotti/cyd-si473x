@@ -29,3 +29,13 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 | **SETUP 10 WI-FI** | **Wi-Fi status window** | **SETUP 11 WI-FI NAME** |
 | ![Wi-Fi page](screens/setup-page-10-wifi.png) | ![Wi-Fi status window](screens/wifi-status-window.png) | ![Radio address page](screens/setup-page-11.png) |
 
+## LIGHT theme
+
+LIGHT is the ICOM layout on a white background. It is chosen in SETUP 2 "Theme" from a window (YAESU, ICOM, LIGHT).
+
+| Main, HF SSB, LIGHT | Main, FM, LIGHT | Theme window |
+|---|---|---|
+| ![Main page on HF, LIGHT theme](screens/main-light-hf-ssb.png) | ![Main page on FM, LIGHT theme](screens/main-light-fm-stereo.png) | ![Theme window with LIGHT chosen](screens/theme-window-light.png) |
+| **SETUP 2 USAGE (Theme)** | **BAND, LIGHT** | **DIGI, FT8 (demo), LIGHT** |
+| ![Usage page with Theme LIGHT](screens/setup-page-02-light.png) | ![Band list, LIGHT theme](screens/band-list-light.png) | ![DIGI screen in FT8, LIGHT theme](screens/digi-ft8-light.png) |
+
