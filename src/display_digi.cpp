@@ -159,7 +159,7 @@ const uint16_t PALETTE[16] = {0x0000, 0x0006, 0x000B, 0x0011, 0x0017, 0x001F, 0x
 
 }  // namespace
 
-// The few characters of the DIGI strip
+// The few characters of the top line of DIGI
 const char *shortStatus(uint8_t status) {
   switch (status) {
     case DIGI_SYNCING: return "SYNC";
@@ -187,10 +187,10 @@ void digiScreenBuild(lv_obj_t *p, const UiState &s) {
     w.demo = uiBadge(p, width - 46, 46, 44, 14, UI_RED);
     lv_label_set_text(w.demo, "DEMO");
     uiSetShown(w.demo, s.isDigiDemo);
-  } else {  // one strip: the keys, with the frequency and the state between the mode key and the others
-    int x = v ? 42 : 58, space = v ? 76 : 92;
-    w.frequency = uiLabel(p, uiFontSmall, UI_WHITE, x, 12, space, UI_CENTER);
-    w.status = uiLabel(p, uiFontGlcd, UI_ORANGE, x, 24, space, UI_CENTER);
+  } else {  // one line: mode, frequency, then the time and the state
+    w.mode = uiBadge(p, 2, 1, 44, 16, UI_RED);
+    w.frequency = uiLabel(p, uiFontSmall, UI_WHITE, 48, 13, 80, UI_CENTER);
+    w.status = uiLabel(p, uiFontGlcd, UI_ORANGE, width - 110, 12, 108, UI_RIGHT);
   }
   // the axis of the waterfall, under it
   int axisY = (isCw ? CW_WATER_Y : DIGI_WATER_Y) + DIGI_WATER_ROWS + 9;
@@ -211,10 +211,8 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
   char frequency[16];
   formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
   uiSetText(w.frequency, frequency);
-  if (isCw) {
-    uiSetText(w.mode, "CW");
-    uiSetText(w.radioMode, s.modeName);
-  }
+  uiSetText(w.mode, isCw ? "CW" : s.digiMode == DIGI_FT4 ? "FT4" : "FT8");
+  if (isCw) uiSetText(w.radioMode, s.modeName);
   char status[48];
   if (s.digiStatus == DIGI_LISTENING) snprintf(status, sizeof(status), "Tone %d Hz   %u WPM", CW_TONE_HZ, s.cwWpm);
   else if (isCw) strlcpy(status, statusText(s), sizeof(status));

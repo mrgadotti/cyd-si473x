@@ -254,7 +254,6 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
       uiSetPopKey(key, label, isPressed || (isPopLayout(layout) && s.selectedKey == button.id));
       continue;
     }
-    if (layout == LAYOUT_DIGI && button.id == BUTTON_DIGI_MODE && s.digiMode) label = "FT4";
     char value[12];
     keyValue(s, layout, button.id, value);
     UiKeyState state = isPressed                           ? UI_KEY_PRESSED

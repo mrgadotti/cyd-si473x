@@ -82,10 +82,10 @@ inline constexpr ButtonDef buttons[] = {
   {15,  LAYOUT_NEW2,        "NEXT",   120,  276,  160,  207},
   {11,  LAYOUT_NEW2,        "BACK",   180,  276,  240,  207},
 
-  {0,   LAYOUT_DIGI,        "FT8",      0,    0,    0,    0},
-  {1,   LAYOUT_DIGI,        "TUNE",   120,    0,  152,    0},
-  {2,   LAYOUT_DIGI,        "CLR",    160,    0,  208,    0},
-  {3,   LAYOUT_DIGI,        "BACK",   200,    0,  264,    0},
+  {0,   LAYOUT_DIGI,        "FT8/FT4",  0,  288,    0,  208},
+  {1,   LAYOUT_DIGI,        "TUNE",    60,  288,   80,  208},
+  {2,   LAYOUT_DIGI,        "CLR",    120,  288,  160,  208},
+  {3,   LAYOUT_DIGI,        "BACK",   180,  288,  240,  208},
 
   {1,   LAYOUT_CW,          "SCROLL",   0,  288,   80,  208},
   {2,   LAYOUT_CW,          "CLR",     80,  288,  160,  208},
@@ -211,7 +211,7 @@ inline UiRect buttonRect(const ButtonDef &button, bool vertical) {
   if (button.layout == LAYOUT_MAIN_PAGE || button.layout == LAYOUT_SECOND_PAGE || button.layout == LAYOUT_THIRD_PAGE) r.h = 44;
   if (button.layout == LAYOUT_RSSI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys, a buttonmatrix
   if (button.layout == LAYOUT_NEW || button.layout == LAYOUT_NEW2) { r.w = vertical ? 60 : 80; r.h = vertical ? 44 : 33; }
-  if (button.layout == LAYOUT_DIGI) { r.w = vertical ? 40 : 56; r.h = 28; }  // the top strip
+  if (button.layout == LAYOUT_DIGI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys
   if (button.layout == LAYOUT_CW) r.h = 32;
   if (button.layout == LAYOUT_KEYPAD && !vertical && !strcmp(button.caption, "ENT")) r.h = 80;
   return r;
@@ -247,9 +247,9 @@ inline void calibrationTarget(int step, int &x, int &y) {
   y = step >= 2 ? 240 - CALIBRATION_INSET : CALIBRATION_INSET;
 }
 
-// DIGI screen: a strip of keys and readouts, the waterfall and its axis, the column headings and the decode list
-const int DIGI_WATER_Y = 30, DIGI_HEAD_Y = 80, DIGI_LIST_Y = 94, DIGI_ROW_H = 10;
-inline int digiListRows(bool vertical) { return ((vertical ? 320 : 240) - DIGI_LIST_Y) / DIGI_ROW_H; }
+// DIGI screen: a line of readouts, the waterfall and its axis, the column headings, the decode list and the soft keys
+const int DIGI_WATER_Y = 19, DIGI_HEAD_Y = 69, DIGI_LIST_Y = 83, DIGI_ROW_H = 10, DIGI_KEYS_H = 32;
+inline int digiListRows(bool vertical) { return ((vertical ? 320 : 240) - DIGI_KEYS_H - DIGI_LIST_Y) / DIGI_ROW_H; }
 inline UiRect digiListZone(bool vertical) {
   return {0, DIGI_LIST_Y, int16_t(vertical ? 240 : 320), int16_t(digiListRows(vertical) * DIGI_ROW_H)};
 }

@@ -283,21 +283,21 @@ Both screens are on the third key page. They show the dial frequency, a waterfal
 decoded. Tune the radio first, in USB for FT8 and FT4 (for example 14.074 MHz) and in CW for Morse: the screens do not
 change the mode. The radio only receives.
 
-**DIGI** decodes FT8 or FT4 with [ft8_lib](https://github.com/kgoba/ft8_lib). From top to bottom: a strip with the mode
-key, the dial frequency and the state, and the TUNE, CLR and BACK keys; the waterfall; the decode list.
+**DIGI** decodes FT8 or FT4 with [ft8_lib](https://github.com/kgoba/ft8_lib). From top to bottom: one line with the
+mode, the dial frequency and the state; the waterfall; the decode list; the keys.
 
 | Key | Action |
 |-----|--------|
-| FT8 or FT4 | The mode in use; a tap switches to the other. It empties the list |
+| FT8/FT4 | Switches between FT8 and FT4; the top line shows the one in use. It empties the list |
 | TUNE | Lit: the encoder tunes. Dark: it scrolls the list |
 | CLR | Empties the list |
 | BACK | Returns to the third key page and frees the decoder's memory |
 
-Under the frequency the strip shows the UTC time (DEMO in demo mode) and the state: WAIT (for the slot), RX, DECODE,
+On the right the top line shows the UTC time (DEMO in demo mode) and the state: WAIT (for the slot), RX, DECODE,
 SYNC (reading the time over Wi-Fi), NO CLOCK, NO MEM (not enough RAM) or NO AUDIO.
 
 The list has the columns UTC (of the slot), dB (SNR in 2500 Hz, estimated), DT (time offset, s), Freq (audio, Hz) and
-Message, newest at the bottom: 14 rows in landscape, 22 in portrait. A thin line separates the messages of one slot from
+Message, newest at the bottom: 12 rows in landscape, 20 in portrait. A thin line separates the messages of one slot from
 those of the next. A message too long for its column is cut off. The last 100 decodes are kept: drag the list (down goes
 back in time) or turn the encoder with TUNE dark (counter-clockwise goes back). While scrolled back, new decodes do not
 move the view and "+N new" counts them beside the headings; drag or turn to the end to follow again.
@@ -314,7 +314,7 @@ that time. Callsigns sent as hashes show as `<...>`.
 
 **CW** follows a tone at 700 Hz (the CW offset of the radio): tune until the signal sits on the red mark of the
 waterfall. The dot blinks with the tone, the line shows the speed (5 to 60 WPM, adapts by itself) and the text scrolls
-by touch. The mode key is not there. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK
+by touch. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK
 as above.
 
 **Wi-Fi and the web page are off while DIGI or CW is open**: the decoders need that RAM. BACK turns them on again (the
