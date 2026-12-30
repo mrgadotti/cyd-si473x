@@ -14,12 +14,14 @@
 #include "ui_theme.h"
 #include "ui_memo.h"
 #include "ui_scan.h"
+#include "battery.h"
 
 const uint32_t SHOWN_WAIT_MS = 500;  // a full repaint is well below this
 const uint32_t SCREEN_WAIT_MS = 1000; // a stuck display must not lock the input for good
 
 static UiState sent;  // the last snapshot handed to the display
 static uint32_t screenChangedMs;
+static uint32_t batteryReadMs;  // 0: read at the next chance
 
 //=======================================================================================
 static void copyTrimmed(char *to, size_t size, const char *from) {
@@ -174,8 +176,8 @@ static void fillRadio(UiState &s) {
   s.rssi = g_latestRssi;
   s.snr = g_latestSnr;
   s.meterRssi = g_rssi;
-  s.isBatteryShown = g_isBatteryShown;
-  s.isBatteryInVolts = g_isBatteryShownInVolts;
+  s.isBatteryShown = g_isBatteryShown and g_batteryVolts > 0; // hidden without a valid reading
+  s.isBatteryInVolts = g_isBatteryShownInVolts or g_batteryPercent == BATTERY_NO_PERCENT;
   s.batteryCentivolts = lroundf(g_batteryVolts * 100);
   s.batteryPercent = g_batteryPercent;
   s.hasRecall = g_hasRecallEntry;
@@ -310,6 +312,15 @@ static void fillSetupRows(UiState &s) {
       strcpy(item(1, "Default memories"), ">");
       strcpy(item(2, "Reset to factory"), ">");
       break;
+    case BATTERY_SETUP_PAGE: {
+      strcpy(item(0, "Battery type"), BATTERY_TYPE_NAMES[g_batteryType]);
+      char *volts = item(1, "Set voltage"); // the reading, or why there is none
+      if (isBatteryBlocked()) strcpy(volts, "WIFI ON");
+      else if (g_batteryVolts > 0) snprintf(volts, size, "%.2f V", g_batteryVolts);
+      else strcpy(volts, "NO ADC");
+      snprintf(item(2, "Default ratio"), size, "%.3f", g_batteryRatio);
+      break;
+    }
     default:
       for (int r = 0; r < SETUP_ROWS; r++) {
         int id = CHIP_PAGES[g_setupPage - CHIP_FIRST_PAGE][r];
@@ -473,23 +484,47 @@ void refreshFrequency() {
 }
 
 //=======================================================================================
+bool isBatteryBlocked() {
+  //=======================================================================================
+#ifdef BOARD_ORIGINAL
+  return netEnabled() or WiFi.getMode() != WIFI_MODE_NULL; // the pin is on ADC2, which belongs to Wi-Fi
+#else
+  return false;
+#endif
+}
+
+//=======================================================================================
+int readBatteryPinMv() {
+  //=======================================================================================
+  if (isBatteryBlocked()) return 0;
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BATTERY_ADC); // calibrated by the chip's eFuse
+  return sum / 16;
+}
+
+//=======================================================================================
 void readBattery() {
   //=======================================================================================
   if (g_digiScreen) return; // the audio sampler owns ADC1
-#ifdef BOARD_ORIGINAL
-  if (WiFi.getMode() != WIFI_MODE_NULL) return; // ADC2 belongs to Wi-Fi: keep the last reading
-#endif
-  g_batteryVolts = 3.324 * analogRead(PIN_BATTERY_ADC) / 2047; //3.3v
-  g_batteryPercent = constrain(map(int(g_batteryVolts * 100), 270, 405, 0, 100), 0, 100);
+  int pinMv = readBatteryPinMv();
+  int mv = pinMv >= BATTERY_PIN_MIN_MV ? lroundf(pinMv * g_batteryRatio) : 0;
+  g_batteryVolts = mv / 1000.0f;
+  g_batteryPercent = batteryPercent(g_batteryType, mv);
+  batteryReadMs = millis();
 }
 
 //=======================================================================================
 void updateBatteryReadout() { //battery info
   //=======================================================================================
-  if (g_digiScreen or millis() - g_lastBatteryUpdateMs <= 10000) return;
+  if (g_digiScreen) return;
+  if (isBatteryBlocked()) { // no stale value, and a reading as soon as Wi-Fi is off
+    g_batteryVolts = 0;
+    batteryReadMs = 0;
+    return;
+  }
+  if (batteryReadMs and millis() - batteryReadMs < 30000) return;
   readBattery();
-  g_lastBatteryUpdateMs = millis();
-  if (g_batteryPercent < 5) errorBeep();
+  if (g_isBatteryShown and g_batteryVolts > 0 and g_batteryPercent < 5) errorBeep();
 }
 
 //=======================================================================================
@@ -499,7 +534,6 @@ void runScreenSaver() {
     if (g_isBrightnessControlDisabled) ledcWrite(PIN_BACKLIGHT, 256); else ledcWrite(PIN_BACKLIGHT, g_dimmestBacklightDuty);
   }
   g_isScreenSaverActive = true;
-  uint32_t batteryReadMs = 0;
   if (g_isScreenSaverEnabled) {
     g_seek = SEEK_NONE;
     g_isBrightnessAdjustActive = false;
@@ -513,10 +547,6 @@ void runScreenSaver() {
   while ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()) and !webHasChange()) {  // wait loop
     webPoll(WEB_DEFER); // a change from the web wakes the screen, then loop() runs it
     g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
-    if (g_isBatteryShown and (!batteryReadMs or millis() - batteryReadMs > 15000)) {
-      readBattery();
-      batteryReadMs = millis();
-    }
     publish();
     if (g_isScanShown and !g_isScanPaused) advanceScan();
     updateSquelch();
@@ -532,7 +562,6 @@ void runScreenSaver() {
   }
   if (g_isScanShown and !g_isStepListShown) tuneScanCursor();
   else refreshFrequency();
-  g_lastBatteryUpdateMs = 0;
   publish();
   g_lastActivityMs = millis();
 }
@@ -568,11 +597,10 @@ void handleDigitTap() {
 void handleBatteryTap() {
   //=======================================================================================
 // battery selection
-  if (g_isBatteryShown and batteryZone(g_isScreenVertical).contains(g_touchX, g_touchY)) {
+  if (g_isBatteryShown and g_batteryVolts > 0 and batteryZone(g_isScreenVertical).contains(g_touchX, g_touchY)) {
     beep(1, 0);
     delay(200);
     g_isBatteryShownInVolts = !g_isBatteryShownInVolts;
-    g_lastBatteryUpdateMs = 0;
   }
 }
 

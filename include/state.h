@@ -13,6 +13,7 @@
 #include "config.h"
 #include "ui_state.h"
 #include "vfo.h"
+#include "battery.h"
 
 typedef struct // Preset data
 {
@@ -162,7 +163,8 @@ extern const uint8_t g_maxSquelchThreshold;
 extern const uint8_t g_minSquelchThreshold;
 extern uint8_t g_encoderClickCycle;
 extern bool g_isBatteryShownInVolts;
-extern uint32_t g_lastBatteryUpdateMs;
+extern uint8_t g_batteryType;    // BatteryType of include/battery.h, chosen in SETUP
+extern float g_batteryRatio;     // battery volts per volt at the pin
 extern bool g_isScanShown;
 extern int g_scanOriginFrequency;
 extern int g_scanTunedFrequency;

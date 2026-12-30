@@ -513,6 +513,7 @@ wechseln. <i>DEF</i> bedeutet den üblichen Standardwert der Firmware.</p>
   <tr><td>10 WI-FI</td><td>WLAN ein oder aus, das gespeicherte Netz (SSID und Password, die eine Tastatur öffnen) und Status (das Statusfenster). Siehe Abschnitt 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>Der Name des Radios im Netz, als <i>Name.local</i>. Siehe Abschnitt 10.</td></tr>
   <tr><td>12 RESET</td><td>Default memories und Reset to factory. Beide fragen nach einem YES und starten das Radio danach neu.</td></tr>
+  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS oder CUSTOM, das nur Volt zeigt), Set voltage (die Spannung eingeben, die ein Multimeter jetzt an der Batterie zeigt; das Radio berechnet daraus das Teilerverhältnis), Default ratio (zurück auf 2,0). Am Pin dürfen nie mehr als 3,3 V liegen.</td></tr>
 </table>
 
 <h2>Die Seiten auf dem Bildschirm</h2>
@@ -671,7 +672,7 @@ README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschi
   <tr><td>Display</td><td>Das Panel kann nicht zurückgelesen werden, daher funktionieren Bildschirmabzüge des UI-Tests nicht.</td></tr>
   <tr><td>Touch und Drehgeber-Taster</td><td>Der Touch teilt den SPI-Bus mit dem Display und wird abgefragt, ohne Interrupt-Leitung. Der Taster des Drehgebers liefert über einen Spannungsteiler einen analogen Pegel.</td></tr>
   <tr><td>Schlaf</td><td>Der ESP32 wacht zehnmal pro Sekunde auf, um Touch und Taster zu prüfen: Halten Sie sie kurz gedrückt, um ihn zu wecken.</td></tr>
-  <tr><td>Batterie</td><td>Die Batterieanzeige wird nicht aktualisiert, solange das WLAN eingeschaltet ist; der letzte Wert bleibt.</td></tr>
+  <tr><td>Batterie</td><td>Die Batterieanzeige ist ausgeblendet, solange das WLAN eingeschaltet ist: Der Pin kann dann nicht gelesen werden.</td></tr>
   <tr><td>WLAN und Stromversorgung</td><td>Praxishinweis: Das WLAN kann die Platine bei einer schwachen USB-Versorgung neu starten. Verwenden Sie einen USB-Anschluss oder ein Netzteil, das bei eingeschaltetem WLAN genug Strom liefert. (Dies ist ein Hinweis des Betreuers; der Quellcode enthält dafür keinen Code.)</td></tr>
   <tr><td>Neustart</td><td>Nach einem Reset bei laufender Firmware kann die Reset-Leitung des Radios noch auf hohem Pegel liegen. Die Platine kann dann etwa 9 s neu starten, bevor sie hochfährt. Warten Sie diese Zeit, bevor Sie Befehle über die serielle Schnittstelle senden.</td></tr>
   <tr><td>Flashen</td><td>Das Flashen kann mit "MD5 of file does not match" fehlschlagen. <code>pio run -e original -t upload</code> erzwingt vorher 3,3 V am Flash. Sichern Sie den Flash vor dem ersten Upload.</td></tr>

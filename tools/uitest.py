@@ -96,7 +96,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_SECOND, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_THIRD = 2, 5, 6, 12  # UiScreen in include/ui_state.h
-WIFI_PAGE, NAME_PAGE, RESET_PAGE = 9, 10, 11  # last SETUP pages: Wi-Fi switch; address; factory reset and memories
+WIFI_PAGE, NAME_PAGE, RESET_PAGE, BATTERY_PAGE = 9, 10, 11, 12  # last SETUP pages: Wi-Fi; address; resets; battery
 DIALOG_ROTATE = 6  # UiDialog: Vertical screen, the one dialog whose OK erases nothing
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
@@ -123,8 +123,8 @@ def is_safe(screen, page, dialog, vertical, x, y):
     if screen == SCREEN_MEMORY:
         return not any(map(on, MEMORY_WRITE_KEYS))
     if screen == SCREEN_SETUP:
-        # no random run leaves the radio on the network
-        return on(SETUP_PREV) or on(SETUP_BACK) if page in (WIFI_PAGE, NAME_PAGE, RESET_PAGE) else not on(SETUP_RESET)
+        # no random run leaves the radio on the network or changes the battery calibration
+        return on(SETUP_PREV) or on(SETUP_BACK) if page in (WIFI_PAGE, NAME_PAGE, RESET_PAGE, BATTERY_PAGE) else not on(SETUP_RESET)
     return True
 
 
@@ -211,6 +211,7 @@ def selftest():
     rng = random.Random(1)
     assert http_request("GET", "/", "").startswith(b"H GET / HTTP/1.1\x01Host: si473x.local\x01\x01")
     assert not is_safe(SCREEN_SETUP, WIFI_PAGE, 0, 0, 160, 60)
+    assert not is_safe(SCREEN_SETUP, BATTERY_PAGE, 0, 0, 160, 100) and is_safe(SCREEN_SETUP, BATTERY_PAGE, 0, 0, 40, 220)
     for vertical in (0, 1):
         for screen, page, dialog in ((SCREEN_MEMORY, 0, 0), (SCREEN_SETUP, 0, 0), (SCREEN_SETUP, RESET_PAGE, 0), (SCREEN_SETUP, 0, 2)):
             state = dict(screen=screen, page=page, dialog=dialog, vertical=vertical)

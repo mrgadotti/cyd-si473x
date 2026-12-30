@@ -138,6 +138,5 @@ void radioSleep() {
 
   netSleep(false);
   g_lastActivityMs = millis();
-  g_lastBatteryUpdateMs = 0;
   publish();
 }

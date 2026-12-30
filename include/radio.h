@@ -38,7 +38,9 @@ void copyVfo();
 void stepBandStack();
 void rememberScreen();
 void loadVfos();
-void loadTheme();
+void loadTheme();     // and the UTC offset and the battery settings
+void setBatteryType(uint8_t type);
+void setBatteryRatio(float ratio);
 void setTheme(uint8_t theme);
 void setUtcOffset(int8_t hours);
 void forgetVfos();

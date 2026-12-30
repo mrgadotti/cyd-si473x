@@ -309,7 +309,6 @@ void handleEncoderButton()  {
         applyScreenRotation();
         if (g_isScanShown and !g_isStepListShown) tuneScanCursor();
         else refreshFrequency();
-        g_lastBatteryUpdateMs = 0;
         publish();
         if (g_isScanShown) {
           g_isScanPaused = false;

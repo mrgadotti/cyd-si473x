@@ -13,7 +13,9 @@ bool isScreenShown();
 void reportScreen();  // prints the "STATE ..." line of the current screen
 #endif
 void refreshFrequency();
-void readBattery();
+bool isBatteryBlocked();   // Wi-Fi has the battery pin's converter (original radio)
+int readBatteryPinMv();    // average at the pin; 0 while blocked
+void readBattery();        // g_batteryVolts stays 0 without a valid reading
 void updateBatteryReadout();
 void runScreenSaver();
 void applyScreenRotation();

@@ -109,7 +109,6 @@ void showMainPage() {
   // the lists and the keypad opened on the NEW screen close back to it; at boot it may be the RSSI screen
   g_isSubScreenShown = g_isNewShown or g_isRssiShown or g_isFmRdsShown or g_digiScreen;
   g_isMainPageShown = !g_isSubScreenShown;
-  g_lastBatteryUpdateMs = 0;
   refreshFrequency();
   publish();
 }
@@ -118,7 +117,6 @@ void showMainPage() {
 void showSecondPage() {
   //=======================================================================================
   g_isSecondPageShown = true;
-  g_lastBatteryUpdateMs = 0;
   refreshFrequency();
   publish();
 }

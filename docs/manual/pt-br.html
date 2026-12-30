@@ -503,6 +503,7 @@ faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor ha
   <tr><td>10 WI-FI</td><td>Wi-Fi ligado ou desligado, a rede gravada (SSID e Password, que abrem um teclado) e Status (a janela de estado). Veja a seção 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>O nome do rádio na rede, como <i>nome.local</i>. Veja a seção 10.</td></tr>
   <tr><td>12 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
+  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra só volts), Set voltage (digite a tensão que o multímetro mostra agora na bateria; o rádio calcula a razão do divisor), Default ratio (volta a 2,0). O pino nunca pode receber mais de 3,3 V.</td></tr>
 </table>
 
 <h2>As páginas na tela</h2>
@@ -656,7 +657,7 @@ Original radio). As principais diferenças são:</p>
   <tr><td>Display</td><td>O painel não pode ser lido de volta, então as capturas de tela do teste de interface não funcionam.</td></tr>
   <tr><td>Toque e botão do encoder</td><td>O toque divide o barramento SPI do display, e é lido por consulta, sem linha de interrupção. O botão do encoder lê um nível analógico em um divisor.</td></tr>
   <tr><td>Sono</td><td>O ESP32 acorda dez vezes por segundo para verificar o toque e o botão: mantenha-os por um instante para acordá-lo.</td></tr>
-  <tr><td>Bateria</td><td>A leitura da bateria não é atualizada enquanto o Wi-Fi está ligado; o último valor fica.</td></tr>
+  <tr><td>Bateria</td><td>A indicação de bateria fica oculta enquanto o Wi-Fi está ligado: o pino não pode ser lido.</td></tr>
   <tr><td>Wi-Fi e alimentação</td><td>Observação de campo: o Wi-Fi pode reiniciar a placa com uma alimentação USB fraca. Use uma porta ou uma fonte USB que forneça corrente suficiente com o Wi-Fi ligado. (Esta é uma observação do mantenedor; o código-fonte não tem nada específico para isso.)</td></tr>
   <tr><td>Reinício</td><td>Depois de um reset com o firmware rodando, a linha de reset do rádio pode continuar em nível alto. A placa pode então reiniciar por cerca de 9 s antes de iniciar. Espere esse tempo antes de enviar comandos pela serial.</td></tr>
   <tr><td>Gravação</td><td>A gravação pode falhar com "MD5 of file does not match". <code>pio run -e original -t upload</code> força a flash para 3,3 V antes. Faça uma cópia da flash antes da primeira gravação.</td></tr>

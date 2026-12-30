@@ -24,6 +24,7 @@ and lists what breaks when ignored.
   - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   - Unlock hold (include/hold.h): `g++ -Wall -I include tools/test_hold.cpp -o /tmp/th && /tmp/th`.
   - Save rest time (include/rest.h): `g++ -Wall -I include tools/test_rest.cpp -o /tmp/tr && /tmp/tr`.
+  - Battery math (include/battery.h): `g++ -Wall -I include tools/test_battery.cpp -o /tmp/tb && /tmp/tb`.
   - RDS decoder (include/rds.h): `g++ -Wall -I include tools/test_rds.cpp -o /tmp/trds && /tmp/trds`.
 - Do not claim a test passed unless you ran it and read its output.
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
@@ -45,8 +46,8 @@ The file table is in README.md ("Source layout"). In short:
 - Chip: `chip_settings.cpp`, `include/DemoSI4735.h` (demo mode), `include/patch_full.h` (SSB patch, not GPL, see below).
 - Shared state: `state.cpp` and `include/state.h`. Include `state.h`, not `config.h`. Shared globals carry the `g_` prefix.
 - `tools/`: the UI test script and the host tests. `src/uitest.cpp` is the firmware side of the test hook.
-- Pure headers, no hardware: `tuning.h`, `vfo.h`, `cb.h`, `hold.h` (LOCK), `rest.h` (save delay), `rds.h` (RDS decoder)
-  have host tests; `smeter.h` (S-meter scale) has none.
+- Pure headers, no hardware: `tuning.h`, `vfo.h`, `cb.h`, `hold.h` (LOCK), `rest.h` (save delay), `rds.h` (RDS decoder),
+  `battery.h` (ratio and percent) have host tests; `smeter.h` (S-meter scale) has none.
 
 ## Architecture
 
@@ -111,8 +112,8 @@ The file table is in README.md ("Source layout"). In short:
   `optionFlags`. Any layout change needs a new `EEPROM_LAYOUT_MARKER` in include/config.h. The next boot then writes the
   default settings, and the memory bank is kept.
 - **NVS `radio` namespace** (src/vfo.cpp): what did not fit the EEPROM. `Vfo` and the band stack are stored as raw
-  bytes: a change of layout or size drops the old value. `CbGrid` values are append only. The theme and the UTC offset
-  are kept here too. A factory reset clears it.
+  bytes: a change of layout or size drops the old value. `CbGrid` values are append only. The theme, the UTC offset
+  and the battery type and divider ratio are kept here too. A factory reset clears it.
 - **Touch calibration:** `TouchCalibration` sits at `EEPROM_TOUCH_OFFSET`, between the settings and the memory bank.
 - **Chip options:** `ChipSettings` (include/chip_settings.h) follows it at `EEPROM_CHIP_OFFSET`. Its ids are append only,
   index 0 is always the default, and a chip power up clears every property and GPIO: `applyBand()` calls

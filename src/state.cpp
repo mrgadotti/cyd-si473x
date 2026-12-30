@@ -54,7 +54,8 @@ uint8_t g_encoderClickCycle        =  0;
 // ==================================================
 //Battery info
 bool g_isBatteryShownInVolts        = true;
-uint32_t g_lastBatteryUpdateMs     = 0;
+uint8_t g_batteryType              = BATTERY_LI_1;
+float g_batteryRatio               = BATTERY_RATIO_DEFAULT;
 
 //SCAN
 bool  g_isScanShown             = false;
@@ -96,7 +97,7 @@ bool  g_isPresetBankShown          = false;
 //SETUP
 bool    g_isSetupShown          = false;
 int     g_setupPage         = 0;
-uint8_t g_lastSetupPage      = 11; // RESET_SETUP_PAGE of chip_settings.h
+uint8_t g_lastSetupPage      = 12; // BATTERY_SETUP_PAGE of chip_settings.h
 //===========================================
 //PRE
 bool      g_isRecallTapPending          = false;
