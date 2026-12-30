@@ -14,6 +14,13 @@ bool g_isSubScreenShown    = false;
 bool g_isSecondPageShown     = false;
 bool g_isLocked              = false;
 bool g_isThirdPageShown      = false;
+uint8_t g_digiScreen, g_digiMode;
+bool g_isEncoderScroll, g_isEncoderTone;
+int16_t g_digiScroll;
+uint32_t g_digiEnd;
+#ifdef BOARD_ORIGINAL
+std::atomic<int> g_sampledSwitch{-1};
+#endif
 bool g_isRssiShown            = false;
 bool g_isFmRdsShown           = false;
 bool g_isNewShown             = false;
@@ -90,7 +97,7 @@ bool  g_isPresetBankShown          = false;
 //SETUP
 bool    g_isSetupShown          = false;
 int     g_setupPage         = 0;
-uint8_t g_lastSetupPage      = 12; // BATTERY_SETUP_PAGE of chip_settings.h
+uint8_t g_lastSetupPage      = 12; // RESET_SETUP_PAGE of chip_settings.h
 //===========================================
 //PRE
 bool      g_isRecallTapPending          = false;
@@ -275,7 +282,7 @@ static_assert(offsetof(StoredSettings, bfoSwHz) - offsetof(StoredSettings, bfoLw
 uint8_t g_bandModes[(LAST_BAND_INDEX + 1)];
 
 StoredSettings g_settings = {
-  EEPROM_LAYOUT_MARKER,  //layoutMarker  first time check
+  SETTINGS_LAYOUT_MARKER,  //layoutMarker  first time check
   0,  //bandIndex
   8930,  //frequency
   0,  //currentMode
@@ -291,7 +298,7 @@ StoredSettings g_settings = {
   45,  //volume
   25,  //manualBfoStepHz
   1,  //isRdsEnabled
-  3276800,  //reserved1 (was si5351Frequency; kept so the EEPROM bytes do not change)
+  3276800,  //reserved1 (was si5351Frequency; kept so the stored bytes do not change)
   0,  //backlightDuty
   1,  //attenuatorIndex
   0,  //reserved2 (was si5351Calibration)

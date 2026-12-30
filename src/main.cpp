@@ -59,7 +59,7 @@
 //  | Encoder A       |  18  | microSD slot CLK     (common to GND)       |
 //  | Encoder B       |  19  | microSD slot MISO                          |
 //  | Encoder switch  |  23  | microSD slot MOSI    (switch to GND)       |
-//  | Battery sense   |  35  | connector P3, needs an external divider    |
+//  | Audio or battery|  35  | connector P3, see README.md, "DIGI and CW" |
 //  | Beeper          |  26  | onboard speaker amplifier                  |
 //  | Backlight       |  21  | onboard, active HIGH                       |
 //  |-----------------|------|--------------------------------------------|
@@ -78,6 +78,7 @@
 #include "ui_scan.h"
 #include "ui_memo.h"
 #include "ui_setup.h"
+#include "ui_digi.h"
 #include "net.h"
 #include "web_radio.h"
 
@@ -113,11 +114,11 @@ void setup() {
   displayStart(); // before the first publish()
   g_touch.begin();
 
-  if (!EEPROM.begin(EEPROM_SIZE))
+  if (!storageBegin()) // stop here: saving the defaults would hide what the radio had
   {
-    g_splash = SPLASH_EEPROM_FAILED;
+    g_splash = SPLASH_STORAGE_FAILED;
     publish();
-    Serial.println(F("failed to initialise EEPROM"));
+    Serial.println(F("failed to initialise storage"));
     while (1) delay(1000);
   }
 
@@ -137,7 +138,8 @@ void setup() {
   publish();
   delay(1500);
 
-  if (EEPROM.read(EEPROM_SETTINGS_OFFSET) != g_settings.layoutMarker || isEncoderPressed()) {
+  StoredSettings stored;
+  if (!loadBlock(BLOCK_SETTINGS, &stored) or stored.layoutMarker != g_settings.layoutMarker or isEncoderPressed()) {
     errorBeep();
     Serial.println(F("Writing defaults...."));
     saveConfig();
@@ -169,7 +171,7 @@ void setup() {
     g_si4735.setDeviceI2CAddress(1);
   }
 
-  // Setup the radio from last setup in EEPROM
+  // Setup the radio from last stored setup
   g_bandIndex                   =  g_settings.bandIndex;
   g_bands[g_bandIndex].currentFreq =  g_settings.frequency;
   g_currentMode               =  g_settings.currentMode;
@@ -246,8 +248,7 @@ void setup() {
     g_memoryBank[i].label[20] = 0;
   }
   if (g_shouldLoadDefaultMemories) {
-    saveMemoryBank();
-    g_shouldLoadDefaultMemories = false;
+    if (saveMemoryBank()) g_shouldLoadDefaultMemories = false; // else the next boot tries again
   }
   loadMemoryBank();
 
@@ -283,10 +284,10 @@ void loop() {
   // Pressed will be set true is there is a valid touch on the screen
 
   while (g_isLocked or ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()))) {  // wait loop
-    webPoll(WEB_ALL); // before the touch read: it publishes what it changes
+    webPoll(g_digiScreen ? WEB_REFUSE : WEB_ALL); // before the touch read: it publishes what it changes
     if (g_isLocked) pollLockedPanel();
     else g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
-    if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
+    if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle) and !g_digiScreen) runScreenSaver();
     updateSignalQuality();
     g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
     updateBatteryReadout();
@@ -345,6 +346,8 @@ void loop() {
       if (g_isRssiShown or g_isFmRdsShown) handleRssiScreen();
 
       if (isNewOnTop) handleNewScreen();
+
+      if (g_digiScreen) handleDigiScreen();
 
       if (g_isVolumeAdjustActive) {
         g_isVolumeAdjustActive = false;

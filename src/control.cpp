@@ -1,12 +1,14 @@
 #ifdef BOARD_ORIGINAL
 #include <WiFi.h>
 #endif
+#include <nvs.h>
 #include "control.h"
 #include "chip_settings.h"
 #include "display.h"
 #include "input.h"
 #include "net.h"
 #include "netclock.h"
+#include "digi.h"
 #include "radio.h"
 #include "web_radio.h"
 #include "ui_buttons.h"
@@ -39,6 +41,8 @@ static uint8_t currentLayout(const UiState &s) {
     case SCREEN_RSSI: return LAYOUT_RSSI;
     case SCREEN_FM: return LAYOUT_RSSI;  // the same keys
     case SCREEN_NEW: return g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW;
+    case SCREEN_DIGI: return LAYOUT_DIGI;
+    case SCREEN_CW: return LAYOUT_CW;
     case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
     case SCREEN_SETUP: return LAYOUT_SETUP;
@@ -71,6 +75,7 @@ static uint8_t currentScreen() {
   if (g_isNewShown) return SCREEN_NEW;
   if (g_isRssiShown) return SCREEN_RSSI;
   if (g_isFmRdsShown) return SCREEN_FM;
+  if (g_digiScreen) return g_digiScreen;
   if (g_isThirdPageShown) return SCREEN_THIRD;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
@@ -105,6 +110,11 @@ static void fillKeys(UiState &s) {
   if (s.screen == SCREEN_NEW) {
     set(s.onKeys, BUTTON_NEW_CHANNEL, isCbChannelMode());
     set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
+  }
+  if (s.layout == LAYOUT_DIGI) set(s.onKeys, BUTTON_DIGI_SCROLL, !g_isEncoderScroll);
+  if (s.layout == LAYOUT_CW) {
+    set(s.onKeys, BUTTON_DIGI_SCROLL, g_isEncoderScroll);
+    set(s.onKeys, BUTTON_CW_TONE, g_isEncoderTone);
   }
   s.pressedKey = g_pressedKey;
   s.selectedKey = -1;
@@ -343,6 +353,24 @@ static void fillScan(UiState &s) {
 }
 
 //=======================================================================================
+static void fillDigi(UiState &s) {
+  //=======================================================================================
+  s.digiMode = g_digiMode;
+  s.digiStatus = digiStatus();
+  s.cwWpm = digiCwWpm();
+  s.cwKey = digiCwKey();
+  s.cwToneHz = digiCwTone();
+  s.isDigiDemo = g_si4735.isDemo;
+  s.isEncoderScroll = g_isEncoderScroll;
+  s.digiScroll = g_digiScroll;
+  s.digiEnd = g_digiEnd;
+  if (clockIsSet()) {
+    time_t now = time(nullptr);
+    strftime(s.utcClock, sizeof(s.utcClock), "%H:%M:%S", gmtime(&now));
+  }
+}
+
+//=======================================================================================
 void publish() {
   //=======================================================================================
 #ifdef UI_TEST
@@ -381,6 +409,7 @@ void publish() {
   if (s.screen == SCREEN_MEMORY) fillMemoryRows(s);
   if (s.screen == SCREEN_SETUP) fillSetupRows(s);
   if (s.screen == SCREEN_SCOPE) fillScan(s);
+  if (s.screen == SCREEN_DIGI or s.screen == SCREEN_CW) fillDigi(s);
   s.rssiSpan = g_rssiSpan;
   s.isNeedleSlow = g_isNeedleSlow;
   s.isGraphHeld = g_isGraphHeld;
@@ -404,16 +433,16 @@ void publish() {
     s.mwStepKHz = g_mwStepKHz;
     s.swStepKHz = g_swStepKHz;
     s.fmStep10KHz = g_fmStep10KHz;
-    s.eepromSize = EEPROM_SIZE;
-    s.eepromFree = EEPROM_SIZE - EEPROM_SETTINGS_OFFSET - sizeof(g_memoryBank) - sizeof(g_settings);
+    nvs_stats_t nvs = {};
+    nvs_get_stats(nullptr, &nvs);
+    s.nvsUsed = nvs.used_entries;
+    s.nvsFree = nvs.available_entries;
     s.settingsSize = sizeof(g_settings);
-    s.settingsOffset = EEPROM_SETTINGS_OFFSET;
     s.memorySize = sizeof(g_memoryBank);
-    s.memoryOffset = EEPROM_MEMORY_OFFSET;
   }
   // setup pages and the preset bank change what a tap does without changing the layout
   static uint32_t lastScreen, screenSeq;
-  uint32_t screen = s.screen | s.layout << 4 | s.dialog << 12 | s.isVertical << 15 | s.setupPage << 16 | uint32_t(s.isPresetBank) << 20;
+  uint32_t screen = s.screen | s.layout << 5 | s.dialog << 13 | s.isVertical << 16 | s.setupPage << 17 | uint32_t(s.isPresetBank) << 22;
   if (!screenSeq or screen != lastScreen) {
     lastScreen = screen;
     screenSeq++;
@@ -477,6 +506,7 @@ int readBatteryPinMv() {
 //=======================================================================================
 void readBattery() {
   //=======================================================================================
+  if (g_digiScreen) return; // the audio sampler owns ADC1
   int pinMv = readBatteryPinMv();
   int mv = pinMv >= BATTERY_PIN_MIN_MV ? lroundf(pinMv * g_batteryRatio) : 0;
   g_batteryVolts = mv / 1000.0f;
@@ -487,6 +517,7 @@ void readBattery() {
 //=======================================================================================
 void updateBatteryReadout() { //battery info
   //=======================================================================================
+  if (g_digiScreen) return;
   if (isBatteryBlocked()) { // no stale value, and a reading as soon as Wi-Fi is off
     g_batteryVolts = 0;
     batteryReadMs = 0;

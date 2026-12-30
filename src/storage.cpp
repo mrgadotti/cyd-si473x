@@ -1,12 +1,24 @@
+#include <Preferences.h>
+#include <nvs.h>
 #include "state.h"
 #include "storage.h"
 #include "chip_settings.h"
+#include "input.h"
 #include "rest.h"
 #include "uitest.h"
 
 #ifdef UI_TEST
-uint32_t g_testEepromWrites;
+uint32_t g_testStorageWrites;
 #endif
+
+// the sizes of the old EEPROM layout: a struct that changes size needs a conversion, or what is stored is dropped
+static_assert(BLOCKS[BLOCK_SETTINGS].size == sizeof(StoredSettings), "stored settings size");
+static_assert(BLOCKS[BLOCK_TOUCH].size == sizeof(TouchCalibration), "stored touch calibration size");
+static_assert(BLOCKS[BLOCK_CHIP].size == sizeof(ChipSettings), "stored chip settings size");
+static_assert(BLOCKS[BLOCK_BANK].size == sizeof(g_memoryBank), "stored memory bank size");
+
+// Never cleared, not by the factory reset either: without IMPORTED_KEY the old blob would come back
+static Preferences store;
 
 //=======================================================================================
 void packOptionFlags() {
@@ -66,18 +78,87 @@ void unpackScanOptions() {
 //=======================================================================================
 
 //=======================================================================================
-void writeChanged(int offset, const void *data, size_t size)  {
+static bool isStored(const char *key, const void *data, size_t size)  { // read back and compared
   //=======================================================================================
-  const uint8_t *bytes = (const uint8_t *)data;
-  bool isDifferent = false;
-  for (size_t t = 0; t < size; t++)
-    if (EEPROM.read(offset + t) != bytes[t]) {
-      EEPROM.write(offset + t, bytes[t]);
-      isDifferent = true;
-    }
+  if (!store.isKey(key) or store.getBytesLength(key) != size) return false;
+  uint8_t *copy = (uint8_t *)malloc(size);
+  bool isSame = copy and store.getBytes(key, copy, size) == size and !memcmp(copy, data, size);
+  free(copy);
+  return isSame;
+}
+
+//=======================================================================================
+// The old EEPROM emulation, read once. Its blob stays, so the previous firmware still finds what it had.
+static bool importEeprom()  {
+  //=======================================================================================
+  nvs_handle_t handle;
+  esp_err_t error = nvs_open("eeprom", NVS_READONLY, &handle);
+  size_t length = 0;
+  if (error == ESP_OK) error = nvs_get_blob(handle, "eeprom", nullptr, &length);
+  if (error == ESP_ERR_NVS_NOT_FOUND) { // a new board: nothing to copy
+    const uint8_t done = 1;
+    return store.putBytes(IMPORTED_KEY, &done, sizeof(done)) == sizeof(done);
+  }
+  bool isImported = false;
+  size_t size = max(length, LEGACY_EEPROM_SIZE);
+  uint8_t *image = error == ESP_OK ? (uint8_t *)malloc(size) : nullptr;
+  if (image) {
+    memset(image, 0xFF, size); // as EEPROM.begin() filled a shorter blob
+    if (nvs_get_blob(handle, "eeprom", image, &length) == ESP_OK)
+      isImported = importLegacy(image, [](const char *key, const void *data, size_t size) {
+        return store.putBytes(key, data, size) == size and isStored(key, data, size);
+      });
+    free(image);
+  }
+  nvs_close(handle);
+  Serial.println(isImported ? F("EEPROM imported") : F("EEPROM import failed"));
+  return isImported;
+}
+
+//=======================================================================================
+bool storageBegin()  {
+  //=======================================================================================
+  return store.begin("store") and (store.isKey(IMPORTED_KEY) or importEeprom());
+}
+
+//=======================================================================================
+bool loadBlock(StoredBlock block, void *data)  {
+  //=======================================================================================
+  const BlockInfo &info = BLOCKS[block];
+  return store.isKey(info.key) and store.getBytesLength(info.key) == info.size and
+         store.getBytes(info.key, data, info.size) == info.size;
+}
+
+//=======================================================================================
+bool storeBlock(StoredBlock block, const void *data)  {
+  //=======================================================================================
+  const BlockInfo &info = BLOCKS[block];
 #ifdef UI_TEST
-  g_testEepromWrites += isDifferent; // every caller commits: a changed block is a flash write
+  g_testStorageWrites += !isStored(info.key, data, info.size);
 #endif
+  return store.putBytes(info.key, data, info.size) == info.size; // NVS writes nothing when unchanged
+}
+
+static uint32_t retryMs;        // of the last failed save, 0: none
+static TouchCalibration touch;  // not yet stored while isTouchPending
+static bool isTouchPending;
+
+//=======================================================================================
+static bool checkSaved(bool isSaved)  { // a failed save is heard once and tried again by saveIfDue()
+  //=======================================================================================
+  if (!isSaved) {
+    Serial.println(F("Save failed: NVS"));
+    if (!retryMs) errorBeep();
+    retryMs = millis() | 1;
+  }
+  return isSaved;
+}
+
+//=======================================================================================
+static bool storeTouch()  {
+  //=======================================================================================
+  if (isTouchPending and storeBlock(BLOCK_TOUCH, &touch)) isTouchPending = false;
+  return !isTouchPending;
 }
 
 //=======================================================================================
@@ -113,13 +194,15 @@ void packSettings()  { // the live values into g_settings, nothing is written
 }
 
 //=======================================================================================
-void saveSettings()  {
+bool saveSettings()  {
   //=======================================================================================
   packSettings();
-  writeChanged(EEPROM_SETTINGS_OFFSET, &g_settings, sizeof(g_settings));
-  writeChanged(EEPROM_MEMORY_OFFSET, g_memoryBank, sizeof(g_memoryBank));
-  storeChipSettings();
-  EEPROM.commit(); // writes flash only if something changed
+  bool isSaved = storeBlock(BLOCK_SETTINGS, &g_settings); // & and not "and": each one is tried
+  isSaved &= storeBlock(BLOCK_BANK, g_memoryBank);
+  isSaved &= storeChipSettings();
+  isSaved &= storeTouch();
+  if (isSaved) retryMs = 0;
+  return checkSaved(isSaved);
 }
 
 static uint32_t saveSoonMs; // of the last saveSoon(), 0: none
@@ -151,70 +234,67 @@ void saveIfDue()  {
     saveSoonMs = 0;
     isDue = true;
   }
+  if (retryMs and millis() - retryMs >= SETTINGS_REST_MS) isDue = true;
   if (isDue) saveSettings();
 }
 
 //=======================================================================================
 bool saveMemoryBank() {
   //=======================================================================================
-  delay(10);
-  writeChanged(EEPROM_MEMORY_OFFSET, g_memoryBank, sizeof(g_memoryBank));
-  return EEPROM.commit();
+  return checkSaved(storeBlock(BLOCK_BANK, g_memoryBank));
 }
 
 //=======================================================================================
 void loadMemoryBank() {
   //=======================================================================================
-  if (EEPROM.read(EEPROM_SETTINGS_OFFSET + 0) == g_settings.layoutMarker) {
-    // a bank that was never written reads all 0xFF: keep the built-in default memories
-    unsigned int blank = 0;
-    while (blank < sizeof(g_memoryBank) && EEPROM.read(EEPROM_MEMORY_OFFSET + blank) == 0xFF) blank++;
-    if (blank == sizeof(g_memoryBank)) return;
+  // new, not a silent skip on failure: the defaults would later be saved over the bank
+  MemorySlot *bank = new MemorySlot[LAST_MEMORY_SLOT + 1];
+  if (loadBlock(BLOCK_BANK, bank)) { // never stored: keep the built-in default memories
     for (int i = 0; i <= LAST_MEMORY_SLOT; i++) {
-      MemorySlot slot;
-      for (unsigned int t = 0; t < sizeof(slot); t++)
-        *((char*)&slot + t) = EEPROM.read(EEPROM_MEMORY_OFFSET + i * sizeof(slot) + t);
+      MemorySlot &slot = bank[i];
       if ((slot.band & 0x1F) > LAST_BAND_INDEX or slot.band / 32 > MODE_CW) continue; // keeps the default
       slot.label[20] = '\0'; // older saves lack it
       g_memoryBank[i] = slot;
     }
     Serial.println("Load config done");
   }
+  delete[] bank;
 }
 
 //=======================================================================================
-static_assert(EEPROM_TOUCH_OFFSET >= EEPROM_SETTINGS_OFFSET + sizeof(StoredSettings) and
-              EEPROM_TOUCH_OFFSET + sizeof(TouchCalibration) <= EEPROM_MEMORY_OFFSET, "touch calibration overlaps");
-
 void loadTouchCalibration() {
   //=======================================================================================
   TouchCalibration value;
-  EEPROM.get(EEPROM_TOUCH_OFFSET, value);
-  if (value.magic == TOUCH_CALIBRATION_MAGIC and isPlausibleSpan(value.xMin, value.xMax) and isPlausibleSpan(value.yMin, value.yMax))
+  if (loadBlock(BLOCK_TOUCH, &value) and value.magic == TOUCH_CALIBRATION_MAGIC and
+      isPlausibleSpan(value.xMin, value.xMax) and isPlausibleSpan(value.yMin, value.yMax))
     g_touch.setCalibration(value);
+}
+
+//=======================================================================================
+static void keepTouch(const TouchCalibration &value) {
+  //=======================================================================================
+  touch = value;
+  isTouchPending = true;
+  checkSaved(storeTouch());
 }
 
 //=======================================================================================
 void saveTouchCalibration(const TouchCalibration &value) {
   //=======================================================================================
-  EEPROM.put(EEPROM_TOUCH_OFFSET, value);
-  EEPROM.commit();
+  keepTouch(value);
   g_touch.setCalibration(value);
 }
 
 //=======================================================================================
 void eraseTouchCalibration() {
   //=======================================================================================
-  EEPROM.put(EEPROM_TOUCH_OFFSET, TouchCalibration{});
-  EEPROM.commit();
+  keepTouch(TouchCalibration{});
 }
 
 //=======================================================================================
 bool saveConfig() {
   //=======================================================================================
-  delay(10);
-  writeChanged(EEPROM_SETTINGS_OFFSET, &g_settings, sizeof(g_settings));
-  return EEPROM.commit();
+  return storeBlock(BLOCK_SETTINGS, &g_settings);
 }
 
 //=======================================================================================
@@ -243,10 +323,10 @@ static void checkSettings(const StoredSettings &defaults)  {
 //=======================================================================================
 void loadConfig() {
   //=======================================================================================
-  if (EEPROM.read(EEPROM_SETTINGS_OFFSET + 0) == g_settings.layoutMarker) {
+  StoredSettings stored;
+  if (loadBlock(BLOCK_SETTINGS, &stored) and stored.layoutMarker == g_settings.layoutMarker) {
     const StoredSettings defaults = g_settings;
-    for (unsigned int t = 0; t < sizeof(g_settings); t++)
-      *((char*)&g_settings + t) = EEPROM.read(EEPROM_SETTINGS_OFFSET + t);
+    g_settings = stored;
     checkSettings(defaults);
     Serial.println("Load config done");
   }

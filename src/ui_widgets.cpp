@@ -305,18 +305,12 @@ UiPopup uiPopup(lv_obj_t *parent, int x, int y, int w, int h) {
   p.value = uiLabel(p.box, uiFontLarge, UI_WHITE, 88, middle + 8, 56, UI_RIGHT);
   p.bar = lv_slider_create(p.box);
   lv_obj_set_pos(p.bar, 152, middle - 4);
-  lv_obj_set_size(p.bar, w - 152 - 30, 8);
+  lv_obj_set_size(p.bar, w - 152 - 10, 8);
   lv_obj_set_style_border_width(p.bar, 1, LV_PART_MAIN);
   lv_obj_set_style_border_color(p.bar, uiColor(UI_DIM), LV_PART_MAIN);
   lv_obj_set_style_pad_all(p.bar, 1, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(p.bar, LV_OPA_COVER, LV_PART_INDICATOR);
   lv_obj_set_style_bg_color(p.bar, uiColor(UI_ORANGE), LV_PART_INDICATOR);
-  // the knob mark: a slot with a dot at its top
-  lv_obj_t *slot = uiBox(p.box, w - 23, middle - 9, 12, 18);
-  lv_obj_set_style_radius(slot, 6, 0);
-  lv_obj_set_style_border_width(slot, 1, 0);
-  lv_obj_set_style_border_color(slot, uiColor(UI_WHITE), 0);
-  lv_obj_set_style_radius(uiRect(slot, 1, 1, 8, 8, UI_ORANGE), 4, 0);
   uiSetShown(p.box, false);
   return p;
 }

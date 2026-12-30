@@ -8,7 +8,6 @@
 #include "cb.h"
 #include "CydTouch.h"
 #include "DemoSI4735.h"
-#include "EEPROM.h"
 #include "Rotary.h"
 #include "config.h"
 #include "ui_state.h"
@@ -58,10 +57,10 @@ struct StoredSettings {
   uint8_t  volume;
   uint8_t  manualBfoStepHz;
   uint8_t  isRdsEnabled;
-  unsigned long reserved1;  // reserved: was si5351Frequency, kept for the EEPROM layout
+  unsigned long reserved1;  // reserved: was si5351Frequency, kept for the stored layout
   uint16_t backlightDuty;
   uint8_t  attenuatorIndex;
-  unsigned long reserved2;  // reserved: was si5351Calibration, kept for the EEPROM layout
+  unsigned long reserved2;  // reserved: was si5351Calibration, kept for the stored layout
   int  bfoLwHz;
   int  bfoMwHz;
   int  bfoNdbHz;
@@ -116,10 +115,9 @@ typedef struct // Default memory row of Memory.h
   char           *label;
 } DefaultMemory;
 
-// EEPROM layout: these are stored byte for byte
-static_assert(sizeof(StoredSettings) == 164, "StoredSettings layout is stored in EEPROM");
-static_assert(sizeof(MemorySlot) == 24, "MemorySlot layout is stored in EEPROM");
-static_assert(EEPROM_SETTINGS_OFFSET + sizeof(StoredSettings) <= EEPROM_MEMORY_OFFSET, "settings overlap the memory bank");
+// Stored byte for byte in NVS
+static_assert(sizeof(StoredSettings) == 164, "StoredSettings layout is stored in NVS");
+static_assert(sizeof(MemorySlot) == 24, "MemorySlot layout is stored in NVS");
 
 extern const int LAST_STATION_PRESET_INDEX;
 extern int g_lastPresetIndex;
@@ -133,6 +131,12 @@ extern bool g_isThirdPageShown;
 extern bool g_isRssiShown;          // the RSSI screen
 extern bool g_isFmRdsShown;         // the FM screen: the RSSI screen with RDS in place of the S-meter
 extern uint8_t g_rssiSpan;          // its options, not stored
+extern uint8_t g_digiScreen;       // SCREEN_DIGI, SCREEN_CW or 0
+extern uint8_t g_digiMode;         // DIGI_FT8 or DIGI_FT4, not stored
+extern bool g_isEncoderScroll;     // on those screens the encoder scrolls instead of tuning
+extern bool g_isEncoderTone;       // CW: it moves the decoded tone; never set together with the above
+extern int16_t g_digiScroll;       // CW: detents it has scrolled
+extern uint32_t g_digiEnd;         // DIGI: as UiState::digiEnd
 extern bool g_isNeedleSlow;
 extern bool g_isGraphHeld;
 extern bool g_isHamBandListShown;

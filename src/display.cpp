@@ -269,10 +269,14 @@ void updateKeys(lv_obj_t *parent, const UiState &s, uint8_t layout, int slot = 0
 
 // ---------------------------------------------------------------------------------------- shared pieces
 
+}  // namespace
+
 // Fixed cells ending at rightX
 lv_obj_t *frequencyLabel(lv_obj_t *parent, int x, int rightX, int baseline) {
   return uiLabel(parent, uiFontFreq, UI_WHITE, x, baseline, rightX - x, UI_RIGHT);
 }
+
+namespace {
 
 lv_obj_t *batteryLabel(lv_obj_t *parent, int x, int y, lv_obj_t **nub) {
   lv_obj_t *label = uiBadge(parent, x, y, 46, 16, UI_BG);
@@ -744,7 +748,7 @@ void buildSetup(lv_obj_t *p, const UiState &s) {
 }
 
 void updateSetup(lv_obj_t *p, const UiState &s) {
-  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "RESET", "BATTERY"};
+  static const char *const PAGES[] = {"SI473X", "USAGE", "DISPLAY", "SCOPE", "HARDWARE", "TUNING", "AUDIO", "SEEK", "STEPS/ANT", "WI-FI", "WI-FI NAME", "BATTERY", "RESET"};
   char title[32];
   snprintf(title, sizeof(title), "%s %u/%u", PAGES[s.setupPage], s.setupPage + 1, s.lastSetupPage + 1);
   // a capacitor is being peaked: the signal is the thing to watch
@@ -1053,10 +1057,10 @@ void buildInfo(lv_obj_t *p, const UiState &s) {
   add("SSB dial", "%s", s.tuneDigit == 0 ? "1 kHz" : s.tuneDigit == 1 ? "100 Hz" : "10 Hz");
   add("FM step", "%u kHz", s.fmStep10KHz * 10);
   if (s.batteryCentivolts) add("Supply", "%u.%02u V", s.batteryCentivolts / 100, s.batteryCentivolts % 100);
-  add("EEPROM", "%u B", s.eepromSize);
-  add("Free", "%u B", s.eepromFree);
-  add("Settings", "%u at %u", s.settingsSize, s.settingsOffset);
-  add("Memories", "%u at %u", s.memorySize, s.memoryOffset);
+  add("NVS used", "%u", s.nvsUsed);
+  add("NVS free", "%u", s.nvsFree);
+  add("Settings", "%u B", s.settingsSize);
+  add("Memories", "%u B", s.memorySize);
   int offset = s.isVertical ? 52 : 72;
   for (int column = 0; column < 2; column++) {
     int x = column ? width / 2 + 2 : 3;
@@ -1090,7 +1094,7 @@ void updateSplash(const UiState &s) {
   char text[32] = "";
   if (s.splash == SPLASH_DEMO) strcpy(text, "Si4735/32 not detected");
   else if (s.splash == SPLASH_CHIP) snprintf(text, sizeof(text), "Si473X addr : %X", s.chipAddress);
-  else if (s.splash == SPLASH_EEPROM_FAILED) strcpy(text, "failed to initialise EEPROM");
+  else if (s.splash == SPLASH_STORAGE_FAILED) strcpy(text, "failed to initialise storage");
   uiSetText(w.status, text);
   uiSetTextColor(w.status, s.splash == SPLASH_CHIP ? UI_BLUE : UI_RED);
   uiSetText(w.received, s.splash == SPLASH_DEMO ? "DEMO MODE" : "");
@@ -1159,6 +1163,8 @@ void updateSaver(const UiState &s, bool full) {
 
 // ---------------------------------------------------------------------------------------- the screens
 
+bool isDigiScreen(uint8_t screen) { return screen == SCREEN_DIGI || screen == SCREEN_CW; }
+
 bool isPage(uint8_t screen) { return screen == SCREEN_MAIN || screen == SCREEN_SECOND || screen == SCREEN_THIRD; }
 
 void build(lv_obj_t *p, const UiState &s) {
@@ -1170,6 +1176,8 @@ void build(lv_obj_t *p, const UiState &s) {
     case SCREEN_RSSI:
     case SCREEN_FM: rssiScreenBuild(p, s); break;
     case SCREEN_NEW: newScreenBuild(p, s); break;
+    case SCREEN_DIGI:
+    case SCREEN_CW: digiScreenBuild(p, s); break;
     case SCREEN_LIST: buildList(p, s); break;
     case SCREEN_KEYPAD: buildKeypad(p, s); break;
     case SCREEN_MEMORY: buildMemory(p, s); break;
@@ -1191,6 +1199,8 @@ void update(lv_obj_t *p, const UiState &s, bool full) {
     case SCREEN_RSSI:
     case SCREEN_FM: rssiScreenUpdate(s); break;
     case SCREEN_NEW: newScreenUpdate(p, s); break;
+    case SCREEN_DIGI:
+    case SCREEN_CW: digiScreenUpdate(p, s); break;
     case SCREEN_LIST: updateList(p, s); break;
     case SCREEN_KEYPAD: updateKeypad(p, s); break;
     case SCREEN_MEMORY: updateMemory(p, s); break;
@@ -1204,6 +1214,10 @@ void update(lv_obj_t *p, const UiState &s, bool full) {
 }  // namespace
 
 void pageKeys(lv_obj_t *parent, const UiState &s, uint8_t layout) { updateKeys(parent, s, layout); }
+
+void displayPushRow(int x, int y, int width, const uint16_t *pixels) {
+  tft.pushImage(x, y, width, 1, const_cast<uint16_t *>(pixels));
+}
 
 void displayInit() {
   tft.init();
@@ -1246,10 +1260,12 @@ void render(const UiState &s) {
   bool full = wanted != shown;
   if (full) {
     // the BFO dialog opens over the page: its widgets stay
-    bool isOverPage = s.screen == SCREEN_BFO && (isPage(shown & 255) || (shown & 255) == SCREEN_RSSI || (shown & 255) == SCREEN_NEW) &&
+    bool isOverPage = s.screen == SCREEN_BFO && (isPage(shown & 255) || (shown & 255) == SCREEN_RSSI || (shown & 255) == SCREEN_NEW ||
+                                                 isDigiScreen(shown & 255)) &&
                       bool(shown >> 21 & 1) == s.isVertical;
     shown = wanted;
     lv_obj_t *screen = lv_screen_active();
+    g_pointer = 0;  // a finger on the old screen is not on the new one
     if (!isOverPage) {
       // rebuilding is faster without it; the whole screen is invalidated once the widgets are set
       lv_display_enable_invalidation(display, false);
@@ -1289,8 +1305,11 @@ void render(const UiState &s) {
 
   lv_timer_handler();  // animations (the scrolling preset name)
   lv_refr_now(display);
+  if (isDigiScreen(s.screen)) digiScreenPushWaterfall(s, full);
 #ifdef UI_TEST
-  if (full) {
+  static uint32_t checkedMs;
+  if (full || millis() - checkedMs > 1000) {
+    checkedMs = millis();
     lv_mem_monitor_t memory;
     lv_mem_monitor(&memory);
     g_lvglPeakBytes = memory.max_used;

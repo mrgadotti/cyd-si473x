@@ -5,6 +5,7 @@
     uitest.py --port PORT stress 600          # random input for 600 s; "--seed N" repeats a run
     uitest.py --port PORT http GET /api/state "" http POST /api/command '{"cmd":"nudge","value":1}'
                                               # asks the board's own web server: Wi-Fi must be on
+    uitest.py --port PORT drag 160 200 140    # a finger dragged along x=160 from y=200 to y=140
     uitest.py selftest
 """
 import argparse
@@ -95,7 +96,7 @@ def read_stats(port):
 CRASHES = (b"rst:0x", b"Guru Meditation", b"Backtrace:", b"abort()", b"assert failed", b"Task watchdog", b"Stack canary")
 
 SCREEN_SECOND, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_THIRD = 2, 5, 6, 12  # UiScreen in include/ui_state.h
-WIFI_PAGE, NAME_PAGE, RESET_PAGE, BATTERY_PAGE = 9, 10, 11, 12  # last SETUP pages: Wi-Fi; address; resets; battery
+WIFI_PAGE, NAME_PAGE, BATTERY_PAGE, RESET_PAGE = 9, 10, 11, 12  # last SETUP pages: Wi-Fi; address; battery; resets
 DIALOG_ROTATE = 6  # UiDialog: Vertical screen, the one dialog whose OK erases nothing
 # keys as (landscape, portrait) top left corners, all 80x40: see include/ui_layout.h
 MEMORY_WRITE_KEYS = (((0, 200), (0, 280)), ((80, 200), (80, 240)), ((160, 200), (80, 280)))  # NAME, STORE, ERASE
@@ -237,7 +238,7 @@ def main():
     parser.add_argument("--port", help="serial port of the board")
     parser.add_argument("--host", default="si473x.local", help="of http: the board's address, if renamed")
     parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
-    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | enc N | clock EPOCH | perf | http METHOD PATH BODY | stress SECONDS | selftest")
+    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | drag X Y1 Y2 | enc N | wait S | clock EPOCH | perf | http METHOD PATH BODY | stress SECONDS | selftest")
     args = parser.parse_args()
 
     words = iter(args.commands)
@@ -250,6 +251,10 @@ def main():
                 steps.append((cmd, "T %d %d" % (int(next(words)), int(next(words)))))
             elif cmd == "hold":
                 steps.append((cmd, "L %d %d" % (int(next(words)), int(next(words)))))
+            elif cmd == "drag":
+                steps.append((cmd, "G %d %d %d" % (int(next(words)), int(next(words)), int(next(words)))))
+            elif cmd == "wait":
+                steps.append((cmd, float(next(words))))
             elif cmd == "enc":
                 steps.append((cmd, "E %d" % int(next(words))))
             elif cmd == "clock":  # sets the board's time, seconds since 1970
@@ -291,6 +296,8 @@ def main():
                 port.timeout = 30
             elif cmd == "http":
                 print(http(port, value))
+            elif cmd == "wait":
+                time.sleep(value)
             elif cmd == "perf":
                 port.reset_input_buffer()
                 port.write(b"P\n")

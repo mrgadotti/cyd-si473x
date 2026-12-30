@@ -6,9 +6,6 @@
 const uint16_t CHIP_SETTINGS_MAGIC = 0x7501;
 const uint16_t MAX_ANTENNA_CAPACITOR = 6143;
 
-static_assert(EEPROM_CHIP_OFFSET >= EEPROM_TOUCH_OFFSET + sizeof(TouchCalibration) and
-              EEPROM_CHIP_OFFSET + sizeof(ChipSettings) <= EEPROM_MEMORY_OFFSET, "chip settings overlap");
-
 ChipSettings g_chip = {CHIP_SETTINGS_MAGIC, {}};
 int8_t g_selectedSetting = -1;
 
@@ -55,8 +52,7 @@ bool isChipValueValid(int id, uint16_t value) {
 void loadChipSettings() {
   //=======================================================================================
   ChipSettings stored;
-  EEPROM.get(EEPROM_CHIP_OFFSET, stored);
-  if (stored.magic != CHIP_SETTINGS_MAGIC) return;
+  if (!loadBlock(BLOCK_CHIP, &stored) or stored.magic != CHIP_SETTINGS_MAGIC) return;
   for (int id = 0; id < CS_COUNT; id++) {
     uint16_t value = stored.value[id];
     g_chip.value[id] = isChipValueValid(id, value) ? value : 0;
@@ -64,17 +60,16 @@ void loadChipSettings() {
 }
 
 //=======================================================================================
-void storeChipSettings() {
+bool storeChipSettings() {
   //=======================================================================================
-  writeChanged(EEPROM_CHIP_OFFSET, &g_chip, sizeof(g_chip));
+  return storeBlock(BLOCK_CHIP, &g_chip);
 }
 
 //=======================================================================================
 void eraseChipSettings() {
   //=======================================================================================
   g_chip = {CHIP_SETTINGS_MAGIC, {}};
-  storeChipSettings();
-  EEPROM.commit();
+  storeChipSettings(); // a failure is retried by the next saveSettings()
 }
 
 //=======================================================================================

@@ -8,12 +8,12 @@
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
                 SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW, SCREEN_KEYBOARD,
-                SCREEN_FM };
+                SCREEN_FM, SCREEN_DIGI, SCREEN_CW };
 enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING, DIALOG_WIFI, DIALOG_ROTATE };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
 const uint8_t CB_BETWEEN = 255;
-enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_EEPROM_FAILED };
+enum UiSplash { SPLASH_STARTING, SPLASH_DEMO, SPLASH_CHIP, SPLASH_STORAGE_FAILED };
 
 const int RSSI_SPAN_COUNT = 4;
 constexpr uint16_t RSSI_SPAN_SECONDS[RSSI_SPAN_COUNT] = {30, 60, 120, 300};  // time window of the RSSI screen graph
@@ -96,7 +96,7 @@ struct UiState {
   uint16_t antennaCapacitor;
   bool     isAgcEnabled;
   const char *preferredModeName, *ssbBandwidthName, *amBandwidthName, *fmBandwidthName;
-  uint16_t eepromSize, eepromFree, settingsSize, settingsOffset, memorySize, memoryOffset;
+  uint16_t nvsUsed, nvsFree, settingsSize, memorySize;  // nvs: 32 byte entries
   // splash
   uint8_t  splash, chipAddress;
   // screen saver
@@ -111,6 +111,13 @@ struct UiState {
   int16_t  bBfoHz;
   const char *bModeName;
   uint8_t  cbChannel;        // 0: no channel mode here; CB_BETWEEN: tuned between channels
+  // DIGI and CW screens; the decodes, the text and the waterfall are in g_digi (include/digi.h)
+  uint8_t  digiMode, digiStatus, cwWpm;
+  bool     cwKey, isDigiDemo, isEncoderScroll;
+  uint16_t cwToneHz;
+  int16_t  digiScroll;       // CW: encoder detents turned while it scrolls
+  uint32_t digiEnd;          // DIGI: the decode in the bottom row, counted from 1; 0: the newest, as they come
+  char     utcClock[9];
 };
 
 // Scope columns, shared with the sweep. Hold the mux to move several of them or to copy them, never to draw.

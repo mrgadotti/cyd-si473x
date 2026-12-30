@@ -72,7 +72,7 @@ lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *t
 
 // Dark window with a light rounded frame, after the FT-710's popups
 lv_obj_t *uiWindow(lv_obj_t *parent, int x, int y, int w, int h);
-// One row in such a window: name, value, level bar and knob mark. Hidden until uiSetPopup() gets a name
+// One row in such a window: name, value and level bar. Hidden until uiSetPopup() gets a name
 UiPopup uiPopup(lv_obj_t *parent, int x, int y, int w, int h);
 void uiSetPopup(UiPopup &popup, const char *name, const char *value, int percent);  // name nullptr: hide
 

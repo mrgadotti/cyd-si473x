@@ -1,7 +1,7 @@
 #pragma once
 
-// What loopTask and the display task exchange for the LVGL widgets that take touch: the keyboard. loopTask reads
-// the panel; LVGL sees it as a pointer input device.
+// What loopTask and the display task exchange for the LVGL widgets that take touch: the CW text and the
+// keyboard. loopTask reads the panel; LVGL sees it as a pointer input device.
 
 #include <atomic>
 #include <stdint.h>

@@ -1,5 +1,5 @@
-// The two VFOs, the band stacks and the CB channel grid. The active VFO is the live radio state, saved in the EEPROM
-// like every setting; the rest is kept in NVS, as the EEPROM layout is full.
+// The two VFOs, the band stacks and the CB channel grid. The active VFO is the live radio state, saved with the
+// settings (src/storage.cpp); the rest is kept in the NVS namespace "radio".
 // The behaviour is the FT-710's: its operation manual, pages 35 (A/B) and 66 (band stack).
 
 #include <Preferences.h>

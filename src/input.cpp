@@ -1,5 +1,7 @@
 #include "state.h"
 #include "input.h"
+#include "ui_digi.h"
+#include "digi.h"
 #include "chip_settings.h"
 #include "control.h"
 #include "radio.h"
@@ -80,6 +82,15 @@ void handleEncoderRotation()  {
   int steps = g_encoderSteps.exchange(0); // detents arriving from now on wait for the next pass
   if (steps != 0)
   {
+    if (g_digiScreen and g_isEncoderTone and !g_isBfoActive and !g_isVolumeAdjustActive) {
+      digiTurnCwTone(steps);
+      return;
+    }
+    if (g_digiScreen and g_isEncoderScroll and !g_isBfoActive and !g_isVolumeAdjustActive) {
+      if (g_digiScreen == SCREEN_DIGI) digiScrollBy(-steps);  // clockwise: towards the newest
+      else g_digiScroll += steps;
+      return;
+    }
     bool shouldTune = true;
     int direction = steps > 0 ? 1 : -1;
     if (boost * direction < 0) boost = 0;

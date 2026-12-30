@@ -27,7 +27,7 @@
 (OL, MW, OC, CB e as outras faixas), FM, e SSB (LSB, USB) e CW no próprio chip. A tela é desenhada com LVGL e é operada por
 toque e por um encoder rotativo com chave de pressão.</p>
 
-<p>Este manual descreve o ramo <code>main</code> do projeto. Quando uma tela mostra uma tecla, o nome dela aparece exatamente
+<p>Este manual descreve o ramo <code>digi</code> do projeto: o ramo main mais as telas de decodificação DIGI (FT8 e FT4) e CW. Quando uma tela mostra uma tecla, o nome dela aparece exatamente
 como na tela, em maiúsculas, por exemplo <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span> ou
 <span class="keys">A=B</span>. Os nomes das teclas não são traduzidos.</p>
 
@@ -42,8 +42,7 @@ tal. São cópias da tela da placa, por isso mostram as cores do tema em uso.</p
 
 <h2>O que você precisa</h2>
 <ul>
-  <li>Uma placa CYD (ESP32-2432S028R, painel ILI9341, toque resistivo) e um receptor Si4735 ou Si4732 ligado a ela (veja no
-  README principal a seção Pins).</li>
+  <li>Uma placa CYD (ESP32-2432S028R, painel ILI9341, toque resistivo) e um receptor Si4735 ou Si4732 ligado a ela (veja a lista de pinos em docs/hardware.md).</li>
   <li>Um encoder com a chave nos pinos da versão que você usa.</li>
   <li>Para a página web e as cópias de segurança: uma rede Wi-Fi e um celular ou computador nessa rede.</li>
 </ul>
@@ -56,7 +55,7 @@ tal. São cópias da tela da placa, por isso mostram as cores do tema em uso.</p
   <li>Sintonia</li>
   <li>Modos, filtros, AGC, atenuador, BFO e silenciador</li>
   <li>VFOs, canais CB e memórias</li>
-  <li>Telas NEW, RSSI, FM RDS e varredura</li>
+  <li>Telas NEW, RSSI, FM RDS, DIGI, CW e varredura</li>
   <li>LOCK e SLEEP</li>
   <li>SETUP</li>
   <li>Wi-Fi, página web e cópias de segurança</li>
@@ -302,15 +301,15 @@ de estações de fábrica. As teclas de nome, gravação e apagar funcionam só 
   substituem NAME e BACK. Esta captura foi cancelada, nada foi gravado.</figcaption></figure>
 </div>
 
-<h1>7. Telas NEW, RSSI, FM RDS e varredura</h1>
+<h1>7. Telas NEW, RSSI, FM RDS, DIGI, CW e varredura</h1>
 
 <h2>A terceira página de teclas</h2>
 <p>A tecla <span class="keys">NEXT</span> da segunda página abre a terceira. Ela tem <span class="keys">NEW</span>,
-<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">RSSI</span>, <span class="keys">DIGI</span>, <span class="keys">CW</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
 <span class="keys">FM RDS</span> e <span class="keys">BACK</span>. <span class="keys">BACK</span> volta para a tela principal.
 <span class="keys">FM RDS</span> fica apagada, e não faz nada, quando a faixa não é FM.</p>
 
-<figure><img src="img/key-page-3.png" alt="Terceira página de teclas" style="width:210px"><figcaption>A terceira página de teclas em SSB: FM RDS fica apagada.</figcaption></figure>
+<figure><img src="img/key-page-3.png" alt="Terceira página de teclas" style="width:210px"><figcaption>A terceira página de teclas em SSB, com DIGI e CW. FM RDS fica apagada.</figcaption></figure>
 
 <h2>A segunda página de teclas</h2>
 <p>A segunda página tem <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
@@ -321,7 +320,7 @@ e <span class="keys">NEXT</span>.</p>
 <div class="grid">
   <figure><img src="img/key-page-2.png" alt="Segunda página de teclas"><figcaption>A segunda página de teclas, em SSB.</figcaption></figure>
   <figure><img src="img/info.png" alt="Tela INFO"><figcaption>INFO: um toque fecha a tela. Mostra o modo, RSSI, SNR, as larguras
-  de filtro, o passo, o uso da EEPROM e da memória, e a alimentação.</figcaption></figure>
+  de filtro, o passo, o uso da NVS e da memória, e a alimentação.</figcaption></figure>
 </div>
 
 <h2>Tela NEW</h2>
@@ -383,6 +382,49 @@ a faixa muda.</p>
   <figure><img src="img/fm-rds-off-landscape.png" alt="Tela FM RDS com RDS desligado"><figcaption>Tela FM RDS com RDS OFF.</figcaption></figure>
   <figure><img class="p" src="img/fm-rds-portrait.png" alt="Tela FM RDS na vertical"><figcaption>Tela FM RDS, vertical.</figcaption></figure>
 </div>
+
+<h2>Tela DIGI (FT8 e FT4)</h2>
+<p>A tecla <span class="keys">DIGI</span> na terceira página abre a tela DIGI. Ela decodifica FT8 ou FT4 do áudio do receptor, que a placa lê no GPIO35 (veja <i>Entrada de áudio</i> abaixo). Sintonize antes o rádio, em USB, por exemplo em 14,074 MHz para FT8. A tela não muda o modo, e a placa só recebe.</p>
+<p>De cima para baixo: uma linha com o modo, a frequência do dial e o estado; a cascata, com eixo de 0 a 3000 Hz; a lista de decodificações; e as teclas.</p>
+
+<div class="grid">
+  <figure><img src="img/digi-ft8.png" alt="Tela DIGI em FT8, modo demo"><figcaption>DIGI em FT8, capturada em modo demo: as mensagens são simuladas.</figcaption></figure>
+  <figure><img src="img/digi-ft4.png" alt="Tela DIGI em FT4, modo demo"><figcaption>DIGI em FT4, capturada em modo demo.</figcaption></figure>
+</div>
+
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">FT8/FT4</span></td><td>Alterna entre FT8 e FT4 e esvazia a lista.</td></tr>
+  <tr><td><span class="keys">TUNE</span></td><td>Aceso: o codificador sintoniza. Apagado: o codificador rola a lista.</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Esvazia a lista.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a terceira página de teclas e libera a memória do decodificador.</td></tr>
+</table>
+
+<p>A linha de cima mostra a hora UTC, ou DEMO no modo demo, e o estado: WAIT (esperando o próximo intervalo), RX (recebendo), DECODE (decodificando), SYNC (lendo a hora pelo Wi-Fi), NO CLOCK (ainda sem hora), NO MEM (memória insuficiente) ou NO AUDIO (sem amostras da entrada).</p>
+<p>A lista tem as colunas UTC (do intervalo), dB (relação sinal/ruído estimada), DT (desvio de tempo em segundos), Freq (frequência de áudio em Hz) e Message (mensagem), com a mais nova embaixo. Mostra 11 linhas na horizontal e 19 na vertical, e guarda as últimas 100 decodificações. Arraste a lista para baixo, ou gire o codificador com TUNE apagado, para voltar no tempo. Enquanto estiver rolada para trás, as novas decodificações não mudam a lista, e "+N new" as conta. Arraste ou gire até o fim para acompanhar de novo.</p>
+<p>A cascata tem 50 linhas, a mais nova no alto. Uma linha dura 0,6 s em FT8 e 0,3 s em FT4, então duas janelas inteiras de intervalo ficam visíveis. Ela é pintada até a largura de banda de áudio escolhida para o modo (tecla WIDTH da tela principal): 2,2 kHz pinta de 0 a 2200 Hz, e o resto fica em branco. Marcas brancas curtas nas bordas indicam onde começa um intervalo, quando a hora é conhecida. A decodificação leva um momento no fim de cada intervalo; a cascata para e mostra linhas em branco nesse tempo.</p>
+<p><b>O que esperar.</b> A grade não tem sobreamostragem, para caber na RAM. Nas 22 gravações de teste do ft8_lib que vêm com as mensagens esperadas (teste no computador, <code>tools/test_digi.cpp</code>), ele decodifica 145 de 362 mensagens: sinais fortes e médios, não fracos. Indicativos enviados como hash aparecem como <code>&lt;...&gt;</code>. A decodificação de sinais reais na placa ainda não foi testada.</p>
+
+<h2>Tela CW</h2>
+<p>A tecla <span class="keys">CW</span> na terceira página abre o decodificador CW. Ele escuta um tom de áudio, 700 Hz no início, marcado em vermelho na cascata. Sintonize até o sinal ficar sobre a marca, ou mova a marca sobre o sinal com TONE. A linha de cima mostra CW, a frequência do dial, um ponto que pisca com o tom, o tom em Hz e a velocidade em WPM (5 a 60; ela acompanha o sinal sozinha). O texto fica sob a cascata, e um arraste sobre ele rola o texto.</p>
+
+<figure><img src="img/cw-screen.png" alt="Tela CW, modo demo"><figcaption>Decodificador CW, capturado em modo demo: o texto em Morse é simulado.</figcaption></figure>
+
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">SCROLL</span></td><td>Aceso: o codificador rola o texto.</td></tr>
+  <tr><td><span class="keys">TONE</span></td><td>Aceso: o codificador move o tom, 10 Hz por clique, entre 200 Hz e 2800 Hz (menos dentro da largura do filtro).</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Esvazia o texto.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a terceira página de teclas e libera a memória do decodificador.</td></tr>
+</table>
+<p>Com SCROLL e TONE apagados, o codificador sintoniza. O tom fica até desligar o rádio.</p>
+
+<h2>Wi-Fi e relógio com DIGI ou CW</h2>
+<p>Os decodificadores precisam de quase toda a RAM que o Wi-Fi e o servidor web usam. Enquanto a DIGI ou a CW estiver aberta, o Wi-Fi fica desligado e a página web não está disponível. BACK liga o Wi-Fi de novo, se ele estava ligado. A opção da SETUP página 10 não muda.</p>
+<p>Os intervalos de FT8 e FT4 começam em quartos de hora UTC, então a decodificação ao vivo precisa da hora. Ela vem do NTP pelo Wi-Fi: ligue o Wi-Fi e salve uma rede antes. Se houver rede salva e a DIGI abrir sem a hora, o rádio espera até 20 segundos por ela antes de desligar o Wi-Fi. A hora fica até desligar o rádio. Sem ela, a DIGI mostra o estado NO CLOCK: saia da tela, verifique o Wi-Fi e abra de novo. A CW não precisa de relógio.</p>
+
+<h2>Entrada de áudio (GPIO35)</h2>
+<p>A DIGI e a CW escutam o GPIO35, conector P3. Na CYD esse pino também é a leitura da bateria, então ligue o divisor da bateria ou o áudio, não os dois. Com o áudio ligado, deixe <i>Battery show</i> (SETUP página 5) desligado, que é o padrão. O circuito de entrada entre o receptor e o pino está descrito em docs/digi-and-cw.md (seção Audio input). É um projeto que ainda não foi montado nem testado com um rádio.</p>
 
 <h2>Varredura da faixa</h2>
 <p><span class="keys">SCOPE</span> na segunda página abre a varredura da faixa: uma varredura da faixa em torno da frequência,
@@ -459,8 +501,8 @@ faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor ha
   <tr><td>9 STEPS/ANT</td><td>MW seek step (9 ou 10 kHz), FM seek step (100, 200 ou 50 kHz), Tune accel. (MED, HIGH, OFF ou LOW), Ant switch</td></tr>
   <tr><td>10 WI-FI</td><td>Wi-Fi ligado ou desligado, a rede gravada (SSID e Password, que abrem um teclado) e Status (a janela de estado). Veja a seção 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>O nome do rádio na rede, como <i>nome.local</i>. Veja a seção 10.</td></tr>
-  <tr><td>12 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
-  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra só volts), Set voltage (digite a tensão que o multímetro mostra agora na bateria; o rádio calcula a razão do divisor), Default ratio (volta a 2,0). O pino nunca pode receber mais de 3,3 V.</td></tr>
+  <tr><td>12 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra só volts), Set voltage (digite a tensão que o multímetro mostra agora na bateria; o rádio calcula a razão do divisor), Default ratio (volta a 2,0). O pino nunca pode receber mais de 3,3 V.</td></tr>
+  <tr><td>13 RESET</td><td>Default memories e Reset to factory. Os dois pedem um YES e depois reiniciam o rádio.</td></tr>
 </table>
 
 <h2>As páginas na tela</h2>
@@ -476,7 +518,7 @@ faixa ou modo passa a valer quando você entra nele. <i>DEF</i> deixa o valor ha
   <figure><img src="img/setup-page-09.png" alt="SETUP página 9"><figcaption>9 STEPS/ANT</figcaption></figure>
   <figure><img src="img/setup-page-10-wifi.png" alt="SETUP página 10, Wi-Fi"><figcaption>10 WI-FI (a linha da rede está mascarada)</figcaption></figure>
   <figure><img src="img/setup-page-11.png" alt="SETUP página 11"><figcaption>11 WI-FI NAME</figcaption></figure>
-  <figure><img src="img/setup-page-12.png" alt="SETUP página 12"><figcaption>12 RESET</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP página 12"><figcaption>13 RESET</figcaption></figure>
 </div>
 
 <h2>Tema</h2>
@@ -500,6 +542,17 @@ mantém os valores antigos. O resultado é gravado e sobrevive a um reset de fá
 ligação descarta a calibração.</p>
 
 <figure><img src="img/touch-calibration-step-1.png" alt="Calibração do toque, primeira cruz" style="width:210px"><figcaption>Calibração, primeira cruz. Mostrada cancelada: nada foi gravado.</figcaption></figure>
+
+<h2>Bateria</h2>
+<p>A bateria chega ao pino de leitura (GPIO35 na CYD) por um divisor resistivo. O pino nunca pode ver mais de 3,3 V, então
+escolha o divisor para a maior tensão da bateria, cerca de 2,5 V no pino ou menos. 100k / 100k serve para uma célula de
+4,2 V (razão 2), 330k / 100k para duas células (razão 4,3) e 470k / 100k para três células (razão 5,7).</p>
+<p>Ajuste uma vez na SETUP página 12 BATTERY. Escolha o <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra
+só volts. Depois toque em <i>Set voltage</i>, digite a tensão que um multímetro mostra na bateria e pressione OK: o rádio
+calcula a razão do divisor a partir dela e a mantém. <i>Default ratio</i> volta a 2,0. Sem leitura (abaixo de 0,2 V no
+pino), tocar em <i>Set voltage</i> só emite um bipe. Ligue a indicação com <i>Battery show</i> (SETUP página 5); tocar nela
+alterna entre volts e porcentagem. No rádio original a bateria fica oculta enquanto o Wi-Fi está ligado: desligue o Wi-Fi
+para ajustar a tensão.</p>
 
 <h2>Quando os ajustes são gravados</h2>
 <ul>
@@ -545,7 +598,7 @@ mostra a senha enquanto você digita. Uma senha gravada nunca é mostrada.</p>
 <h2>Relógio</h2>
 <p>Depois que o rádio entra em uma rede, ele lê a hora da internet (NTP) e mostra um relógio nas telas principais, no
 deslocamento de UTC da SETUP página 2 (padrão -3). O relógio continua depois de desligar o Wi-Fi, até desligar o rádio. Sem a
-hora sincronizada não há relógio.</p>
+hora sincronizada não há relógio. A tela DIGI precisa dela (seção 7).</p>
 
 <h2>Reconexão</h2>
 <p>Se a rede gravada não puder ser alcançada em 15 s, ou for perdida por 30 s, o rádio abre o ponto de acesso de novo. Enquanto
@@ -603,14 +656,13 @@ muda nada.</p>
 <h1>11. Hardware V4.05 original</h1>
 
 <p>A versão <code>original</code> roda este firmware na placa de rádio para a qual foi escrito o sketch V4.05. Não é um CYD:
-os pinos e o display são outros, e a versão é escolhida à parte. A tabela completa de pinos está no README principal (seção
-Original radio). As principais diferenças são:</p>
+os pinos e o display são outros, e a versão é escolhida à parte. A tabela completa de pinos está em docs/original-radio.md. As principais diferenças são:</p>
 
 <table>
   <tr><th>Assunto</th><th>No hardware original</th></tr>
   <tr><td>Capturas de tela</td><td>Nenhuma neste manual: a placa original não permite ler o display de volta, então as capturas de tela não funcionam.</td></tr>
   <tr><td>Interface</td><td>Somente em inglês. A interface de dial retrô e o botão dela foram removidos.</td></tr>
-  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. O layout da EEPROM mudou (veja a seção Settings do README).</td></tr>
+  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. Os ajustes armazenados mudaram (veja docs/settings.md).</td></tr>
   <tr><td>Display</td><td>O painel não pode ser lido de volta, então as capturas de tela do teste de interface não funcionam.</td></tr>
   <tr><td>Toque e botão do encoder</td><td>O toque divide o barramento SPI do display, e é lido por consulta, sem linha de interrupção. O botão do encoder lê um nível analógico em um divisor.</td></tr>
   <tr><td>Sono</td><td>O ESP32 acorda dez vezes por segundo para verificar o toque e o botão: mantenha-os por um instante para acordá-lo.</td></tr>
@@ -618,23 +670,30 @@ Original radio). As principais diferenças são:</p>
   <tr><td>Wi-Fi e alimentação</td><td>Observação de campo: o Wi-Fi pode reiniciar a placa com uma alimentação USB fraca. Use uma porta ou uma fonte USB que forneça corrente suficiente com o Wi-Fi ligado. (Esta é uma observação do mantenedor; o código-fonte não tem nada específico para isso.)</td></tr>
   <tr><td>Reinício</td><td>Depois de um reset com o firmware rodando, a linha de reset do rádio pode continuar em nível alto. A placa pode então reiniciar por cerca de 9 s antes de iniciar. Espere esse tempo antes de enviar comandos pela serial.</td></tr>
   <tr><td>Gravação</td><td>A gravação pode falhar com "MD5 of file does not match". <code>pio run -e original -t upload</code> força a flash para 3,3 V antes. Faça uma cópia da flash antes da primeira gravação.</td></tr>
+  <tr><td>Entrada de áudio</td><td>O GPIO35 é a entrada de áudio da DIGI e da CW, por um circuito novo. Não testado neste rádio.</td></tr>
+
 </table>
 
 <h1>12. Solução de problemas</h1>
 
 <table>
   <tr><th>Sintoma</th><th>O que fazer</th></tr>
-  <tr><td>A tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>.</td><td>Nenhum receptor responde. Confira a ligação do receptor (SDA, SCL, RESET) com o README principal, seção Pins. Sem receptor, o rádio fica no modo demonstração.</td></tr>
+  <tr><td>A tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>.</td><td>Nenhum receptor responde. Confira a ligação do receptor (SDA, SCL, RESET) com a lista de pinos em docs/hardware.md. Sem receptor, o rádio fica no modo demonstração.</td></tr>
   <tr><td>Os toques caem fora do alvo.</td><td>Calibre o toque (SETUP página 5). Toque nas quatro cruzes.</td></tr>
   <tr><td>O rádio ignora o toque e o encoder.</td><td>O LOCK pode estar ligado. Mantenha LOCK pressionado por 5 s na segunda página.</td></tr>
   <tr><td>Os ajustes se perdem depois de desligar.</td><td>Mudanças que não são opções do SETUP são gravadas 10 s depois da última. Espere 10 s antes de desligar.</td></tr>
-  <tr><td>O banco de memórias está vazio ou mostra os padrões.</td><td>Um banco vazio recebe as memórias padrão embutidas. <i>Default memories</i> na SETUP página 12 as carrega de novo, depois de um YES.</td></tr>
+  <tr><td>O banco de memórias está vazio ou mostra os padrões.</td><td>Um banco vazio recebe as memórias padrão embutidas. <i>Default memories</i> na SETUP página 13 as carrega de novo, depois de um YES.</td></tr>
   <tr><td>A página web não abre.</td><td>Confira se o Wi-Fi está ligado (SETUP página 10) e se a janela de estado mostra Connected. Use o endereço IP da janela de estado se <code>.local</code> não resolver.</td></tr>
   <tr><td>O ponto de acesso <code>si473x-setup</code> volta a abrir.</td><td>A rede gravada não pôde ser alcançada em 15 s, ou foi perdida por 30 s. Confira o nome e a senha da rede na SETUP página 10.</td></tr>
   <tr><td>Não há relógio na tela principal.</td><td>O rádio ainda não tem a hora. Precisa estar conectado a uma rede com acesso à internet.</td></tr>
   <tr><td>Não aparece o nome RDS, ou demora muito.</td><td>Sinais fracos e estações que rolam mensagens precisam de tempo (seção 7). Confira se a tecla RDS da segunda página está ON.</td></tr>
   <tr><td>Ruído em OL, OM ou OC.</td><td>O Wi-Fi acrescenta ruído a sinais fracos. Desligue o Wi-Fi na SETUP página 10.</td></tr>
   <tr><td>A tela está apagada ou as cores estão erradas.</td><td>O firmware é para o painel ILI9341. Um CYD com painel ST7789 não é suportado.</td></tr>
+  <tr><td>A DIGI mostra NO CLOCK, ou fica em SYNC.</td><td>FT8 e FT4 precisam da hora pelo Wi-Fi. Ligue o Wi-Fi na SETUP página 10, com uma rede salva que tenha acesso à internet, e abra a DIGI de novo.</td></tr>
+  <tr><td>A DIGI mostra NO AUDIO.</td><td>O decodificador não recebe amostras do GPIO35. Verifique o circuito de entrada e a fiação (seção 7, Entrada de áudio).</td></tr>
+  <tr><td>A DIGI ou a CW mostra NO MEM.</td><td>Não há RAM livre suficiente. Saia da tela e abra de novo.</td></tr>
+  <tr><td>A página web não está disponível com a DIGI ou a CW aberta.</td><td>Esperado: o Wi-Fi fica desligado nessas telas. BACK liga o Wi-Fi de novo.</td></tr>
+
 </table>
 
 <h1>13. Créditos e licença</h1>
@@ -650,9 +709,12 @@ Original radio). As principais diferenças são:</p>
   <li>Patch SSB, adaptado do patch de Vadim Afonkin. O patch não faz parte da biblioteca, e o autor da biblioteca não incentiva o uso comercial dele.</li>
   <li>Fontes Lato (Lukasz Dziedzic) e Noto Sans (Google), ambas sob a SIL Open Font License 1.1.</li>
   <li><b>Porte para o CYD, interface LVGL e página web: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+  <li><b>ft8_lib</b>, de Karlis Goba, MIT, com a KISS FFT de Mark Borgerding, BSD-3-Clause (<code>lib/ft8_lib</code>).</li>
+  <li><b>esp32-fft</b>, de Robin Scheibler, MIT (a cascata da CW).</li>
+  <li><b>WB7FHC's Morse Code Decoder</b> v1.1, de Budd Churchward, MIT: o tempo e a tabela de código Morse da CW.</li>
 </ul>
 
-<p class="credit">QEX Team MOD. Este manual descreve o firmware do ramo main do cyd-si473x.</p>
+<p class="credit">QEX Team MOD. Este manual descreve o firmware do ramo digi do cyd-si473x.</p>
 
 </body>
 </html>

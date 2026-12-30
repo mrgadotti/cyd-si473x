@@ -15,6 +15,7 @@
 #define PIN_ENCODER_B        17
 #define PIN_ENCODER_SWITCH   33  // rests at mid supply (18k/18k divider): read it with isEncoderPressed()
 #define PIN_BATTERY_ADC      25  // ADC2: unreadable while Wi-Fi is on
+#define PIN_AUDIO_ADC        35  // receiver audio, ADC1: the DIGI and CW decoders
 #define PIN_BEEPER           32  // drives a buzzer through a transistor: on/off, not a tone
 #define PIN_BACKLIGHT        14  // through a PNP transistor, active LOW
 #define PIN_AUDIO_MUTE       27  // HIGH mutes
@@ -30,6 +31,7 @@
 #define PIN_ENCODER_B    19
 #define PIN_ENCODER_SWITCH   23
 #define PIN_BATTERY_ADC         35
+#define PIN_AUDIO_ADC           35  // the same pin (connector P3): receiver audio for DIGI and CW, or the battery
 #define PIN_BEEPER           26
 #define PIN_BACKLIGHT      21
 #endif
@@ -56,9 +58,17 @@
 #define LAYOUT_RSSI   17
 #define LAYOUT_NEW   18
 #define LAYOUT_NEW2  19 // the second key page of the NEW screen
+#define LAYOUT_DIGI  21
+#define LAYOUT_CW    22
+#ifdef BOARD_ORIGINAL
+#include <atomic>
+// The switch as the audio sampler of DIGI and CW reads it (it owns ADC1 then), -1 while that does not run
+extern std::atomic<int> g_sampledSwitch;
+#endif
 inline bool isEncoderPressed() {
 #ifdef BOARD_ORIGINAL
-  return analogRead(PIN_ENCODER_SWITCH) < 500; // the original sketch's threshold
+  int sampled = g_sampledSwitch;
+  return (sampled < 0 ? analogRead(PIN_ENCODER_SWITCH) : sampled) < 500; // the original sketch's threshold
 #else
   return digitalRead(PIN_ENCODER_SWITCH) == LOW;
 #endif
@@ -124,6 +134,14 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define BUTTON_PAGE3_SLEEP     4
 #define BUTTON_PAGE3_BACK     11
 #define BUTTON_PAGE3_FM       5  // the FM screen: greyed out off FM
+#define BUTTON_PAGE3_DIGI     6
+#define BUTTON_PAGE3_CW       7
+
+#define BUTTON_DIGI_MODE   0
+#define BUTTON_DIGI_SCROLL 1  // TUNE on DIGI, SCROLL on CW: what the encoder does
+#define BUTTON_DIGI_CLEAR  2
+#define BUTTON_DIGI_BACK   3
+#define BUTTON_CW_TONE     4  // the encoder moves the decoded tone
 
 #define BUTTON_RSSI_SPAN    0
 #define BUTTON_RSSI_SPEED   1
@@ -144,14 +162,9 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define LONG_PRESS_MS 800 // of a key with a second action
 //======================================================= End THE Band Definitions     ========================
 
-#define EEPROM_LAYOUT_MARKER          'A' // EEPROM layout marker: change it when StoredSettings changes
-#define EEPROM_SETTINGS_OFFSET       32
-#define EEPROM_SIZE        2048
+#define SETTINGS_LAYOUT_MARKER      'A' // change it when the meaning of StoredSettings changes: writes the defaults
 #define SETTINGS_SETTLE_MS 500 // saveSoon(): this long after the last change
 #define RDS_PACE_MS 80 // between RDS reads; a station sends a group every 88 ms
 #define RDS_GROUPS_PER_PASS 4 // taken from the chip's FIFO in one loop pass, about 3.5 ms each
 #define RDS_HOLD_MS 20000 // RDS data stays this long after the last usable group
 
-#define EEPROM_TOUCH_OFFSET        200 // TouchCalibration, in the gap between the settings and the memory bank
-#define EEPROM_CHIP_OFFSET         212 // ChipSettings, after the touch calibration
-#define EEPROM_MEMORY_OFFSET       248

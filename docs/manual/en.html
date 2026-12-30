@@ -27,7 +27,7 @@
 (LW, MW, SW, CB and the other bands), FM, and SSB (LSB, USB) and CW on the chip. The screen is drawn with LVGL and is
 operated by touch and by a rotary encoder with a push switch.</p>
 
-<p>This manual describes the <code>main</code> branch of the project. Where a screen shows a key, the key name is written
+<p>This manual describes the <code>digi</code> branch of the project: the main branch plus the DIGI (FT8 and FT4) and CW decoder screens. Where a screen shows a key, the key name is written
 exactly as it appears on the screen, in capitals, for example <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span>
 or <span class="keys">A=B</span>. Key names are not translated.</p>
 
@@ -43,7 +43,7 @@ screenshots are copies of the screen of the board, so they show the colours of t
 <h2>What you need</h2>
 <ul>
   <li>A CYD board (ESP32-2432S028R, ILI9341 panel, resistive touch) and a Si4735 or Si4732 receiver wired to it (see the
-  main README, section Pins).</li>
+  pin list in docs/hardware.md).</li>
   <li>An encoder with its switch on the pins of the build you use.</li>
   <li>For the web page and backups: a Wi-Fi network, and a phone or computer on it.</li>
 </ul>
@@ -56,7 +56,7 @@ screenshots are copies of the screen of the board, so they show the colours of t
   <li>Tuning</li>
   <li>Modes, filters, AGC, attenuator, BFO and squelch</li>
   <li>VFOs, CB channels and memories</li>
-  <li>NEW, RSSI, FM RDS and scope screens</li>
+  <li>NEW, RSSI, FM RDS, DIGI, CW and scope screens</li>
   <li>LOCK and SLEEP</li>
   <li>SETUP</li>
   <li>Wi-Fi, the web page and backups</li>
@@ -298,15 +298,15 @@ built-in station lists. The name, store and erase keys work only on the memory b
   This shot was cancelled, nothing was stored.</figcaption></figure>
 </div>
 
-<h1>7. NEW, RSSI, FM RDS and scope screens</h1>
+<h1>7. NEW, RSSI, FM RDS, DIGI, CW and scope screens</h1>
 
 <h2>The third key page</h2>
 <p>The <span class="keys">NEXT</span> key on the second page opens the third page. It holds <span class="keys">NEW</span>,
-<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">RSSI</span>, <span class="keys">DIGI</span>, <span class="keys">CW</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
 <span class="keys">FM RDS</span> and <span class="keys">BACK</span>. <span class="keys">BACK</span> returns to the main screen.
 <span class="keys">FM RDS</span> is greyed out, and does nothing, when the band is not FM.</p>
 
-<figure><img src="img/key-page-3.png" alt="Third key page" style="width:210px"><figcaption>The third key page on SSB: FM RDS is greyed out.</figcaption></figure>
+<figure><img src="img/key-page-3.png" alt="Third key page" style="width:210px"><figcaption>The third key page on SSB, with DIGI and CW. FM RDS is greyed out.</figcaption></figure>
 
 <h2>The second key page</h2>
 <p>The second page holds <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
@@ -317,7 +317,7 @@ and <span class="keys">NEXT</span>.</p>
 <div class="grid">
   <figure><img src="img/key-page-2.png" alt="Second key page"><figcaption>The second key page, on SSB.</figcaption></figure>
   <figure><img src="img/info.png" alt="INFO screen"><figcaption>INFO: a tap closes it. It shows the mode, RSSI, SNR, the
-  filter widths, step, EEPROM and memory use, and the supply.</figcaption></figure>
+  filter widths, step, NVS and memory use, and the supply.</figcaption></figure>
 </div>
 
 <h2>NEW screen</h2>
@@ -378,6 +378,49 @@ key on the second page. With RDS off the screen shows <i>RDS OFF</i> and no data
   <figure><img src="img/fm-rds-off-landscape.png" alt="FM RDS screen with RDS off"><figcaption>FM RDS screen with RDS OFF.</figcaption></figure>
   <figure><img class="p" src="img/fm-rds-portrait.png" alt="FM RDS screen in portrait"><figcaption>FM RDS screen, portrait.</figcaption></figure>
 </div>
+
+<h2>DIGI screen (FT8 and FT4)</h2>
+<p><span class="keys">DIGI</span> on the third page opens the DIGI screen. It decodes FT8 or FT4 from the receiver audio, which the board samples on GPIO35 (see <i>Audio input</i> below). Tune the radio first, in USB, for example to 14.074 MHz for FT8. The screen does not change the mode, and the board only receives.</p>
+<p>From top to bottom: a line with the mode, the dial frequency and the state; the waterfall, with an axis from 0 to 3000 Hz; the decode list; and the keys.</p>
+
+<div class="grid">
+  <figure><img src="img/digi-ft8.png" alt="DIGI screen in FT8, demo mode"><figcaption>DIGI in FT8, taken in demo mode: the messages are simulated.</figcaption></figure>
+  <figure><img src="img/digi-ft4.png" alt="DIGI screen in FT4, demo mode"><figcaption>DIGI in FT4, taken in demo mode.</figcaption></figure>
+</div>
+
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">FT8/FT4</span></td><td>Switches between FT8 and FT4, and empties the list.</td></tr>
+  <tr><td><span class="keys">TUNE</span></td><td>Lit: the encoder tunes. Dark: the encoder scrolls the list.</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Empties the list.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Returns to the third key page and frees the decoder's memory.</td></tr>
+</table>
+
+<p>The top line shows the UTC time, or DEMO in demo mode, and the state: WAIT (for the next slot), RX (receiving), DECODE, SYNC (reading the time over Wi-Fi), NO CLOCK (no time yet), NO MEM (not enough RAM) or NO AUDIO (no samples from the input).</p>
+<p>The list has the columns UTC (of the slot), dB (signal to noise ratio, estimated), DT (time offset in seconds), Freq (audio frequency in Hz) and Message, newest at the bottom. It shows 11 rows in landscape and 19 in portrait, and keeps the last 100 decodes. Drag the list down, or turn the encoder with TUNE dark, to go back in time. While you are scrolled back, new decodes do not move the list, and "+N new" counts them. Drag or turn to the end to follow again.</p>
+<p>The waterfall shows 50 rows, newest on top. One row is 0.6 s on FT8 and 0.3 s on FT4, so two whole slots are in view. It is painted up to the audio bandwidth selected for the mode (the WIDTH key of the main page): 2.2 kHz paints 0 to 2200 Hz, and the rest stays blank. Short white ticks at the edges mark where a slot starts, when the time is known. Decoding takes a moment at the end of each slot; the waterfall stops and shows blank rows for that time.</p>
+<p><b>What to expect.</b> The grid has no oversampling, to fit the RAM. On the 22 recordings of ft8_lib's tests that come with their expected messages (host test in <code>tools/test_digi.cpp</code>), it decodes 145 of 362 messages: strong and medium signals, not weak ones. Callsigns sent as hashes show as <code>&lt;...&gt;</code>. Decoding real signals on the board has not been tested yet.</p>
+
+<h2>CW screen</h2>
+<p><span class="keys">CW</span> on the third page opens the CW decoder. It listens to one audio tone, 700 Hz at first, marked in red on the waterfall. Tune until the signal sits on the mark, or move the mark onto the signal with TONE. The top line shows CW, the dial frequency, a dot that blinks with the tone, the tone in Hz and the speed in WPM (5 to 60; it follows the signal by itself). The text is under the waterfall, and a drag on it scrolls the text.</p>
+
+<figure><img src="img/cw-screen.png" alt="CW decoder screen, demo mode"><figcaption>CW decoder, taken in demo mode: the Morse text is simulated.</figcaption></figure>
+
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><span class="keys">SCROLL</span></td><td>Lit: the encoder scrolls the text.</td></tr>
+  <tr><td><span class="keys">TONE</span></td><td>Lit: the encoder moves the tone, 10 Hz a detent, between 200 Hz and 2800 Hz (less within the filter's bandwidth).</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Empties the text.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Returns to the third key page and frees the decoder's memory.</td></tr>
+</table>
+<p>With neither SCROLL nor TONE lit, the encoder tunes. The tone is kept until the radio is switched off.</p>
+
+<h2>Wi-Fi and the clock with DIGI or CW</h2>
+<p>The decoders need most of the RAM that Wi-Fi and the web server use. While DIGI or CW is open, Wi-Fi is off and the web page is not available. BACK turns Wi-Fi on again if it was on before. The setting in SETUP page 10 does not change.</p>
+<p>FT8 and FT4 slots start on UTC quarter minutes, so live decoding needs the time. It comes from NTP over Wi-Fi: turn Wi-Fi on and save a network first. If a network is saved and DIGI opens without the time, the radio waits up to 20 seconds for it before it turns Wi-Fi off. The time is kept until power-off. Without it DIGI shows the state NO CLOCK: leave the screen, check Wi-Fi and open it again. CW needs no clock.</p>
+
+<h2>Audio input (GPIO35)</h2>
+<p>DIGI and CW listen on GPIO35, connector P3. On the CYD this pin is also the battery sense, so wire the battery divider or the audio, not both. With the audio wired, keep <i>Battery show</i> (SETUP page 5) off, which is the default. The front end between the receiver and the pin is described in docs/digi-and-cw.md (section Audio input). It is a design that has not been built or tested with a radio yet.</p>
 
 <h2 class="pagebreak">Band scope</h2>
 <p><span class="keys">SCOPE</span> on the second page opens the band scope: a sweep of the band around the frequency, with the
@@ -454,8 +497,8 @@ applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
   <tr><td>9 STEPS/ANT</td><td>MW seek step (9 or 10 kHz), FM seek step (100, 200 or 50 kHz), Tune accel. (MED, HIGH, OFF or LOW), Ant switch</td></tr>
   <tr><td>10 WI-FI</td><td>Wi-Fi on or off, the stored network (SSID and Password, which open a keyboard), and Status (the status window). See section 10.</td></tr>
   <tr><td>11 WI-FI NAME</td><td>The radio's name on the network, as <i>name.local</i>. See section 10.</td></tr>
-  <tr><td>12 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
-  <tr><td>13 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS or CUSTOM, which shows volts only), Set voltage (type the voltage a multimeter shows on the battery now; the radio computes the divider ratio), Default ratio (back to 2.0). The pin must never see more than 3.3 V.</td></tr>
+  <tr><td>12 BATTERY</td><td>Battery type (1 CELL, 2 CELLS, 3 CELLS or CUSTOM, which shows volts only), Set voltage (type the voltage a multimeter shows on the battery now; the radio computes the divider ratio), Default ratio (back to 2.0). The pin must never see more than 3.3 V.</td></tr>
+  <tr><td>13 RESET</td><td>Default memories and Reset to factory. Both ask for a YES and then reboot the radio.</td></tr>
 </table>
 
 <h2>The pages on screen</h2>
@@ -471,7 +514,7 @@ applies when you enter it. <i>DEF</i> leaves the firmware's usual value.</p>
   <figure><img src="img/setup-page-09.png" alt="SETUP page 9"><figcaption>9 STEPS/ANT</figcaption></figure>
   <figure><img src="img/setup-page-10-wifi.png" alt="SETUP page 10, Wi-Fi"><figcaption>10 WI-FI (the network row is masked)</figcaption></figure>
   <figure><img src="img/setup-page-11.png" alt="SETUP page 11"><figcaption>11 WI-FI NAME</figcaption></figure>
-  <figure><img src="img/setup-page-12.png" alt="SETUP page 12"><figcaption>12 RESET</figcaption></figure>
+  <figure><img src="img/setup-page-12.png" alt="SETUP page 12"><figcaption>13 RESET</figcaption></figure>
 </div>
 
 <h2>Theme</h2>
@@ -494,6 +537,17 @@ crosses in turn: the screen shows <i>Touch the cross 1/4</i> and the encoder can
 The result is stored and survives a factory reset. Holding the encoder switch at power-up discards it.</p>
 
 <figure><img src="img/touch-calibration-step-1.png" alt="Touch calibration, first cross" style="width:210px"><figcaption>Calibration, first cross. Shown cancelled: nothing was saved.</figcaption></figure>
+
+<h2>Battery</h2>
+<p>The battery reaches the battery sense pin (GPIO35 on the CYD) through a resistive divider. The pin must never see more
+than 3.3 V, so choose the divider for the highest battery voltage, about 2.5 V at the pin or less. 100k / 100k suits one
+4.2 V cell (ratio 2), 330k / 100k two cells (ratio 4.3) and 470k / 100k three cells (ratio 5.7).</p>
+<p>Set it up once on SETUP page 12 BATTERY. Choose the <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS, or CUSTOM, which
+shows volts only. Then tap <i>Set voltage</i>, type the voltage a multimeter shows on the battery, and press OK: the radio
+computes the divider ratio from it and keeps it. <i>Default ratio</i> goes back to 2.0. Without a reading (under 0.2 V at
+the pin) a tap on <i>Set voltage</i> only beeps. Turn the readout on with <i>Battery show</i> (SETUP page 5); a tap on it
+swaps volts and percent. On the original radio the battery is hidden while Wi-Fi is on: turn Wi-Fi off to set the
+voltage.</p>
 
 <h2>When settings are saved</h2>
 <ul>
@@ -539,7 +593,7 @@ the password while you type. A stored password is never shown.</p>
 <h2>Clock</h2>
 <p>Once the radio has joined a network it reads the time from the internet (NTP) and shows a clock on the main pages, in the
 UTC offset of SETUP page 2 (default -3). The clock stays after Wi-Fi is turned off, until power-off. Without a synchronised
-time there is no clock.</p>
+time there is no clock. The DIGI screen needs the time (section 7).</p>
 
 <h2>Reconnection</h2>
 <p>If the saved network cannot be joined within 15 s, or is lost for 30 s, the radio opens the access point again. While
@@ -593,14 +647,13 @@ calibrating the touch, the page's changes are answered "the radio is busy".</p>
 <h1>11. Original V4.05 hardware</h1>
 
 <p>The <code>original</code> build runs this firmware on the radio board that the V4.05 sketch was written for. It is not a
-CYD: its pins and its display are different, and the build is selected separately. The full pin table is in the main README
-(section Original radio). The main differences are:</p>
+CYD: its pins and its display are different, and the build is selected separately. The full pin table is in docs/original-radio.md. The main differences are:</p>
 
 <table>
   <tr><th>Topic</th><th>On the original hardware</th></tr>
   <tr><td>Screenshots</td><td>None in this manual: the original board cannot be read back for screen dumps.</td></tr>
   <tr><td>Interface</td><td>English only. The retro dial interface and its button are gone.</td></tr>
-  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The EEPROM layout changed (see the README, Settings).</td></tr>
+  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The stored settings changed (see docs/settings.md).</td></tr>
   <tr><td>Display</td><td>The panel cannot be read back, so screen dumps of the UI test do not work.</td></tr>
   <tr><td>Touch and encoder button</td><td>The touch shares the display's SPI bus, and it is polled, with no interrupt line. The encoder button reads as an analog level on a divider.</td></tr>
   <tr><td>Sleep</td><td>The ESP32 wakes ten times a second to look at the touch and the button: hold them briefly to wake it.</td></tr>
@@ -608,23 +661,30 @@ CYD: its pins and its display are different, and the build is selected separatel
   <tr><td>Wi-Fi and power</td><td>Field note: Wi-Fi may reboot the board on a weak USB supply. Use a USB port or a supply that gives enough current when Wi-Fi is on. (This is the maintainer's note; the source has no code for it.)</td></tr>
   <tr><td>Reset</td><td>After a reset while the firmware was running, the radio reset line can still be high. The board may then reset for about 9 s before it boots. Wait that long before sending serial commands.</td></tr>
   <tr><td>Flashing</td><td>Flashing can fail with "MD5 of file does not match". <code>pio run -e original -t upload</code> forces the flash to 3.3 V first. Keep a backup of the flash before the first upload.</td></tr>
+  <tr><td>Audio input</td><td>GPIO35 is the audio input of DIGI and CW, through a new front end. Not tested on this radio.</td></tr>
+
 </table>
 
 <h1>12. Troubleshooting</h1>
 
 <table>
   <tr><th>Symptom</th><th>What to do</th></tr>
-  <tr><td>The splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>.</td><td>No receiver answers. Check the wiring of the receiver (SDA, SCL, RESET) against the main README, Pins. Without a receiver the radio stays in demo mode.</td></tr>
+  <tr><td>The splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>.</td><td>No receiver answers. Check the wiring of the receiver (SDA, SCL, RESET) against the pin list in docs/hardware.md. Without a receiver the radio stays in demo mode.</td></tr>
   <tr><td>Touches land off target.</td><td>Calibrate the touch (SETUP page 5). Touch the four crosses.</td></tr>
   <tr><td>The radio ignores the touch and the encoder.</td><td>LOCK may be on. Hold LOCK on the second page for 5 s.</td></tr>
   <tr><td>Settings are lost after power-off.</td><td>Changes other than SETUP options are saved 10 s after the last change. Wait 10 s before switching off.</td></tr>
-  <tr><td>The memory bank is empty or shows the defaults.</td><td>A blank bank gets the built-in default memories. <i>Default memories</i> on SETUP page 12 loads them again, after a YES.</td></tr>
+  <tr><td>The memory bank is empty or shows the defaults.</td><td>A blank bank gets the built-in default memories. <i>Default memories</i> on SETUP page 13 loads them again, after a YES.</td></tr>
   <tr><td>The web page does not open.</td><td>Check that Wi-Fi is on (SETUP page 10) and that the Status window shows Connected. Use the IP address from the status window if <code>.local</code> does not resolve.</td></tr>
   <tr><td>The access point <code>si473x-setup</code> opens again.</td><td>The saved network could not be joined within 15 s, or was lost for 30 s. Check the network name and password on SETUP page 10.</td></tr>
   <tr><td>There is no clock on the main screen.</td><td>The radio has no time yet. It needs Wi-Fi joined to a network with internet access.</td></tr>
   <tr><td>No RDS name, or it takes a long time.</td><td>Weak signals and scrolling stations need time (section 7). Check the RDS key on the second page is ON.</td></tr>
   <tr><td>Noise on LW, MW or SW.</td><td>Wi-Fi adds noise to weak signals. Turn Wi-Fi off in SETUP page 10.</td></tr>
   <tr><td>The screen is blank or the colours are wrong.</td><td>The firmware is for the ILI9341 panel. A CYD with an ST7789 panel is not supported.</td></tr>
+  <tr><td>DIGI shows NO CLOCK, or stays on SYNC.</td><td>FT8 and FT4 need the time over Wi-Fi. Turn Wi-Fi on in SETUP page 10 with a saved network that has internet access, then open DIGI again.</td></tr>
+  <tr><td>DIGI shows NO AUDIO.</td><td>The decoder gets no samples from GPIO35. Check the front end and the wiring (section 7, Audio input).</td></tr>
+  <tr><td>DIGI or CW shows NO MEM.</td><td>Not enough RAM is free. Leave the screen and open it again.</td></tr>
+  <tr><td>The web page is not available while DIGI or CW is open.</td><td>Expected: Wi-Fi is off on those screens. BACK turns it on again.</td></tr>
+
 </table>
 
 <h1>13. Credits and licence</h1>
@@ -640,9 +700,12 @@ SSB patch in <code>include/patch_full.h</code>, nor the schematic image in <code
   <li>SSB patch, adapted from the patch by Vadim Afonkin. The patch is not part of the library, and the library's author does not encourage commercial use of it.</li>
   <li>Fonts Lato (Lukasz Dziedzic) and Noto Sans (Google), both under the SIL Open Font License 1.1.</li>
   <li><b>CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+  <li><b>ft8_lib</b> by Karlis Goba, MIT, with KISS FFT by Mark Borgerding, BSD-3-Clause (<code>lib/ft8_lib</code>).</li>
+  <li><b>esp32-fft</b> by Robin Scheibler, MIT (the CW waterfall).</li>
+  <li><b>WB7FHC's Morse Code Decoder</b> v1.1, by Budd Churchward, MIT: the CW timing and code table.</li>
 </ul>
 
-<p class="credit">QEX Team MOD. This manual describes the firmware of the main branch of cyd-si473x.</p>
+<p class="credit">QEX Team MOD. This manual describes the firmware of the digi branch of cyd-si473x.</p>
 
 </body>
 </html>
