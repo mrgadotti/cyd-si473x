@@ -178,17 +178,20 @@ bool allocateShared() {
   g_digi.text = text;
   g_digi.water = water;
   g_digi.waterCount = 0;
+  g_digi.slotPhase = -1;
   digiUnlock();
   return water && rows && text;
 }
 
-void addWaterRow(const uint8_t *magnitudes, int bins, float &floor) {
-  uint8_t levels[DIGI_WATER_COLS], row[DIGI_WATER_COLS / 2];
-  digiWaterfallColumns(magnitudes, bins, spanHz, floor, levels);
+// magnitudes nullptr: a blank row, for time without audio
+void addWaterRow(const uint8_t *magnitudes, int bins, float &floor, int slotPhase = -1) {
+  uint8_t levels[DIGI_WATER_COLS] = {}, row[DIGI_WATER_COLS / 2];
+  if (magnitudes) digiWaterfallColumns(magnitudes, bins, spanHz, floor, levels);
   for (int i = 0; i < DIGI_WATER_COLS / 2; i++) row[i] = levels[2 * i] | levels[2 * i + 1] << 4;
   digiLock();
   memcpy(g_digi.water + (g_digi.waterCount % DIGI_WATER_ROWS) * sizeof(row), row, sizeof(row));
   g_digi.waterCount++;
+  g_digi.slotPhase = slotPhase;
   digiUnlock();
 }
 
@@ -240,13 +243,16 @@ DigiStatus runFt(Audio &audio) {
   monitor_init(&monitor, &config);
   float *frame = static_cast<float *>(malloc(monitor.block_size * sizeof(float)));
   DigiDecode *decodes = static_cast<DigiDecode *>(malloc(sizeof(DigiDecode) * DIGI_MAX_DECODES));
+  uint8_t *held = static_cast<uint8_t *>(calloc(monitor.wf.num_bins, 1));  // peak of the frames of a waterfall row
   DigiStatus result = DIGI_NO_MEMORY;
   // only the captured symbols are ever filled: give the rest of the slot back, the grid is the largest buffer
   if (void *grid = realloc(monitor.wf.mag, size_t(captureBlocks) * monitor.wf.block_stride)) {
     monitor.wf.mag = static_cast<uint8_t *>(grid);
     monitor.wf.max_blocks = captureBlocks;
   }
-  if (frame && decodes && allocateShared()) {
+  if (frame && decodes && held && allocateShared()) {
+    int64_t rowUs = slotUs / DIGI_SLOT_ROWS, blockUs = monitor.block_size * 1000000LL / DIGI_SAMPLE_RATE;
+    DigiRowClock rows;
     result = DIGI_NO_AUDIO;
     float floor = 0;
     int fill = 0;
@@ -272,7 +278,14 @@ DigiStatus runFt(Audio &audio) {
       fill = 0;
       if (!isCapturing) monitor_reset(&monitor);  // only the waterfall wants it
       monitor_process(&monitor, frame);
-      addWaterRow(monitor.wf.mag + (monitor.wf.num_blocks - 1) * monitor.wf.block_stride, monitor.wf.num_bins, floor);
+      int64_t row = (nowUs() - blockUs / 2) / rowUs;  // of the middle of the frame
+      for (int i = 0, over = rows.advance(row, DIGI_WATER_ROWS); i < over; i++) {
+        int phase = hasSlots ? (row - over + i) % DIGI_SLOT_ROWS : -1;
+        addWaterRow(i ? nullptr : held, monitor.wf.num_bins, floor, phase);
+        if (!i) memset(held, 0, monitor.wf.num_bins);
+      }
+      const uint8_t *magnitudes = monitor.wf.mag + (monitor.wf.num_blocks - 1) * monitor.wf.block_stride;
+      for (int i = 0; i < monitor.wf.num_bins; i++) held[i] = max(held[i], magnitudes[i]);
       if (!isCapturing || monitor.wf.num_blocks < captureBlocks) continue;
       status = DIGI_DECODING;
       uint32_t startMs = millis();
@@ -293,6 +306,7 @@ DigiStatus runFt(Audio &audio) {
   }
   free(frame);
   free(decodes);
+  free(held);
   monitor_free(&monitor);
   return result;
 }

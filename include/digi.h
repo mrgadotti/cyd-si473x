@@ -13,7 +13,8 @@ enum DigiStatus : uint8_t {
 };
 
 const int DIGI_ROWS = 100;         // decodes kept (on the heap), to scroll back through
-const int DIGI_WATER_ROWS = 42;    // of the waterfall, two 4 bit indexes a byte; the axis labels are below
+const int DIGI_WATER_ROWS = 50;    // of the waterfall, two 4 bit indexes a byte; the axis labels are below
+const int DIGI_SLOT_ROWS = DIGI_WATER_ROWS / 2;  // FT8 and FT4: two whole slots in view
 const int DIGI_CW_TEXT = 500;      // characters kept
 
 struct DigiRow {
@@ -28,6 +29,7 @@ struct DigiShared {
   uint32_t textCount;
   uint8_t *water;  // ring of rows of DIGI_WATER_COLS / 2 bytes, the even column low; nullptr while not allocated
   uint32_t waterCount;
+  int8_t slotPhase;  // rows y (0: newest) with y % DIGI_SLOT_ROWS == slotPhase start a slot; -1: no slots
   uint32_t generation;  // of this run and of CLEAR: what the display holds is stale when it changes
 };
 extern DigiShared g_digi;

@@ -249,7 +249,7 @@ inline void calibrationTarget(int step, int &x, int &y) {
 
 // DIGI and CW screens: a line of readouts, the waterfall and its axis, the decode list under its column headings or the
 // CW text, and the soft keys
-const int DIGI_WATER_Y = 19, DIGI_HEAD_Y = 73, DIGI_LIST_Y = 87, DIGI_ROW_H = 10, DIGI_KEYS_H = 32;
+const int DIGI_WATER_Y = 19, DIGI_HEAD_Y = 81, DIGI_LIST_Y = 95, DIGI_ROW_H = 10, DIGI_KEYS_H = 32;
 inline int digiListRows(bool vertical) { return ((vertical ? 320 : 240) - DIGI_KEYS_H - DIGI_LIST_Y) / DIGI_ROW_H; }
 inline UiRect digiListZone(bool vertical) {
   return {0, DIGI_LIST_Y, int16_t(vertical ? 240 : 320), int16_t(digiListRows(vertical) * DIGI_ROW_H)};

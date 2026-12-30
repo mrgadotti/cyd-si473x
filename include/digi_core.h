@@ -39,6 +39,13 @@ void digiWaterfallRow(const uint8_t *magnitudes, int count, float &floor, uint8_
 // One waterfall row over the whole axis from count values that cover 0 to spanHz: blank above spanHz
 void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, float &floor, uint8_t (&out)[DIGI_WATER_COLS]);
 
+// Rows of equal time for the FT waterfall, however many audio frames fall into each
+struct DigiRowClock {
+  int64_t row = -1;  // the one being gathered
+  // For a frame of row `at`: the rows that are over, at most limit. The first is the gathered one, any other had no audio
+  int advance(int64_t at, int limit);
+};
+
 // The view of the decode list: the decode (counted from 1) in its bottom row, 0 while it follows the newest, moved by
 // rows (positive: back in time). count decodes so far, the last history of them kept, visible of them in view.
 uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t visible, int rows);

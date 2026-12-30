@@ -297,7 +297,7 @@ On the right the top line shows the UTC time (DEMO in demo mode) and the state: 
 SYNC (reading the time over Wi-Fi), NO CLOCK, NO MEM (not enough RAM) or NO AUDIO.
 
 The list has the columns UTC (of the slot), dB (SNR in 2500 Hz, estimated), DT (time offset, s), Freq (audio, Hz) and
-Message, newest at the bottom: 12 rows in landscape, 20 in portrait. A thin line separates the messages of one slot from
+Message, newest at the bottom: 11 rows in landscape, 19 in portrait. A thin line separates the messages of one slot from
 those of the next. A message too long for its column is cut off. The last 100 decodes are kept: drag the list (down goes
 back in time) or turn the encoder with TUNE dark (counter-clockwise goes back). While scrolled back, new decodes do not
 move the view and "+N new" counts them beside the headings; drag or turn to the end to follow again.
@@ -307,10 +307,15 @@ bandwidth selected for the mode when the screen is opened: 2.2 kHz paints 0 to 2
 4 kHz paint the whole axis, 0.5 kHz only the first 500 Hz. In SSB, the mode of these screens, the chip offers 0.5, 1.0,
 1.2, 2.2, 3.0 and 4.0 kHz (FILTER key of the main page); the screens do not change it.
 
+The waterfall is 50 rows high, newest on top. On DIGI a row is 0.6 s on FT8 and 0.3 s on FT4, so two whole slots are in
+view (30 s and 15 s); each row holds the peaks of the audio in that time. Short white ticks at both edges mark where a
+slot begins, when the slots are known (clock set, or demo mode). Time in which no audio was read, such as during a long
+decode, is left blank. The CW waterfall scrolls faster, one row every 85 ms.
+
 **What to expect.** To fit the RAM, the audio grid has one row per symbol and one bin per tone spacing (no
 oversampling). On the 31 recordings of ft8_lib's tests, with the 3 kHz span, the host test decodes 145 of 362 messages:
 strong and medium signals, not weak ones. A decode takes a moment at the end of each slot and the waterfall stops for
-that time. Callsigns sent as hashes show as `<...>`.
+that time, then shows it as blank rows. Callsigns sent as hashes show as `<...>`.
 
 **CW** has the same layout: the line at the top (CW, the frequency, a dot that blinks with the tone, the decoded audio
 tone and the speed), the waterfall, the text, and the keys. It listens to one audio tone, 700 Hz at first (the CW offset

@@ -165,6 +165,21 @@ static void testViewEnd() {
   assert(digiViewEnd(47, 500, 100, 14, -1) == 415);  // and one step forward from there moves at once
 }
 
+// Frames as the board makes them, one a symbol, with 2 s lost to a decode: every row is slotUs / 25 long
+static void testRowClock() {
+  for (bool isFt4 : {false, true}) {
+    int64_t slotUs = isFt4 ? 7500000 : 15000000, rowUs = slotUs / 25, blockUs = isFt4 ? 48000 : 160000;
+    DigiRowClock clock;
+    int rows = 0;
+    for (int64_t at = blockUs; at <= 4 * slotUs; at += blockUs) {
+      if (at > slotUs && at < slotUs + 2000000) continue;
+      rows += clock.advance((at - blockUs / 2) / rowUs, 50);
+    }
+    assert(rows == 99);  // 4 slots, the last row still open
+    assert(clock.advance(clock.row + 1000, 50) == 50 && clock.advance(0, 50) == 0);
+  }
+}
+
 // The tone moves: a signal at 1500 Hz is read only once the decoder listens there
 static void testCwTone() {
   assert(cwToneClamp(100, 3000) == 200 && cwToneClamp(5000, 3000) == 2800 && cwToneClamp(700, 500) == 450);
@@ -188,6 +203,7 @@ static void testCwTone() {
 int main(int argc, char **argv) {
   if (argc == 1) {
     testViewEnd();
+    testRowClock();
     testDemoSlots(false);
     testDemoSlots(true);
     testSpans();

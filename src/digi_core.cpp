@@ -104,6 +104,12 @@ void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, floa
   memset(out + width, 0, DIGI_WATER_COLS - width);
 }
 
+int DigiRowClock::advance(int64_t at, int limit) {
+  int64_t over = row < 0 ? 0 : at - row;
+  row = at;
+  return over < 0 ? 0 : over > limit ? limit : int(over);  // negative: the time was set back
+}
+
 uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t visible, int rows) {
   int64_t oldest = int64_t(count) - (count < history ? count : history) + visible;  // the furthest back
   int64_t next = int64_t(end ? end : count) - (end && end < oldest ? end - oldest : 0) - rows;

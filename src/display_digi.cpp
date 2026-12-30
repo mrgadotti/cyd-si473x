@@ -233,6 +233,9 @@ void digiScreenPushWaterfall(const UiState &s, bool isRepainted) {
         int column = x * DIGI_WATER_COLS / width;
         line[x] = PALETTE[row ? row[column / 2] >> (column & 1) * 4 & 15 : 0];
       }
+      // ticks at both edges: the first row of a slot
+      if (s.screen != SCREEN_CW && g_digi.slotPhase >= 0 && row && y % DIGI_SLOT_ROWS == g_digi.slotPhase)
+        for (int x = 0; x < 6; x++) line[x] = line[width - 1 - x] = 0xFFFF;
       // the red mark: where a CW signal belongs
       if (s.screen == SCREEN_CW && (y < 6 || y >= DIGI_WATER_ROWS - 6)) {
         int mark = s.cwToneHz * width / DIGI_SPAN_MAX_HZ;
