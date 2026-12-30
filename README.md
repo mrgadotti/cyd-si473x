@@ -51,6 +51,9 @@ Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs
     pio run -e original-uitest       # its test build
     pio device monitor               # 115200 baud
 
+With GNU make, `make` lists the shortcuts: `make all`, `make <env>`, `make upload ENV=<env> PORT=<port>`, `make doc` (manual
+PDFs) and `make erase ENV=<env> PORT=<port>`, which deletes everything on the board.
+
 The environments, and the radio RESET pin of each, are in [docs/INSTALL.md](docs/INSTALL.md#environments).
 
 ## Documentation

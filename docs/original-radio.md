@@ -24,7 +24,7 @@ sketch:
   until the RTC watchdog clears the pin and it boots. Wait that long before sending serial commands.
 - The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept.
 - For the same reason flashing fails ("MD5 of file does not match") unless the flash is forced to 3.3 V first.
-  `pio run -e original -t upload --upload-port PORT` does that (`tools/flash_3v3.py`, a volatile register, no eFuse). Run esptool by hand
+  `pio run -e original -t upload --upload-port PORT` does that, and so does `-t erase` (`tools/flash_3v3.py`, a volatile register, no eFuse). Run esptool by hand
   the same way, for a backup before the first upload and to restore it:
 
       esptool --chip esp32 --port PORT --no-stub --after no-reset write-mem 0x3ff48074 0x82e00000

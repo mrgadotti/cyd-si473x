@@ -10,6 +10,8 @@ and lists what breaks when ignored.
   `original` (`BOARD_ORIGINAL`, the hardware of the V4.05 sketch, not a CYD) and `original-uitest` (`original` plus
   `UI_TEST`).
 - Build: `pio run -e cyd`.
+- `Makefile`: wrapper for Linux and Windows (`make help`): build, upload, erase, clean, `make doc` (manual PDFs). Keep
+  its recipes free of shell-specific commands. `make erase` deletes the whole flash: never run it in a test.
 - Upload: always pass the port, for every environment: `pio run -e cyd -t upload --upload-port PORT`.
 - Serial monitor: `pio device monitor`, 115200 baud. Opening the serial port can reboot the board. Do not open it while
   another session uses the board. `tools/uitest.py` clears DTR before it opens the port, for the same reason.
