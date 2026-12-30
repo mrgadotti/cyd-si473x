@@ -196,7 +196,7 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
   else if (isCw) snprintf(status, sizeof(status), "%u Hz %s", s.cwToneHz, shortStatus(s.digiStatus));
   else snprintf(status, sizeof(status), "%s %s", s.isDigiDemo ? "DEMO" : s.utcClock, shortStatus(s.digiStatus));
   uiSetText(w.status, status);
-  if (w.led) uiSetBg(w.led, s.cwKey ? 0xFFE0 : UI_DIVIDER);
+  if (w.led) uiSetBg(w.led, s.cwKey ? UI_CW_LED : UI_DIVIDER);
 
   digiLock();
   uint32_t count = isCw ? g_digi.textCount : g_digi.decodeCount;

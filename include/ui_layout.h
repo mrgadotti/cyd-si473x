@@ -203,7 +203,12 @@ inline constexpr ButtonDef buttons[] = {
   {1,   LAYOUT_CONFIRM,     "YES",     20,  100,   60,  100},
   {0,   LAYOUT_CONFIRM,     "NO",     140,  100,  180,  100},
 
-  {0,   LAYOUT_WIFI,        "CLOSE",   80,  174,  120,  174}
+  {0,   LAYOUT_WIFI,        "CLOSE",   80,  174,  120,  174},
+
+  // ids are UiTheme (include/ui_theme.h); the grid of the WIDTH window
+  {0,   LAYOUT_THEME,       "YAESU",   20,  100,   20,   94},
+  {1,   LAYOUT_THEME,       "ICOM",   140,  100,  120,   94},
+  {2,   LAYOUT_THEME,       "LIGHT",   20,  150,  220,   94}
 };
 const int LAST_BUTTON_INDEX = (sizeof buttons / sizeof(ButtonDef)) - 1;
 

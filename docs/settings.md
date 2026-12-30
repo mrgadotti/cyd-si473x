@@ -34,7 +34,7 @@ band or mode applies when you enter it. `DEF` leaves the firmware's usual value.
 | Page | Options |
 |------|---------|
 | 1 | FM start 64 MHz, Seek AM 1 kHz, CB channels |
-| 2 USAGE | RDS only FM button, Memory in preset, Theme (YAESU or ICOM), UTC offset (-12 to +14, default -3) |
+| 2 USAGE | RDS only FM button, Memory in preset, Theme (YAESU, ICOM or LIGHT), UTC offset (-12 to +14, default -3) |
 | 3 | Screen saver, Display light off, Saver time in min, Vertical screen |
 | 4 | Minimum span, Maximum span, Auto span, Scope accuracy |
 | 5 | Calibrate touch, Battery show, Beeper On, Dimmer disabled |

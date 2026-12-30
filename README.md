@@ -32,7 +32,7 @@ Captured from the board in demo mode (no Si473x connected, simulated signal). Th
 - Two VFOs and a band stack (see [VFOs](docs/user-interface.md#vfos)), and [CB channels](docs/user-interface.md#cb-channels).
 - A [NEW screen](docs/user-interface.md#new-screen) with a needle S-meter, both VFOs and function keys, an [RSSI screen](docs/rssi-and-fm.md#rssi-screen)
   with a signal graph, and an [FM screen](docs/rssi-and-fm.md#fm-screen) that shows the RDS data of the station.
-- Interface drawn with LVGL 9, in the YAESU or ICOM colours ([Theme](docs/user-interface.md#theme)).
+- Interface drawn with LVGL 9, in the YAESU, ICOM or LIGHT colours ([Theme](docs/user-interface.md#theme)).
 - Adjust popups for volume, squelch, attenuator and dimmer, and framed dialogs in the FT-710 style ([Popups](docs/user-interface.md#popups-and-dialogs)).
 - Portrait or landscape screen, screen saver, battery readout, beeper.
 - Optional Wi-Fi, set up on the radio with a status window, and a [web page](docs/web-page.md#web-page): control, memory editor, backup

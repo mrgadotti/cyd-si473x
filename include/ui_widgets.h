@@ -66,7 +66,8 @@ UiKeyWidget uiKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTwoLine);
 void uiSetKey(UiKeyWidget &key, const char *label, const char *value, UiKeyState state);
 // Light key of lists and keypad; isTab: flat dark key of the windows below
 UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTab = false);
-void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected);
+// font nullptr: the large one, or the key one for a label too wide for it
+void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected, const lv_font_t *font = nullptr);
 
 lv_obj_t *uiTitleBar(lv_obj_t *parent, int x, int y, int w, int h, const char *title);  // returns the label
 

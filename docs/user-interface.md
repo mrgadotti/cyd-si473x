@@ -89,9 +89,10 @@ bar, and the NEW and RSSI screens as a needle on the same scale. The scale has S
 
 ## Theme
 
-SETUP > USAGE **Theme** switches the colours of every screen and dialog between YAESU (the default) and ICOM (the
-colours of the Icom IC-7300). It applies at once. The web page has its own dark and light theme, set by its Theme button;
-it does not follow the radio.
+SETUP > USAGE **Theme** opens a window with the themes, the current one marked: YAESU (the default), ICOM (the colours
+of the Icom IC-7300) and LIGHT (the ICOM colours on a white background). A tap chooses one, which applies and is saved at
+once; a tap on the header above the window closes it without a change. The waterfall of DIGI and CW stays dark in every
+theme. The web page has its own dark and light theme, set by its Theme button; it does not follow the radio.
 
 ## Popups and dialogs
 

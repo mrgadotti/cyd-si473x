@@ -29,6 +29,7 @@ and lists what breaks when ignored.
   - Old EEPROM import (include/legacy_eeprom.h): `g++ -Wall -I include tools/test_legacy_eeprom.cpp -o /tmp/tl && /tmp/tl`.
   - Battery math (include/battery.h): `g++ -Wall -I include tools/test_battery.cpp -o /tmp/tb && /tmp/tb`.
   - RDS decoder (include/rds.h): `g++ -Wall -I include tools/test_rds.cpp -o /tmp/trds && /tmp/trds`.
+  - Theme contrast (include/ui_theme.h): `g++ -Wall -I include tools/test_theme.cpp -o /tmp/tth && /tmp/tth`.
 - Do not claim a test passed unless you ran it and read its output.
 - `platformio.ini` must not let the SI4735 library's `patch_full.h` win: src/radio.cpp includes ours by relative path.
 
@@ -91,7 +92,8 @@ The file table is in docs/development.md ("Source layout"). In short:
   src/display_rssi.cpp, src/ui_widgets.cpp, src/ui_fonts.cpp), on the display task. It reads no hardware and no `g_`
   state, except the scope arrays copied under `g_scanMux` in display.cpp. Everything it shows comes from `UiState`.
 - **Colours:** only the `UI_` names of include/ui_theme.h, which read the theme in use (`g_palette`): evaluate them on the
-  display task, never in a static initialiser. A new colour needs a value in every palette (YAESU and ICOM).
+  display task, never in a static initialiser. A new colour needs a value in every palette (YAESU, ICOM and LIGHT); tools/test_theme.cpp checks the
+  contrast of LIGHT. Text on a filled badge or key is `UI_ON_FILL`, not `UI_WHITE` (the foreground, dark in LIGHT).
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
   The exceptions are the CW text and the keyboard (core 1 forwards the touch to an LVGL

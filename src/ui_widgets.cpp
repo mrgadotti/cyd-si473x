@@ -144,7 +144,7 @@ void uiWidgetsInit() {
   lv_style_set_border_color(&popStyle, uiColor(UI_POP_EDGE));
   lv_style_set_border_width(&popStyle, 1);
   setGradient(popSelectedStyle, UI_POP_SEL, UI_POP_SEL);
-  lv_style_set_text_color(&popSelectedStyle, uiColor(UI_WHITE));
+  lv_style_set_text_color(&popSelectedStyle, uiColor(UI_ON_FILL));
   lv_style_set_border_color(&popSelectedStyle, uiColor(UI_POP_SEL_EDGE));
   lv_style_set_border_width(&popSelectedStyle, 2);
   setGradient(tabStyle, UI_KEY_MID, UI_KEY_MID);
@@ -204,7 +204,7 @@ lv_obj_t *uiLabel(lv_obj_t *parent, const lv_font_t &font, uint16_t color, int x
 }
 
 lv_obj_t *uiBadge(lv_obj_t *parent, int x, int y, int w, int h, uint16_t background) {
-  lv_obj_t *label = uiLabel(parent, uiFontSmall, UI_WHITE, x, 0, w, UI_CENTER);
+  lv_obj_t *label = uiLabel(parent, uiFontSmall, UI_ON_FILL, x, 0, w, UI_CENTER);
   int ascent = uiFontSmall.line_height - uiFontSmall.base_line;
   lv_obj_set_pos(label, x, y);
   lv_obj_set_size(label, w, h);
@@ -282,9 +282,9 @@ UiKeyWidget uiPopKey(lv_obj_t *parent, int x, int y, int w, int h, bool isTab) {
   return {button, label, nullptr};
 }
 
-void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected) {
+void uiSetPopKey(UiKeyWidget &key, const char *label, bool selected, const lv_font_t *font) {
   lv_obj_set_state(key.button, LV_STATE_CHECKED, selected);
-  const lv_font_t *font = uiTextWidth(label, uiFontLarge) > lv_obj_get_style_width(key.button, LV_PART_MAIN) - 8 ? &uiFontKey : &uiFontLarge;
+  if (!font) font = uiTextWidth(label, uiFontLarge) > lv_obj_get_style_width(key.button, LV_PART_MAIN) - 8 ? &uiFontKey : &uiFontLarge;
   if (lv_obj_get_style_text_font(key.caption, LV_PART_MAIN) != font) lv_obj_set_style_text_font(key.caption, font, 0);
   uiSetText(key.caption, label);
 }

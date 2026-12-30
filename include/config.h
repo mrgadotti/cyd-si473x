@@ -76,6 +76,7 @@ inline bool isEncoderPressed() {
 
 #define UTC_OFFSET_DEFAULT  -3 // hours: Brazil
 #define LAYOUT_WIFI  20 // the Wi-Fi status window
+#define LAYOUT_THEME 23 // the theme choice window
 
 #define FM_BAND_TYPE 0
 #define MW_BAND_TYPE 1
