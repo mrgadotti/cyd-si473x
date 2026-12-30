@@ -288,6 +288,9 @@ DigiStatus runFt(Audio &audio) {
       for (int i = 0; i < monitor.wf.num_bins; i++) held[i] = max(held[i], magnitudes[i]);
       if (!isCapturing || monitor.wf.num_blocks < captureBlocks) continue;
       status = DIGI_DECODING;
+#ifdef BOARD_ORIGINAL
+      g_sampledSwitch = 4095;  // nothing samples the switch during the decode: it must not stay pressed
+#endif
       uint32_t startMs = millis();
       int count = digiDecode(monitor, *reinterpret_cast<DigiDecode(*)[DIGI_MAX_DECODES]>(decodes));
 #ifdef UI_TEST
