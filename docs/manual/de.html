@@ -27,7 +27,7 @@
 (LW, MW, KW, CB und die übrigen Bänder), FM sowie SSB (LSB, USB) und CW im Chip ab. Der Bildschirm wird mit LVGL gezeichnet
 und per Touch sowie mit einem Drehgeber mit Drucktaste bedient.</p>
 
-<p>Dieses Handbuch beschreibt den Zweig <code>main</code> des Projekts. Wo ein Bildschirm eine Taste zeigt, ist der
+<p>Dieses Handbuch beschreibt den Zweig <code>digi</code> des Projekts: den Zweig main mit den Bildschirmen DIGI (FT8 und FT4) und CW-Dekodierer. Wo ein Bildschirm eine Taste zeigt, ist der
 Tastenname genau so geschrieben, wie er auf dem Bildschirm steht, in Großbuchstaben, zum Beispiel
 <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span> oder <span class="keys">A=B</span>. Tastennamen werden
 nicht übersetzt.</p>
@@ -57,7 +57,7 @@ Kopien des Bildschirms der Platine, sie zeigen also die Farben des gerade verwen
   <li>Abstimmung</li>
   <li>Betriebsarten, Filter, AGC, Dämpfung, BFO und Rauschsperre</li>
   <li>VFOs, CB-Kanäle und Speicher</li>
-  <li>Bildschirme NEW, RSSI, FM RDS und Spektrum</li>
+  <li>Bildschirme NEW, RSSI, FM RDS, DIGI, CW und Spektrum</li>
   <li>LOCK und SLEEP</li>
   <li>SETUP</li>
   <li>WLAN, Webseite und Sicherungen</li>
@@ -309,15 +309,15 @@ PRESETS, den eingebauten Senderlisten. Die Tasten für Name, Speichern und Lösc
   ersetzen NAME und BACK. Dieses Foto wurde abgebrochen, es wurde nichts gespeichert.</figcaption></figure>
 </div>
 
-<h1>7. Bildschirme NEW, RSSI, FM RDS und Spektrum</h1>
+<h1>7. Bildschirme NEW, RSSI, FM RDS, DIGI, CW und Spektrum</h1>
 
 <h2>Die dritte Tastenseite</h2>
 <p>Die Taste <span class="keys">NEXT</span> auf der zweiten Seite öffnet die dritte. Sie enthält <span class="keys">NEW</span>,
-<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">RSSI</span>, <span class="keys">DIGI</span>, <span class="keys">CW</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
 <span class="keys">FM RDS</span> und <span class="keys">BACK</span>. <span class="keys">BACK</span> führt zurück zum
 Hauptbildschirm. <span class="keys">FM RDS</span> ist ausgegraut und hat keine Wirkung, wenn das Band nicht FM ist.</p>
 
-<figure><img src="img/key-page-3.png" alt="Dritte Tastenseite" style="width:210px"><figcaption>Die dritte Tastenseite bei SSB: FM RDS ist ausgegraut.</figcaption></figure>
+<figure><img src="img/key-page-3.png" alt="Dritte Tastenseite" style="width:210px"><figcaption>Die dritte Tastenseite bei SSB, mit DIGI und CW. FM RDS ist ausgegraut.</figcaption></figure>
 
 <h2>Die zweite Tastenseite</h2>
 <p>Die zweite Seite enthält <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
@@ -391,6 +391,49 @@ Daten werden gelöscht, wenn sich Frequenz oder Band ändern.</p>
   <figure><img src="img/fm-rds-off-landscape.png" alt="FM-RDS-Bildschirm mit RDS aus"><figcaption>FM-RDS-Bildschirm mit RDS OFF.</figcaption></figure>
   <figure><img class="p" src="img/fm-rds-portrait.png" alt="FM-RDS-Bildschirm im Hochformat"><figcaption>FM-RDS-Bildschirm, Hochformat.</figcaption></figure>
 </div>
+
+<h2>Bildschirm DIGI (FT8 und FT4)</h2>
+<p>Die Taste <span class="keys">DIGI</span> auf der dritten Seite öffnet den Bildschirm DIGI. Er dekodiert FT8 oder FT4 aus dem Empfängerton, den die Platine am GPIO35 abtastet (siehe unten <i>Audioeingang</i>). Stimmen Sie das Radio vorher ein, in USB, zum Beispiel auf 14,074 MHz für FT8. Der Bildschirm ändert die Betriebsart nicht, und die Platine empfängt nur.</p>
+<p>Von oben nach unten: eine Zeile mit der Betriebsart, der Frequenz der Abstimmung und dem Zustand; der Wasserfall mit einer Achse von 0 bis 3000 Hz; die Liste der Dekodierungen; und die Tasten.</p>
+
+<div class="grid">
+  <figure><img src="img/digi-ft8.png" alt="Bildschirm DIGI in FT8, Demomodus"><figcaption>DIGI in FT8, im Demomodus aufgenommen: die Nachrichten sind simuliert.</figcaption></figure>
+  <figure><img src="img/digi-ft4.png" alt="Bildschirm DIGI in FT4, Demomodus"><figcaption>DIGI in FT4, im Demomodus aufgenommen.</figcaption></figure>
+</div>
+
+<table>
+  <tr><th>Taste</th><th>Wirkung</th></tr>
+  <tr><td><span class="keys">FT8/FT4</span></td><td>Wechselt zwischen FT8 und FT4 und leert die Liste.</td></tr>
+  <tr><td><span class="keys">TUNE</span></td><td>Leuchtet: der Drehgeber stimmt ab. Dunkel: der Drehgeber blättert in der Liste.</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Leert die Liste.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Kehrt zur dritten Tastenseite zurück und gibt den Speicher des Dekodierers frei.</td></tr>
+</table>
+
+<p>Die oberste Zeile zeigt die UTC-Zeit, im Demomodus DEMO, und den Zustand: WAIT (wartet auf den nächsten Zeitabschnitt), RX (empfängt), DECODE (dekodiert), SYNC (liest die Zeit über WLAN), NO CLOCK (noch keine Zeit), NO MEM (zu wenig Speicher) oder NO AUDIO (keine Abtastwerte vom Eingang).</p>
+<p>Die Liste hat die Spalten UTC (des Zeitabschnitts), dB (geschätztes Signal-Rausch-Verhältnis), DT (Zeitversatz in Sekunden), Freq (Audiofrequenz in Hz) und Message (Nachricht), die neueste unten. Sie zeigt 11 Zeilen quer und 19 hochkant und behält die letzten 100 Dekodierungen. Ziehen Sie die Liste nach unten oder drehen Sie den Drehgeber bei dunklem TUNE, um in der Zeit zurückzugehen. Solange Sie zurückgeblättert sind, verschieben neue Dekodierungen die Liste nicht, und "+N new" zählt sie. Ziehen oder drehen Sie bis zum Ende, um wieder mitzulaufen.</p>
+<p>Der Wasserfall hat 50 Zeilen, die neueste oben. Eine Zeile dauert 0,6 s bei FT8 und 0,3 s bei FT4, daher sind zwei ganze Zeitabschnitte sichtbar. Er wird bis zur Audiobandbreite gemalt, die für die Betriebsart gewählt ist (Taste WIDTH des Hauptbildschirms): 2,2 kHz malt 0 bis 2200 Hz, der Rest bleibt leer. Kurze weiße Striche an den Rändern zeigen, wo ein Zeitabschnitt beginnt, wenn die Zeit bekannt ist. Das Dekodieren braucht am Ende jedes Abschnitts einen Moment; der Wasserfall hält dann an und zeigt in dieser Zeit leere Zeilen.</p>
+<p><b>Was zu erwarten ist.</b> Das Raster hat keine Überabtastung, damit es in den RAM passt. Auf den 22 Testaufnahmen von ft8_lib, zu denen die erwarteten Nachrichten vorliegen (Host-Test <code>tools/test_digi.cpp</code>), dekodiert es 145 von 362 Nachrichten: starke und mittlere Signale, keine schwachen. Rufzeichen, die als Hash gesendet werden, erscheinen als <code>&lt;...&gt;</code>. Das Dekodieren echter Signale auf der Platine wurde noch nicht getestet.</p>
+
+<h2>Bildschirm CW</h2>
+<p>Die Taste <span class="keys">CW</span> auf der dritten Seite öffnet den CW-Dekodierer. Er hört einen Ton, zuerst 700 Hz, der im Wasserfall rot markiert ist. Stimmen Sie ab, bis das Signal auf der Markierung liegt, oder verschieben Sie die Markierung mit TONE auf das Signal. Die oberste Zeile zeigt CW, die Frequenz der Abstimmung, einen Punkt, der im Takt des Tons blinkt, den Ton in Hz und die Geschwindigkeit in WPM (5 bis 60; sie folgt dem Signal von selbst). Der Text steht unter dem Wasserfall, und ein Ziehen darauf blättert ihn.</p>
+
+<figure><img src="img/cw-screen.png" alt="Bildschirm CW-Dekodierer, Demomodus"><figcaption>CW-Dekodierer, im Demomodus aufgenommen: der Morse-Text ist simuliert.</figcaption></figure>
+
+<table>
+  <tr><th>Taste</th><th>Wirkung</th></tr>
+  <tr><td><span class="keys">SCROLL</span></td><td>Leuchtet: der Drehgeber blättert den Text.</td></tr>
+  <tr><td><span class="keys">TONE</span></td><td>Leuchtet: der Drehgeber verschiebt den Ton, 10 Hz pro Raste, zwischen 200 Hz und 2800 Hz (weniger innerhalb der Filterbandbreite).</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Leert den Text.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Kehrt zur dritten Tastenseite zurück und gibt den Speicher des Dekodierers frei.</td></tr>
+</table>
+<p>Bei dunklen SCROLL und TONE stimmt der Drehgeber ab. Der Ton bleibt bis zum Ausschalten des Radios erhalten.</p>
+
+<h2>WLAN und Uhrzeit bei DIGI oder CW</h2>
+<p>Die Dekodierer brauchen fast den ganzen RAM, den WLAN und Webserver nutzen. Solange DIGI oder CW offen ist, ist das WLAN aus und die Webseite nicht erreichbar. BACK schaltet das WLAN wieder ein, wenn es vorher an war. Die Einstellung in SETUP Seite 10 ändert sich nicht.</p>
+<p>FT8- und FT4-Zeitabschnitte beginnen auf UTC-Viertelstunden, daher braucht das Live-Dekodieren die Zeit. Sie kommt per NTP über das WLAN: schalten Sie das WLAN vorher ein und speichern Sie ein Netz. Ist ein Netz gespeichert und fehlt die Zeit, wenn DIGI öffnet, wartet das Radio bis zu 20 Sekunden darauf, bevor es das WLAN abschaltet. Die Zeit bleibt bis zum Ausschalten erhalten. Ohne sie zeigt DIGI den Zustand NO CLOCK: verlassen Sie den Bildschirm, prüfen Sie das WLAN und öffnen Sie ihn erneut. CW braucht keine Uhr.</p>
+
+<h2>Audioeingang (GPIO35)</h2>
+<p>DIGI und CW hören auf GPIO35, Steckverbinder P3. Auf dem CYD ist dieser Pin auch die Batteriemessung, daher schließen Sie entweder den Batterieteiler oder das Audio an, nicht beides. Mit angeschlossenem Audio lassen Sie <i>Battery show</i> (SETUP Seite 5) aus, das ist die Voreinstellung. Die Schaltung zwischen Empfänger und Pin ist im Haupt-README beschrieben ("Audio input"). Sie ist ein Entwurf, der mit einem Radio noch nicht aufgebaut oder getestet wurde.</p>
 
 <h2>Bandspektrum</h2>
 <p><span class="keys">SCOPE</span> auf der zweiten Seite öffnet das Bandspektrum: ein Durchlauf des Bandes um die Frequenz, mit
@@ -557,7 +600,7 @@ ist dann unter <code>http://&lt;Name&gt;.local</code> erreichbar. Der Zugangspun
 <h2>Uhrzeit</h2>
 <p>Sobald das Radio einem Netz beigetreten ist, liest es die Uhrzeit aus dem Internet (NTP) und zeigt eine Uhr auf den
 Hauptbildschirmen an, mit dem UTC-Versatz von SETUP Seite 2 (Standard -3). Die Uhr bleibt auch nach dem Ausschalten des WLAN bis
-zum Ausschalten des Radios. Ohne synchronisierte Zeit gibt es keine Uhr.</p>
+zum Ausschalten des Radios. Ohne synchronisierte Zeit gibt es keine Uhr. Der Bildschirm DIGI braucht sie (Abschnitt 7).</p>
 
 <h2>Wiederverbindung</h2>
 <p>Kann das gespeicherte Netz nicht innerhalb von 15 s erreicht werden oder fällt es 30 s lang aus, öffnet das Radio den
@@ -632,6 +675,8 @@ README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschi
   <tr><td>WLAN und Stromversorgung</td><td>Praxishinweis: Das WLAN kann die Platine bei einer schwachen USB-Versorgung neu starten. Verwenden Sie einen USB-Anschluss oder ein Netzteil, das bei eingeschaltetem WLAN genug Strom liefert. (Dies ist ein Hinweis des Betreuers; der Quellcode enthält dafür keinen Code.)</td></tr>
   <tr><td>Neustart</td><td>Nach einem Reset bei laufender Firmware kann die Reset-Leitung des Radios noch auf hohem Pegel liegen. Die Platine kann dann etwa 9 s neu starten, bevor sie hochfährt. Warten Sie diese Zeit, bevor Sie Befehle über die serielle Schnittstelle senden.</td></tr>
   <tr><td>Flashen</td><td>Das Flashen kann mit "MD5 of file does not match" fehlschlagen. <code>pio run -e original -t upload</code> erzwingt vorher 3,3 V am Flash. Sichern Sie den Flash vor dem ersten Upload.</td></tr>
+  <tr><td>Audioeingang</td><td>GPIO35 ist der Audioeingang von DIGI und CW, über eine neue Schaltung. Auf diesem Radio nicht getestet.</td></tr>
+
 </table>
 
 <h1>12. Fehlerbehebung</h1>
@@ -649,6 +694,11 @@ README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschi
   <tr><td>Kein RDS-Name, oder er dauert lange.</td><td>Schwache Signale und laufende Sender brauchen Zeit (Abschnitt 7). Prüfen Sie, ob die Taste RDS auf der zweiten Seite auf ON steht.</td></tr>
   <tr><td>Rauschen auf LW, MW oder KW.</td><td>Das WLAN fügt schwachen Signalen Rauschen hinzu. Schalten Sie es auf SETUP Seite 10 aus.</td></tr>
   <tr><td>Der Bildschirm ist schwarz oder die Farben stimmen nicht.</td><td>Die Firmware ist für das ILI9341-Display. Ein CYD mit ST7789-Display wird nicht unterstützt.</td></tr>
+  <tr><td>DIGI zeigt NO CLOCK oder bleibt bei SYNC.</td><td>FT8 und FT4 brauchen die Zeit über WLAN. Schalten Sie das WLAN in SETUP Seite 10 mit einem gespeicherten Netz mit Internetzugang ein und öffnen Sie DIGI erneut.</td></tr>
+  <tr><td>DIGI zeigt NO AUDIO.</td><td>Der Dekodierer bekommt keine Abtastwerte von GPIO35. Prüfen Sie die Schaltung und die Verkabelung (Abschnitt 7, Audioeingang).</td></tr>
+  <tr><td>DIGI oder CW zeigt NO MEM.</td><td>Es ist nicht genug RAM frei. Verlassen Sie den Bildschirm und öffnen Sie ihn erneut.</td></tr>
+  <tr><td>Die Webseite ist bei offenem DIGI oder CW nicht erreichbar.</td><td>Erwartet: Das WLAN ist bei diesen Bildschirmen aus. BACK schaltet es wieder ein.</td></tr>
+
 </table>
 
 <h1>13. Danksagungen und Lizenz</h1>
@@ -664,9 +714,12 @@ README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschi
   <li>SSB-Patch, angepasst aus dem Patch von Vadim Afonkin. Der Patch ist nicht Teil der Bibliothek, und der Autor der Bibliothek rät von kommerzieller Nutzung ab.</li>
   <li>Schriften Lato (Lukasz Dziedzic) und Noto Sans (Google), beide unter der SIL Open Font License 1.1.</li>
   <li><b>CYD-Anpassung, LVGL-Oberfläche und Webseite: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+  <li><b>ft8_lib</b> von Karlis Goba, MIT, mit KISS FFT von Mark Borgerding, BSD-3-Clause (<code>lib/ft8_lib</code>).</li>
+  <li><b>esp32-fft</b> von Robin Scheibler, MIT (der CW-Wasserfall).</li>
+  <li><b>WB7FHC's Morse Code Decoder</b> v1.1, von Budd Churchward, MIT: Zeitablauf und Morse-Tabelle der CW.</li>
 </ul>
 
-<p class="credit">QEX Team MOD. Dieses Handbuch beschreibt die Firmware des Zweigs main von cyd-si473x.</p>
+<p class="credit">QEX Team MOD. Dieses Handbuch beschreibt die Firmware des Zweigs digi von cyd-si473x.</p>
 
 </body>
 </html>

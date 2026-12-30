@@ -27,7 +27,7 @@
 (OL, MW, OC, CB e as outras faixas), FM, e SSB (LSB, USB) e CW no próprio chip. A tela é desenhada com LVGL e é operada por
 toque e por um encoder rotativo com chave de pressão.</p>
 
-<p>Este manual descreve o ramo <code>main</code> do projeto. Quando uma tela mostra uma tecla, o nome dela aparece exatamente
+<p>Este manual descreve o ramo <code>digi</code> do projeto: o ramo main mais as telas de decodificação DIGI (FT8 e FT4) e CW. Quando uma tela mostra uma tecla, o nome dela aparece exatamente
 como na tela, em maiúsculas, por exemplo <span class="keys">NEXT</span>, <span class="keys">UP &gt;&gt;</span> ou
 <span class="keys">A=B</span>. Os nomes das teclas não são traduzidos.</p>
 
@@ -56,7 +56,7 @@ tal. São cópias da tela da placa, por isso mostram as cores do tema em uso.</p
   <li>Sintonia</li>
   <li>Modos, filtros, AGC, atenuador, BFO e silenciador</li>
   <li>VFOs, canais CB e memórias</li>
-  <li>Telas NEW, RSSI, FM RDS e varredura</li>
+  <li>Telas NEW, RSSI, FM RDS, DIGI, CW e varredura</li>
   <li>LOCK e SLEEP</li>
   <li>SETUP</li>
   <li>Wi-Fi, página web e cópias de segurança</li>
@@ -302,15 +302,15 @@ de estações de fábrica. As teclas de nome, gravação e apagar funcionam só 
   substituem NAME e BACK. Esta captura foi cancelada, nada foi gravado.</figcaption></figure>
 </div>
 
-<h1>7. Telas NEW, RSSI, FM RDS e varredura</h1>
+<h1>7. Telas NEW, RSSI, FM RDS, DIGI, CW e varredura</h1>
 
 <h2>A terceira página de teclas</h2>
 <p>A tecla <span class="keys">NEXT</span> da segunda página abre a terceira. Ela tem <span class="keys">NEW</span>,
-<span class="keys">RSSI</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
+<span class="keys">RSSI</span>, <span class="keys">DIGI</span>, <span class="keys">CW</span>, <span class="keys">SLEEP</span>, <span class="keys">A/B</span>, <span class="keys">A=B</span>,
 <span class="keys">FM RDS</span> e <span class="keys">BACK</span>. <span class="keys">BACK</span> volta para a tela principal.
 <span class="keys">FM RDS</span> fica apagada, e não faz nada, quando a faixa não é FM.</p>
 
-<figure><img src="img/key-page-3.png" alt="Terceira página de teclas" style="width:210px"><figcaption>A terceira página de teclas em SSB: FM RDS fica apagada.</figcaption></figure>
+<figure><img src="img/key-page-3.png" alt="Terceira página de teclas" style="width:210px"><figcaption>A terceira página de teclas em SSB, com DIGI e CW. FM RDS fica apagada.</figcaption></figure>
 
 <h2>A segunda página de teclas</h2>
 <p>A segunda página tem <span class="keys">RDS</span>, <span class="keys">FM</span>, <span class="keys">SQL</span>,
@@ -383,6 +383,49 @@ a faixa muda.</p>
   <figure><img src="img/fm-rds-off-landscape.png" alt="Tela FM RDS com RDS desligado"><figcaption>Tela FM RDS com RDS OFF.</figcaption></figure>
   <figure><img class="p" src="img/fm-rds-portrait.png" alt="Tela FM RDS na vertical"><figcaption>Tela FM RDS, vertical.</figcaption></figure>
 </div>
+
+<h2>Tela DIGI (FT8 e FT4)</h2>
+<p>A tecla <span class="keys">DIGI</span> na terceira página abre a tela DIGI. Ela decodifica FT8 ou FT4 do áudio do receptor, que a placa lê no GPIO35 (veja <i>Entrada de áudio</i> abaixo). Sintonize antes o rádio, em USB, por exemplo em 14,074 MHz para FT8. A tela não muda o modo, e a placa só recebe.</p>
+<p>De cima para baixo: uma linha com o modo, a frequência do dial e o estado; a cascata, com eixo de 0 a 3000 Hz; a lista de decodificações; e as teclas.</p>
+
+<div class="grid">
+  <figure><img src="img/digi-ft8.png" alt="Tela DIGI em FT8, modo demo"><figcaption>DIGI em FT8, capturada em modo demo: as mensagens são simuladas.</figcaption></figure>
+  <figure><img src="img/digi-ft4.png" alt="Tela DIGI em FT4, modo demo"><figcaption>DIGI em FT4, capturada em modo demo.</figcaption></figure>
+</div>
+
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">FT8/FT4</span></td><td>Alterna entre FT8 e FT4 e esvazia a lista.</td></tr>
+  <tr><td><span class="keys">TUNE</span></td><td>Aceso: o codificador sintoniza. Apagado: o codificador rola a lista.</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Esvazia a lista.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a terceira página de teclas e libera a memória do decodificador.</td></tr>
+</table>
+
+<p>A linha de cima mostra a hora UTC, ou DEMO no modo demo, e o estado: WAIT (esperando o próximo intervalo), RX (recebendo), DECODE (decodificando), SYNC (lendo a hora pelo Wi-Fi), NO CLOCK (ainda sem hora), NO MEM (memória insuficiente) ou NO AUDIO (sem amostras da entrada).</p>
+<p>A lista tem as colunas UTC (do intervalo), dB (relação sinal/ruído estimada), DT (desvio de tempo em segundos), Freq (frequência de áudio em Hz) e Message (mensagem), com a mais nova embaixo. Mostra 11 linhas na horizontal e 19 na vertical, e guarda as últimas 100 decodificações. Arraste a lista para baixo, ou gire o codificador com TUNE apagado, para voltar no tempo. Enquanto estiver rolada para trás, as novas decodificações não mudam a lista, e "+N new" as conta. Arraste ou gire até o fim para acompanhar de novo.</p>
+<p>A cascata tem 50 linhas, a mais nova no alto. Uma linha dura 0,6 s em FT8 e 0,3 s em FT4, então duas janelas inteiras de intervalo ficam visíveis. Ela é pintada até a largura de banda de áudio escolhida para o modo (tecla WIDTH da tela principal): 2,2 kHz pinta de 0 a 2200 Hz, e o resto fica em branco. Marcas brancas curtas nas bordas indicam onde começa um intervalo, quando a hora é conhecida. A decodificação leva um momento no fim de cada intervalo; a cascata para e mostra linhas em branco nesse tempo.</p>
+<p><b>O que esperar.</b> A grade não tem sobreamostragem, para caber na RAM. Nas 22 gravações de teste do ft8_lib que vêm com as mensagens esperadas (teste no computador, <code>tools/test_digi.cpp</code>), ele decodifica 145 de 362 mensagens: sinais fortes e médios, não fracos. Indicativos enviados como hash aparecem como <code>&lt;...&gt;</code>. A decodificação de sinais reais na placa ainda não foi testada.</p>
+
+<h2>Tela CW</h2>
+<p>A tecla <span class="keys">CW</span> na terceira página abre o decodificador CW. Ele escuta um tom de áudio, 700 Hz no início, marcado em vermelho na cascata. Sintonize até o sinal ficar sobre a marca, ou mova a marca sobre o sinal com TONE. A linha de cima mostra CW, a frequência do dial, um ponto que pisca com o tom, o tom em Hz e a velocidade em WPM (5 a 60; ela acompanha o sinal sozinha). O texto fica sob a cascata, e um arraste sobre ele rola o texto.</p>
+
+<figure><img src="img/cw-screen.png" alt="Tela CW, modo demo"><figcaption>Decodificador CW, capturado em modo demo: o texto em Morse é simulado.</figcaption></figure>
+
+<table>
+  <tr><th>Tecla</th><th>Ação</th></tr>
+  <tr><td><span class="keys">SCROLL</span></td><td>Aceso: o codificador rola o texto.</td></tr>
+  <tr><td><span class="keys">TONE</span></td><td>Aceso: o codificador move o tom, 10 Hz por clique, entre 200 Hz e 2800 Hz (menos dentro da largura do filtro).</td></tr>
+  <tr><td><span class="keys">CLR</span></td><td>Esvazia o texto.</td></tr>
+  <tr><td><span class="keys">BACK</span></td><td>Volta para a terceira página de teclas e libera a memória do decodificador.</td></tr>
+</table>
+<p>Com SCROLL e TONE apagados, o codificador sintoniza. O tom fica até desligar o rádio.</p>
+
+<h2>Wi-Fi e relógio com DIGI ou CW</h2>
+<p>Os decodificadores precisam de quase toda a RAM que o Wi-Fi e o servidor web usam. Enquanto a DIGI ou a CW estiver aberta, o Wi-Fi fica desligado e a página web não está disponível. BACK liga o Wi-Fi de novo, se ele estava ligado. A opção da SETUP página 10 não muda.</p>
+<p>Os intervalos de FT8 e FT4 começam em quartos de hora UTC, então a decodificação ao vivo precisa da hora. Ela vem do NTP pelo Wi-Fi: ligue o Wi-Fi e salve uma rede antes. Se houver rede salva e a DIGI abrir sem a hora, o rádio espera até 20 segundos por ela antes de desligar o Wi-Fi. A hora fica até desligar o rádio. Sem ela, a DIGI mostra o estado NO CLOCK: saia da tela, verifique o Wi-Fi e abra de novo. A CW não precisa de relógio.</p>
+
+<h2>Entrada de áudio (GPIO35)</h2>
+<p>A DIGI e a CW escutam o GPIO35, conector P3. Na CYD esse pino também é a leitura da bateria, então ligue o divisor da bateria ou o áudio, não os dois. Com o áudio ligado, deixe <i>Battery show</i> (SETUP página 5) desligado, que é o padrão. O circuito de entrada entre o receptor e o pino está descrito no README principal ("Audio input"). É um projeto que ainda não foi montado nem testado com um rádio.</p>
 
 <h2>Varredura da faixa</h2>
 <p><span class="keys">SCOPE</span> na segunda página abre a varredura da faixa: uma varredura da faixa em torno da frequência,
@@ -544,7 +587,7 @@ mostra a senha enquanto você digita. Uma senha gravada nunca é mostrada.</p>
 <h2>Relógio</h2>
 <p>Depois que o rádio entra em uma rede, ele lê a hora da internet (NTP) e mostra um relógio nas telas principais, no
 deslocamento de UTC da SETUP página 2 (padrão -3). O relógio continua depois de desligar o Wi-Fi, até desligar o rádio. Sem a
-hora sincronizada não há relógio.</p>
+hora sincronizada não há relógio. A tela DIGI precisa dela (seção 7).</p>
 
 <h2>Reconexão</h2>
 <p>Se a rede gravada não puder ser alcançada em 15 s, ou for perdida por 30 s, o rádio abre o ponto de acesso de novo. Enquanto
@@ -617,6 +660,8 @@ Original radio). As principais diferenças são:</p>
   <tr><td>Wi-Fi e alimentação</td><td>Observação de campo: o Wi-Fi pode reiniciar a placa com uma alimentação USB fraca. Use uma porta ou uma fonte USB que forneça corrente suficiente com o Wi-Fi ligado. (Esta é uma observação do mantenedor; o código-fonte não tem nada específico para isso.)</td></tr>
   <tr><td>Reinício</td><td>Depois de um reset com o firmware rodando, a linha de reset do rádio pode continuar em nível alto. A placa pode então reiniciar por cerca de 9 s antes de iniciar. Espere esse tempo antes de enviar comandos pela serial.</td></tr>
   <tr><td>Gravação</td><td>A gravação pode falhar com "MD5 of file does not match". <code>pio run -e original -t upload</code> força a flash para 3,3 V antes. Faça uma cópia da flash antes da primeira gravação.</td></tr>
+  <tr><td>Entrada de áudio</td><td>O GPIO35 é a entrada de áudio da DIGI e da CW, por um circuito novo. Não testado neste rádio.</td></tr>
+
 </table>
 
 <h1>12. Solução de problemas</h1>
@@ -634,6 +679,11 @@ Original radio). As principais diferenças são:</p>
   <tr><td>Não aparece o nome RDS, ou demora muito.</td><td>Sinais fracos e estações que rolam mensagens precisam de tempo (seção 7). Confira se a tecla RDS da segunda página está ON.</td></tr>
   <tr><td>Ruído em OL, OM ou OC.</td><td>O Wi-Fi acrescenta ruído a sinais fracos. Desligue o Wi-Fi na SETUP página 10.</td></tr>
   <tr><td>A tela está apagada ou as cores estão erradas.</td><td>O firmware é para o painel ILI9341. Um CYD com painel ST7789 não é suportado.</td></tr>
+  <tr><td>A DIGI mostra NO CLOCK, ou fica em SYNC.</td><td>FT8 e FT4 precisam da hora pelo Wi-Fi. Ligue o Wi-Fi na SETUP página 10, com uma rede salva que tenha acesso à internet, e abra a DIGI de novo.</td></tr>
+  <tr><td>A DIGI mostra NO AUDIO.</td><td>O decodificador não recebe amostras do GPIO35. Verifique o circuito de entrada e a fiação (seção 7, Entrada de áudio).</td></tr>
+  <tr><td>A DIGI ou a CW mostra NO MEM.</td><td>Não há RAM livre suficiente. Saia da tela e abra de novo.</td></tr>
+  <tr><td>A página web não está disponível com a DIGI ou a CW aberta.</td><td>Esperado: o Wi-Fi fica desligado nessas telas. BACK liga o Wi-Fi de novo.</td></tr>
+
 </table>
 
 <h1>13. Créditos e licença</h1>
@@ -649,9 +699,12 @@ Original radio). As principais diferenças são:</p>
   <li>Patch SSB, adaptado do patch de Vadim Afonkin. O patch não faz parte da biblioteca, e o autor da biblioteca não incentiva o uso comercial dele.</li>
   <li>Fontes Lato (Lukasz Dziedzic) e Noto Sans (Google), ambas sob a SIL Open Font License 1.1.</li>
   <li><b>Porte para o CYD, interface LVGL e página web: PP5MGT - Marcelo Gadotti</b>, pp5mgt@outlook.com.</li>
+  <li><b>ft8_lib</b>, de Karlis Goba, MIT, com a KISS FFT de Mark Borgerding, BSD-3-Clause (<code>lib/ft8_lib</code>).</li>
+  <li><b>esp32-fft</b>, de Robin Scheibler, MIT (a cascata da CW).</li>
+  <li><b>WB7FHC's Morse Code Decoder</b> v1.1, de Budd Churchward, MIT: o tempo e a tabela de código Morse da CW.</li>
 </ul>
 
-<p class="credit">QEX Team MOD. Este manual descreve o firmware do ramo main do cyd-si473x.</p>
+<p class="credit">QEX Team MOD. Este manual descreve o firmware do ramo digi do cyd-si473x.</p>
 
 </body>
 </html>
