@@ -42,8 +42,7 @@ tal. São cópias da tela da placa, por isso mostram as cores do tema em uso.</p
 
 <h2>O que você precisa</h2>
 <ul>
-  <li>Uma placa CYD (ESP32-2432S028R, painel ILI9341, toque resistivo) e um receptor Si4735 ou Si4732 ligado a ela (veja no
-  README principal a seção Pins).</li>
+  <li>Uma placa CYD (ESP32-2432S028R, painel ILI9341, toque resistivo) e um receptor Si4735 ou Si4732 ligado a ela (veja a lista de pinos em docs/hardware.md).</li>
   <li>Um encoder com a chave nos pinos da versão que você usa.</li>
   <li>Para a página web e as cópias de segurança: uma rede Wi-Fi e um celular ou computador nessa rede.</li>
 </ul>
@@ -425,7 +424,7 @@ a faixa muda.</p>
 <p>Os intervalos de FT8 e FT4 começam em quartos de hora UTC, então a decodificação ao vivo precisa da hora. Ela vem do NTP pelo Wi-Fi: ligue o Wi-Fi e salve uma rede antes. Se houver rede salva e a DIGI abrir sem a hora, o rádio espera até 20 segundos por ela antes de desligar o Wi-Fi. A hora fica até desligar o rádio. Sem ela, a DIGI mostra o estado NO CLOCK: saia da tela, verifique o Wi-Fi e abra de novo. A CW não precisa de relógio.</p>
 
 <h2>Entrada de áudio (GPIO35)</h2>
-<p>A DIGI e a CW escutam o GPIO35, conector P3. Na CYD esse pino também é a leitura da bateria, então ligue o divisor da bateria ou o áudio, não os dois. Com o áudio ligado, deixe <i>Battery show</i> (SETUP página 5) desligado, que é o padrão. O circuito de entrada entre o receptor e o pino está descrito no README principal ("Audio input"). É um projeto que ainda não foi montado nem testado com um rádio.</p>
+<p>A DIGI e a CW escutam o GPIO35, conector P3. Na CYD esse pino também é a leitura da bateria, então ligue o divisor da bateria ou o áudio, não os dois. Com o áudio ligado, deixe <i>Battery show</i> (SETUP página 5) desligado, que é o padrão. O circuito de entrada entre o receptor e o pino está descrito em docs/digi-and-cw.md (seção Audio input). É um projeto que ainda não foi montado nem testado com um rádio.</p>
 
 <h2>Varredura da faixa</h2>
 <p><span class="keys">SCOPE</span> na segunda página abre a varredura da faixa: uma varredura da faixa em torno da frequência,
@@ -544,6 +543,17 @@ ligação descarta a calibração.</p>
 
 <figure><img src="img/touch-calibration-step-1.png" alt="Calibração do toque, primeira cruz" style="width:210px"><figcaption>Calibração, primeira cruz. Mostrada cancelada: nada foi gravado.</figcaption></figure>
 
+<h2>Bateria</h2>
+<p>A bateria chega ao pino de leitura (GPIO35 na CYD) por um divisor resistivo. O pino nunca pode ver mais de 3,3 V, então
+escolha o divisor para a maior tensão da bateria, cerca de 2,5 V no pino ou menos. 100k / 100k serve para uma célula de
+4,2 V (razão 2), 330k / 100k para duas células (razão 4,3) e 470k / 100k para três células (razão 5,7).</p>
+<p>Ajuste uma vez na SETUP página 13 BATTERY. Escolha o <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS ou CUSTOM, que mostra
+só volts. Depois toque em <i>Set voltage</i>, digite a tensão que um multímetro mostra na bateria e pressione OK: o rádio
+calcula a razão do divisor a partir dela e a mantém. <i>Default ratio</i> volta a 2,0. Sem leitura (abaixo de 0,2 V no
+pino), tocar em <i>Set voltage</i> só emite um bipe. Ligue a indicação com <i>Battery show</i> (SETUP página 5); tocar nela
+alterna entre volts e porcentagem. No rádio original a bateria fica oculta enquanto o Wi-Fi está ligado: desligue o Wi-Fi
+para ajustar a tensão.</p>
+
 <h2>Quando os ajustes são gravados</h2>
 <ul>
   <li>As opções do SETUP, estéreo ou mono, RDS, a troca de VFO e as memórias são gravadas na hora.</li>
@@ -646,14 +656,13 @@ muda nada.</p>
 <h1>11. Hardware V4.05 original</h1>
 
 <p>A versão <code>original</code> roda este firmware na placa de rádio para a qual foi escrito o sketch V4.05. Não é um CYD:
-os pinos e o display são outros, e a versão é escolhida à parte. A tabela completa de pinos está no README principal (seção
-Original radio). As principais diferenças são:</p>
+os pinos e o display são outros, e a versão é escolhida à parte. A tabela completa de pinos está em docs/original-radio.md. As principais diferenças são:</p>
 
 <table>
   <tr><th>Assunto</th><th>No hardware original</th></tr>
   <tr><td>Capturas de tela</td><td>Nenhuma neste manual: a placa original não permite ler o display de volta, então as capturas de tela não funcionam.</td></tr>
   <tr><td>Interface</td><td>Somente em inglês. A interface de dial retrô e o botão dela foram removidos.</td></tr>
-  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. O layout da EEPROM mudou (veja a seção Settings do README).</td></tr>
+  <tr><td>Ajustes</td><td>A primeira ligação depois do sketch V4.05 grava os ajustes padrão. O banco de memórias tem o mesmo layout e é mantido. O layout da EEPROM mudou (veja docs/settings.md).</td></tr>
   <tr><td>Display</td><td>O painel não pode ser lido de volta, então as capturas de tela do teste de interface não funcionam.</td></tr>
   <tr><td>Toque e botão do encoder</td><td>O toque divide o barramento SPI do display, e é lido por consulta, sem linha de interrupção. O botão do encoder lê um nível analógico em um divisor.</td></tr>
   <tr><td>Sono</td><td>O ESP32 acorda dez vezes por segundo para verificar o toque e o botão: mantenha-os por um instante para acordá-lo.</td></tr>
@@ -669,7 +678,7 @@ Original radio). As principais diferenças são:</p>
 
 <table>
   <tr><th>Sintoma</th><th>O que fazer</th></tr>
-  <tr><td>A tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>.</td><td>Nenhum receptor responde. Confira a ligação do receptor (SDA, SCL, RESET) com o README principal, seção Pins. Sem receptor, o rádio fica no modo demonstração.</td></tr>
+  <tr><td>A tela de abertura mostra <i>Si4735/32 not detected</i> e <i>DEMO MODE</i>.</td><td>Nenhum receptor responde. Confira a ligação do receptor (SDA, SCL, RESET) com a lista de pinos em docs/hardware.md. Sem receptor, o rádio fica no modo demonstração.</td></tr>
   <tr><td>Os toques caem fora do alvo.</td><td>Calibre o toque (SETUP página 5). Toque nas quatro cruzes.</td></tr>
   <tr><td>O rádio ignora o toque e o encoder.</td><td>O LOCK pode estar ligado. Mantenha LOCK pressionado por 5 s na segunda página.</td></tr>
   <tr><td>Os ajustes se perdem depois de desligar.</td><td>Mudanças que não são opções do SETUP são gravadas 10 s depois da última. Espere 10 s antes de desligar.</td></tr>

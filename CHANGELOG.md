@@ -22,13 +22,12 @@ Port of `SI4735_2.8_TFT_QEXTeam_V4.05_Dark` to the ESP32-2432S028R "Cheap Yellow
 
 ### Added
 
-- DIGI (FT8/FT4) and CW receive screens on the third key page. They listen on GPIO35 (audio input, wiring in README.md,
+- DIGI (FT8/FT4) and CW receive screens on the third key page. They listen on GPIO35 (audio input, wiring in docs/digi-and-cw.md,
   "Audio input"; not yet tested with a radio). DIGI decodes with ft8_lib and keeps the last 100 messages; slot timing
   uses UTC from NTP. CW decodes Morse on an adjustable tone. Both show a 0-3 kHz waterfall. Wi-Fi and the web page are
   off while one of them is open.
 - CYD port, LVGL interface and web page: PP5MGT - Marcelo Gadotti.
-- `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see README.md,
-  "Original radio").
+- `original` and `original-uitest` environments: the firmware on the hardware of the V4.05 sketch (see docs/original-radio.md).
 - LOCK key on the second key page: one tap locks the touch screen and the encoder, a hold of 5 s on the key unlocks.
   The web page keeps working and the lock is not kept across a power cycle.
 - SLEEP key on the third key page: light sleep of the ESP32 while the radio goes on playing, woken by a touch or the

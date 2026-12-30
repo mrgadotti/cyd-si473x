@@ -44,7 +44,7 @@ Kopien des Bildschirms der Platine, sie zeigen also die Farben des gerade verwen
 <h2>Was Sie brauchen</h2>
 <ul>
   <li>Eine CYD-Platine (ESP32-2432S028R, ILI9341-Display, resistiver Touch) und einen Si4735- oder Si4732-Empfänger, der daran
-  angeschlossen ist (siehe Abschnitt Pins in der README im Hauptverzeichnis).</li>
+  angeschlossen ist (siehe die Pinliste in docs/hardware.md).</li>
   <li>Einen Drehgeber mit Schalter an den Pins der von Ihnen verwendeten Version.</li>
   <li>Für die Webseite und die Sicherungen: ein WLAN-Netz und ein Telefon oder einen Computer in diesem Netz.</li>
 </ul>
@@ -433,7 +433,7 @@ Daten werden gelöscht, wenn sich Frequenz oder Band ändern.</p>
 <p>FT8- und FT4-Zeitabschnitte beginnen auf UTC-Viertelstunden, daher braucht das Live-Dekodieren die Zeit. Sie kommt per NTP über das WLAN: schalten Sie das WLAN vorher ein und speichern Sie ein Netz. Ist ein Netz gespeichert und fehlt die Zeit, wenn DIGI öffnet, wartet das Radio bis zu 20 Sekunden darauf, bevor es das WLAN abschaltet. Die Zeit bleibt bis zum Ausschalten erhalten. Ohne sie zeigt DIGI den Zustand NO CLOCK: verlassen Sie den Bildschirm, prüfen Sie das WLAN und öffnen Sie ihn erneut. CW braucht keine Uhr.</p>
 
 <h2>Audioeingang (GPIO35)</h2>
-<p>DIGI und CW hören auf GPIO35, Steckverbinder P3. Auf dem CYD ist dieser Pin auch die Batteriemessung, daher schließen Sie entweder den Batterieteiler oder das Audio an, nicht beides. Mit angeschlossenem Audio lassen Sie <i>Battery show</i> (SETUP Seite 5) aus, das ist die Voreinstellung. Die Schaltung zwischen Empfänger und Pin ist im Haupt-README beschrieben ("Audio input"). Sie ist ein Entwurf, der mit einem Radio noch nicht aufgebaut oder getestet wurde.</p>
+<p>DIGI und CW hören auf GPIO35, Steckverbinder P3. Auf dem CYD ist dieser Pin auch die Batteriemessung, daher schließen Sie entweder den Batterieteiler oder das Audio an, nicht beides. Mit angeschlossenem Audio lassen Sie <i>Battery show</i> (SETUP Seite 5) aus, das ist die Voreinstellung. Die Schaltung zwischen Empfänger und Pin ist in docs/digi-and-cw.md beschrieben (Abschnitt Audio input). Sie ist ein Entwurf, der mit einem Radio noch nicht aufgebaut oder getestet wurde.</p>
 
 <h2>Bandspektrum</h2>
 <p><span class="keys">SCOPE</span> auf der zweiten Seite öffnet das Bandspektrum: ein Durchlauf des Bandes um die Frequenz, mit
@@ -554,6 +554,19 @@ Werksreset. Den Drehgeber-Schalter beim Einschalten gedrückt zu halten verwirft
 
 <figure><img src="img/touch-calibration-step-1.png" alt="Touch-Kalibrierung, erstes Kreuz" style="width:210px"><figcaption>Kalibrierung, erstes Kreuz. Abgebrochen gezeigt: Es wurde nichts gespeichert.</figcaption></figure>
 
+<h2>Batterie</h2>
+<p>Die Batterie erreicht den Batteriemess-Pin (GPIO35 auf dem CYD) über einen Widerstandsteiler. Der Pin darf nie mehr als
+3,3 V sehen: Wählen Sie den Teiler für die höchste Batteriespannung, etwa 2,5 V am Pin oder weniger. 100k / 100k passt zu
+einer Zelle mit 4,2 V (Verhältnis 2), 330k / 100k zu zwei Zellen (Verhältnis 4,3) und 470k / 100k zu drei Zellen
+(Verhältnis 5,7).</p>
+<p>Richten Sie es einmal auf SETUP Seite 13 BATTERY ein. Wählen Sie den <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS oder
+CUSTOM, das nur Volt zeigt. Tippen Sie dann auf <i>Set voltage</i>, geben Sie die Spannung ein, die ein Multimeter an der
+Batterie zeigt, und drücken Sie OK: Das Radio berechnet daraus das Teilerverhältnis und behält es. <i>Default ratio</i>
+geht zurück auf 2,0. Ohne Messwert (unter 0,2 V am Pin) gibt ein Tippen auf <i>Set voltage</i> nur einen Piepton. Die
+Anzeige schalten Sie mit <i>Battery show</i> (SETUP Seite 5) ein; ein Tippen darauf wechselt zwischen Volt und Prozent. Am
+Original-Radio ist die Batterie ausgeblendet, solange das WLAN eingeschaltet ist: Schalten Sie das WLAN aus, um die
+Spannung einzustellen.</p>
+
 <h2>Wann Einstellungen gespeichert werden</h2>
 <ul>
   <li>SETUP-Optionen, Stereo oder Mono, RDS, der VFO-Tausch und die Speicher werden sofort gespeichert.</li>
@@ -661,14 +674,14 @@ wird kein Passwort angezeigt.</p>
 <h1>11. Originalhardware V4.05</h1>
 
 <p>Die Version <code>original</code> führt diese Firmware auf der Radioplatine aus, für die der V4.05-Sketch geschrieben wurde.
-Sie ist kein CYD: Pins und Display sind anders, und die Version wird separat gewählt. Die vollständige Pinbelegung steht in der
-README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschiede sind:</p>
+Sie ist kein CYD: Pins und Display sind anders, und die Version wird separat gewählt. Die vollständige Pinbelegung steht in
+docs/original-radio.md. Die wichtigsten Unterschiede sind:</p>
 
 <table>
   <tr><th>Thema</th><th>Auf der Originalhardware</th></tr>
   <tr><td>Bildschirmfotos</td><td>Keine in diesem Handbuch: Die Originalplatine lässt sich für Bildschirmabzüge nicht zurücklesen.</td></tr>
   <tr><td>Oberfläche</td><td>Nur Englisch. Die Retro-Dial-Oberfläche und ihr Taster sind entfallen.</td></tr>
-  <tr><td>Einstellungen</td><td>Der erste Start nach dem V4.05-Sketch schreibt die Standardeinstellungen. Ihre Speicherbank hat dasselbe Layout und bleibt erhalten. Das EEPROM-Layout hat sich geändert (siehe README, Abschnitt Settings).</td></tr>
+  <tr><td>Einstellungen</td><td>Der erste Start nach dem V4.05-Sketch schreibt die Standardeinstellungen. Ihre Speicherbank hat dasselbe Layout und bleibt erhalten. Das EEPROM-Layout hat sich geändert (siehe docs/settings.md).</td></tr>
   <tr><td>Display</td><td>Das Panel kann nicht zurückgelesen werden, daher funktionieren Bildschirmabzüge des UI-Tests nicht.</td></tr>
   <tr><td>Touch und Drehgeber-Taster</td><td>Der Touch teilt den SPI-Bus mit dem Display und wird abgefragt, ohne Interrupt-Leitung. Der Taster des Drehgebers liefert über einen Spannungsteiler einen analogen Pegel.</td></tr>
   <tr><td>Schlaf</td><td>Der ESP32 wacht zehnmal pro Sekunde auf, um Touch und Taster zu prüfen: Halten Sie sie kurz gedrückt, um ihn zu wecken.</td></tr>
@@ -684,7 +697,7 @@ README im Hauptverzeichnis (Abschnitt Original radio). Die wichtigsten Unterschi
 
 <table>
   <tr><th>Symptom</th><th>Was zu tun ist</th></tr>
-  <tr><td>Der Startbildschirm zeigt <i>Si4735/32 not detected</i> und <i>DEMO MODE</i>.</td><td>Kein Empfänger antwortet. Prüfen Sie die Verdrahtung des Empfängers (SDA, SCL, RESET) anhand des Abschnitts Pins in der README im Hauptverzeichnis. Ohne Empfänger bleibt das Radio im Demo-Modus.</td></tr>
+  <tr><td>Der Startbildschirm zeigt <i>Si4735/32 not detected</i> und <i>DEMO MODE</i>.</td><td>Kein Empfänger antwortet. Prüfen Sie die Verdrahtung des Empfängers (SDA, SCL, RESET) anhand der Pinliste in docs/hardware.md. Ohne Empfänger bleibt das Radio im Demo-Modus.</td></tr>
   <tr><td>Berührungen treffen das Ziel nicht.</td><td>Kalibrieren Sie den Touch (SETUP Seite 5). Tippen Sie auf die vier Kreuze.</td></tr>
   <tr><td>Das Radio ignoriert Touch und Drehgeber.</td><td>LOCK ist möglicherweise eingeschaltet. Halten Sie LOCK auf der zweiten Seite 5 s lang gedrückt.</td></tr>
   <tr><td>Einstellungen gehen nach dem Ausschalten verloren.</td><td>Andere Änderungen als SETUP-Optionen werden 10 s nach der letzten gespeichert. Warten Sie 10 s, bevor Sie ausschalten.</td></tr>

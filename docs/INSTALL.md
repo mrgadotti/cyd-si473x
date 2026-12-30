@@ -28,7 +28,17 @@ SSB patch, which the [GPLv3 licence](../LICENSE) does not cover. You build it on
 6. Click **Build** (check mark in the status bar), then **Upload** (arrow).
 7. Optional: **Serial Monitor** (plug icon), 115200 baud.
 
-Check the wiring in the [main README](../README.md#pins) before connecting the radio and the encoder.
+Check the wiring in [hardware.md](hardware.md) before connecting the radio and the encoder.
+
+## Environments
+
+| Environment | Radio RESET | Notes |
+|-------------|-------------|-------|
+| `cyd` (default) | GPIO5 | microSD slot CS |
+| `cyd-si4732` | GPIO16 | macsbug's SI4732 wiring, green LED pad |
+| `cyd-uitest` | GPIO5 | `cyd` plus the serial UI test hook (`UI_TEST`) |
+| `original` | GPIO12 | the hardware of the V4.05 sketch (`BOARD_ORIGINAL`), see [Original radio](original-radio.md#original-radio) |
+| `original-uitest` | GPIO12 | `original` plus `UI_TEST` |
 
 ## Problems
 

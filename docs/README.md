@@ -1,4 +1,22 @@
-# CYD + SI4732 wiring
+# Documentation
+
+The user documentation is in the [main README](../README.md), which links to these files:
+
+- [INSTALL.md](INSTALL.md): PlatformIO in VS Code, the build environments, troubleshooting.
+- [hardware.md](hardware.md): the pins of the CYD environments and the antenna switch.
+- [original-radio.md](original-radio.md): the `original` environment on the hardware of the V4.05 sketch.
+- [battery.md](battery.md): the divider, the battery type and the readout.
+- [user-interface.md](user-interface.md): boot, key pages, VFOs, CB channels, NEW and S-meter, theme, popups, gestures, BFO, demo mode, touch calibration.
+- [rssi-and-fm.md](rssi-and-fm.md): the RSSI and FM screens.
+- [digi-and-cw.md](digi-and-cw.md): the FT8, FT4 and CW decoders and the audio input.
+- [web-page.md](web-page.md): Wi-Fi setup, the address, the web page, backups and security.
+- [settings.md](settings.md): what is saved and where, the memory bank, the SETUP options.
+- [screens.md](screens.md): every screenshot.
+- [ui-test.md](ui-test.md): the serial test script for the board.
+- [development.md](development.md): source layout and tasks.
+- [credits.md](credits.md): third-party parts and their licences.
+
+## CYD + SI4732 wiring
 
 ![Schematic of the ESP32-2432S028R (CYD) wired to an SI4732 module](cyd-si4732-schematic.png)
 
@@ -34,7 +52,7 @@ Analogue side, from the schematic:
 
 - Default env `cyd` uses the same SDA (GPIO27) and SCL (GPIO22) on CN1, but its RESET is GPIO5 (microSD slot CS), not GPIO16.
 - Env `cyd-si4732` is the build for this schematic: `pio run -e cyd-si4732`. It is `cyd` with RESET on GPIO16.
-- The encoder, battery sense and beeper are not in the schematic. Their pins are in the main README, Connections section (GPIO 18, 19, 23, 35 and 26).
+- The encoder, battery sense and beeper are not in the schematic. Their pins are in [hardware.md](hardware.md) (GPIO 18, 19, 23, 35 and 26).
 
 ## Source page facts
 

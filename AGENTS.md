@@ -15,7 +15,7 @@ and lists what breaks when ignored.
   another session uses the board. `tools/uitest.py` clears DTR before it opens the port, for the same reason.
 - `python3 tools/uitest.py selftest` checks the script without a board. The script needs pyserial.
 - The UI test on the board: `python3 tools/uitest.py --port PORT shot|touch|hold|drag|enc|wait|http|perf|stress|clock|selftest`
-  (commands are listed in README.md, "UI test"). `enc` is never accelerated. `http` asks the board's own web server over
+  (commands are listed in docs/ui-test.md). `enc` is never accelerated. `http` asks the board's own web server over
   loopback, so it needs Wi-Fi on but no network. A screen dump takes about 14 s.
 - Host tests, no board needed:
   - `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt` (include/tuning.h).
@@ -31,7 +31,7 @@ and lists what breaks when ignored.
 
 ## Layout
 
-The file table is in README.md ("Source layout"). In short:
+The file table is in docs/development.md ("Source layout"). In short:
 
 - `src/main.cpp`: `setup()`, `loop()`, boot order.
 - loopTask (core 1): `control.cpp` (`publish()` builds the snapshot), `input.cpp`, `radio.cpp`, `storage.cpp`, `vfo.cpp`
@@ -122,9 +122,9 @@ The file table is in README.md ("Source layout"). In short:
   tools/uitest.py repeats some positions (`MEMORY_WRITE_KEYS`, `SETUP_*`, `CONFIRM_NO`): change them together.
 - **Original radio** (`BOARD_ORIGINAL`): touch shares the display's SPI bus, so every access goes through
   `beginTransaction()`, and the panel is never read back (`readRect()` leaves the bus write only, which reads as a
-  touch); upload only through PlatformIO or after the `write-mem` of README.md (tools/flash_3v3.py); the encoder switch rests at mid supply, so read it only with `isEncoderPressed()`; the backlight
+  touch); upload only through PlatformIO or after the `write-mem` of docs/original-radio.md (tools/flash_3v3.py); the encoder switch rests at mid supply, so read it only with `isEncoderPressed()`; the backlight
   is active low; the battery pin is on ADC2. Its TFT settings are a full copy of `build_flags` in platformio.ini: add a
-  new common flag to both. With Wi-Fi on, a weak USB supply may reboot it. README.md, "Original radio", has the pins
+  new common flag to both. With Wi-Fi on, a weak USB supply may reboot it. docs/original-radio.md has the pins
   and the power note.
 - **LOCK:** `g_isLocked` is never saved (include/state.h). While it is set, `pollLockedPanel()` (src/ui_buttons.cpp)
   drops the encoder turns and runs the 5 s unlock hold (`HoldTimer`, include/hold.h).
@@ -139,7 +139,7 @@ The file table is in README.md ("Source layout"). In short:
   - The TFT runs on HSPI (`USE_HSPI_PORT`).
 - **Names:** key names follow the Yaesu FT-710. The only brand names on screen are the theme names YAESU and ICOM
   (`THEME_NAMES`, SETUP USAGE). No logo.
-- **Wi-Fi access point password:** `AP_PASSWORD` in src/net.cpp is public and documented in README.md ("Web page").
+- **Wi-Fi access point password:** `AP_PASSWORD` in src/net.cpp is public and documented in docs/web-page.md ("First access" and "Security").
   Change it only together with that section.
 - **mDNS name:** NVS `net` key `host`, default `si473x` (`DEFAULT_HOSTNAME`, src/net.cpp). Every entry point goes
   through `normalizeHostname()` (src/web_data.cpp). A renamed board needs `tools/uitest.py --host NAME.local` for `http`.

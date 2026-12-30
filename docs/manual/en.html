@@ -43,7 +43,7 @@ screenshots are copies of the screen of the board, so they show the colours of t
 <h2>What you need</h2>
 <ul>
   <li>A CYD board (ESP32-2432S028R, ILI9341 panel, resistive touch) and a Si4735 or Si4732 receiver wired to it (see the
-  main README, section Pins).</li>
+  pin list in docs/hardware.md).</li>
   <li>An encoder with its switch on the pins of the build you use.</li>
   <li>For the web page and backups: a Wi-Fi network, and a phone or computer on it.</li>
 </ul>
@@ -420,7 +420,7 @@ key on the second page. With RDS off the screen shows <i>RDS OFF</i> and no data
 <p>FT8 and FT4 slots start on UTC quarter minutes, so live decoding needs the time. It comes from NTP over Wi-Fi: turn Wi-Fi on and save a network first. If a network is saved and DIGI opens without the time, the radio waits up to 20 seconds for it before it turns Wi-Fi off. The time is kept until power-off. Without it DIGI shows the state NO CLOCK: leave the screen, check Wi-Fi and open it again. CW needs no clock.</p>
 
 <h2>Audio input (GPIO35)</h2>
-<p>DIGI and CW listen on GPIO35, connector P3. On the CYD this pin is also the battery sense, so wire the battery divider or the audio, not both. With the audio wired, keep <i>Battery show</i> (SETUP page 5) off, which is the default. The front end between the receiver and the pin is described in the main README ("Audio input"). It is a design that has not been built or tested with a radio yet.</p>
+<p>DIGI and CW listen on GPIO35, connector P3. On the CYD this pin is also the battery sense, so wire the battery divider or the audio, not both. With the audio wired, keep <i>Battery show</i> (SETUP page 5) off, which is the default. The front end between the receiver and the pin is described in docs/digi-and-cw.md (section Audio input). It is a design that has not been built or tested with a radio yet.</p>
 
 <h2 class="pagebreak">Band scope</h2>
 <p><span class="keys">SCOPE</span> on the second page opens the band scope: a sweep of the band around the frequency, with the
@@ -538,6 +538,17 @@ The result is stored and survives a factory reset. Holding the encoder switch at
 
 <figure><img src="img/touch-calibration-step-1.png" alt="Touch calibration, first cross" style="width:210px"><figcaption>Calibration, first cross. Shown cancelled: nothing was saved.</figcaption></figure>
 
+<h2>Battery</h2>
+<p>The battery reaches the battery sense pin (GPIO35 on the CYD) through a resistive divider. The pin must never see more
+than 3.3 V, so choose the divider for the highest battery voltage, about 2.5 V at the pin or less. 100k / 100k suits one
+4.2 V cell (ratio 2), 330k / 100k two cells (ratio 4.3) and 470k / 100k three cells (ratio 5.7).</p>
+<p>Set it up once on SETUP page 13 BATTERY. Choose the <i>Battery type</i>: 1 CELL, 2 CELLS, 3 CELLS, or CUSTOM, which
+shows volts only. Then tap <i>Set voltage</i>, type the voltage a multimeter shows on the battery, and press OK: the radio
+computes the divider ratio from it and keeps it. <i>Default ratio</i> goes back to 2.0. Without a reading (under 0.2 V at
+the pin) a tap on <i>Set voltage</i> only beeps. Turn the readout on with <i>Battery show</i> (SETUP page 5); a tap on it
+swaps volts and percent. On the original radio the battery is hidden while Wi-Fi is on: turn Wi-Fi off to set the
+voltage.</p>
+
 <h2>When settings are saved</h2>
 <ul>
   <li>SETUP options, stereo or mono, RDS, the VFO swap and memories are saved at once.</li>
@@ -636,14 +647,13 @@ calibrating the touch, the page's changes are answered "the radio is busy".</p>
 <h1>11. Original V4.05 hardware</h1>
 
 <p>The <code>original</code> build runs this firmware on the radio board that the V4.05 sketch was written for. It is not a
-CYD: its pins and its display are different, and the build is selected separately. The full pin table is in the main README
-(section Original radio). The main differences are:</p>
+CYD: its pins and its display are different, and the build is selected separately. The full pin table is in docs/original-radio.md. The main differences are:</p>
 
 <table>
   <tr><th>Topic</th><th>On the original hardware</th></tr>
   <tr><td>Screenshots</td><td>None in this manual: the original board cannot be read back for screen dumps.</td></tr>
   <tr><td>Interface</td><td>English only. The retro dial interface and its button are gone.</td></tr>
-  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The EEPROM layout changed (see the README, Settings).</td></tr>
+  <tr><td>Settings</td><td>The first boot after the V4.05 sketch writes the default settings. Its memory bank has the same layout and is kept. The EEPROM layout changed (see docs/settings.md).</td></tr>
   <tr><td>Display</td><td>The panel cannot be read back, so screen dumps of the UI test do not work.</td></tr>
   <tr><td>Touch and encoder button</td><td>The touch shares the display's SPI bus, and it is polled, with no interrupt line. The encoder button reads as an analog level on a divider.</td></tr>
   <tr><td>Sleep</td><td>The ESP32 wakes ten times a second to look at the touch and the button: hold them briefly to wake it.</td></tr>
@@ -659,7 +669,7 @@ CYD: its pins and its display are different, and the build is selected separatel
 
 <table>
   <tr><th>Symptom</th><th>What to do</th></tr>
-  <tr><td>The splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>.</td><td>No receiver answers. Check the wiring of the receiver (SDA, SCL, RESET) against the main README, Pins. Without a receiver the radio stays in demo mode.</td></tr>
+  <tr><td>The splash says <i>Si4735/32 not detected</i> and <i>DEMO MODE</i>.</td><td>No receiver answers. Check the wiring of the receiver (SDA, SCL, RESET) against the pin list in docs/hardware.md. Without a receiver the radio stays in demo mode.</td></tr>
   <tr><td>Touches land off target.</td><td>Calibrate the touch (SETUP page 5). Touch the four crosses.</td></tr>
   <tr><td>The radio ignores the touch and the encoder.</td><td>LOCK may be on. Hold LOCK on the second page for 5 s.</td></tr>
   <tr><td>Settings are lost after power-off.</td><td>Changes other than SETUP options are saved 10 s after the last change. Wait 10 s before switching off.</td></tr>
