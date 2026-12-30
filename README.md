@@ -283,16 +283,24 @@ Both screens are on the third key page. They show the dial frequency, a waterfal
 decoded. Tune the radio first, in USB for FT8 and FT4 (for example 14.074 MHz) and in CW for Morse: the screens do not
 change the mode. The radio only receives.
 
-**DIGI** decodes FT8 or FT4 with [ft8_lib](https://github.com/kgoba/ft8_lib). The table lists UTC (of the slot),
-dB (SNR in 2500 Hz, estimated), DT (time offset, s), Freq (audio, Hz) and Message. Scroll it with a finger or with
-the encoder. A thin line separates the messages of one slot from those of the next. It keeps the last 40 decodes.
+**DIGI** decodes FT8 or FT4 with [ft8_lib](https://github.com/kgoba/ft8_lib). From top to bottom: a strip with the mode
+key, the dial frequency and the state, and the TUNE, CLR and BACK keys; the waterfall; the decode list.
 
 | Key | Action |
 |-----|--------|
-| FT8/FT4 | Toggles between FT8 and FT4; the badge at the top left shows which one is on. It empties the table |
-| TUNE | Lit: the encoder tunes. Dark: it scrolls the table |
-| CLR | Empties the table |
+| FT8 or FT4 | The mode in use; a tap switches to the other. It empties the list |
+| TUNE | Lit: the encoder tunes. Dark: it scrolls the list |
+| CLR | Empties the list |
 | BACK | Returns to the third key page and frees the decoder's memory |
+
+Under the frequency the strip shows the UTC time (DEMO in demo mode) and the state: WAIT (for the slot), RX, DECODE,
+SYNC (reading the time over Wi-Fi), NO CLOCK, NO MEM (not enough RAM) or NO AUDIO.
+
+The list has the columns UTC (of the slot), dB (SNR in 2500 Hz, estimated), DT (time offset, s), Freq (audio, Hz) and
+Message, newest at the bottom: 14 rows in landscape, 22 in portrait. A thin line separates the messages of one slot from
+those of the next. A message too long for its column is cut off. The last 100 decodes are kept: drag the list (down goes
+back in time) or turn the encoder with TUNE dark (counter-clockwise goes back). While scrolled back, new decodes do not
+move the view and "+N new" counts them beside the headings; drag or turn to the end to follow again.
 
 **The waterfall** has a fixed axis from 0 to 3000 Hz. It is painted, and FT8 and FT4 are decoded, only up to the audio
 bandwidth selected for the mode when the screen is opened: 2.2 kHz paints 0 to 2200 Hz and leaves the rest blank, 3 and
@@ -306,7 +314,8 @@ that time. Callsigns sent as hashes show as `<...>`.
 
 **CW** follows a tone at 700 Hz (the CW offset of the radio): tune until the signal sits on the red mark of the
 waterfall. The dot blinks with the tone, the line shows the speed (5 to 60 WPM, adapts by itself) and the text scrolls
-by touch. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK as above.
+by touch. The mode key is not there. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK
+as above.
 
 **Wi-Fi and the web page are off while DIGI or CW is open**: the decoders need that RAM. BACK turns them on again (the
 page is back once the radio has rejoined the network). The setting does not change.
@@ -585,7 +594,7 @@ The script needs pyserial. Commands run in order:
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
 - `clock EPOCH`: sets the board's clock, in seconds since 1970, for a board without a network.
 - `touch X Y`, `hold X Y` and `enc N` (negative N turns counter-clockwise): one touch, one long touch or N detents.
-- `drag X Y1 Y2`: a finger dragged along x=X from Y1 to Y2 (the decode table, the CW text). `wait S`: pauses.
+- `drag X Y1 Y2`: a finger dragged along x=X from Y1 to Y2 (the decode list, the CW text). `wait S`: pauses.
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of

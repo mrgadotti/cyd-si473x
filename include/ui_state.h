@@ -114,7 +114,8 @@ struct UiState {
   // DIGI and CW screens; the decodes, the text and the waterfall are in g_digi (include/digi.h)
   uint8_t  digiMode, digiStatus, cwWpm;
   bool     cwKey, isDigiDemo, isEncoderScroll;
-  int16_t  digiScroll;       // encoder detents turned while it scrolls
+  int16_t  digiScroll;       // CW: encoder detents turned while it scrolls
+  uint32_t digiEnd;          // DIGI: the decode in the bottom row, counted from 1; 0: the newest, as they come
   char     utcClock[9];
 };
 

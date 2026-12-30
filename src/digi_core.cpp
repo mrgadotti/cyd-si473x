@@ -104,6 +104,13 @@ void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, floa
   memset(out + width, 0, DIGI_WATER_COLS - width);
 }
 
+uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t visible, int rows) {
+  int64_t oldest = int64_t(count) - (count < history ? count : history) + visible;  // the furthest back
+  int64_t next = int64_t(end ? end : count) - (end && end < oldest ? end - oldest : 0) - rows;
+  if (next < oldest) next = oldest;
+  return next < count ? uint32_t(next) : 0;
+}
+
 // ---------------------------------------------------------------------------------------- demo signals
 
 const char *const DEMO_MESSAGES[2][DEMO_STATIONS] = {

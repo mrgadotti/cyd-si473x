@@ -12,7 +12,7 @@ enum DigiStatus : uint8_t {
   DIGI_NO_MEMORY, DIGI_NO_AUDIO
 };
 
-const int DIGI_ROWS = 40;          // decodes kept, and rows of the table
+const int DIGI_ROWS = 100;         // decodes kept (on the heap), to scroll back through
 const int DIGI_WATER_ROWS = 38;    // of the waterfall, two 4 bit indexes a byte; the axis labels are below
 const int DIGI_CW_TEXT = 500;      // characters kept
 const int CW_TONE_HZ = 700;        // the CW offset of the receiver

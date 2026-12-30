@@ -155,8 +155,19 @@ static void testSpans() {
   assert(decodeAudio(audio, false, out, 2200) == 0);
 }
 
+static void testViewEnd() {
+  assert(digiViewEnd(0, 10, 100, 14, 3) == 0);       // all in view: nothing to scroll
+  assert(digiViewEnd(0, 50, 100, 14, 3) == 47);      // three back
+  assert(digiViewEnd(47, 60, 100, 14, 0) == 47);     // new decodes do not move a held view
+  assert(digiViewEnd(47, 60, 100, 14, -20) == 0);    // forward past the newest: follows again
+  assert(digiViewEnd(0, 500, 100, 14, 1000) == 414); // stops at the oldest kept, 401..414 in view
+  assert(digiViewEnd(47, 500, 100, 14, 0) == 414);   // the ring passed the held view
+  assert(digiViewEnd(47, 500, 100, 14, -1) == 415);  // and one step forward from there moves at once
+}
+
 int main(int argc, char **argv) {
   if (argc == 1) {
+    testViewEnd();
     testDemoSlots(false);
     testDemoSlots(true);
     testSpans();

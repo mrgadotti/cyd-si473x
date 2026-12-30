@@ -347,6 +347,7 @@ static void fillDigi(UiState &s) {
   s.isDigiDemo = g_si4735.isDemo;
   s.isEncoderScroll = g_isEncoderScroll;
   s.digiScroll = g_digiScroll;
+  s.digiEnd = g_digiEnd;
   if (clockIsSet()) {
     time_t now = time(nullptr);
     strftime(s.utcClock, sizeof(s.utcClock), "%H:%M:%S", gmtime(&now));

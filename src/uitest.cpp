@@ -3,6 +3,8 @@
 #include "display.h"
 #include "net.h"
 #include "digi.h"
+#include "ui_digi.h"
+#include "ui_layout.h"
 #include "lv_input.h"
 #include "uitest.h"
 
@@ -24,7 +26,7 @@ static void printUiStats() {
 
 // Serial line commands (see tools/uitest.py):
 // "T x y" one touch, "L x y" one touch held long, "S" screen dump, "E n" n encoder detents (negative: CCW), "P" stats,
-// "R" full repaint, "C epoch" sets the clock, "Q" which screen is up, "G x y1 y2" a drag on an LVGL widget, "H request" HTTP to our own server (0x01 stands for CR LF).
+// "R" full repaint, "C epoch" sets the clock, "Q" which screen is up, "G x y1 y2" a drag on the decode list or the CW text, "H request" HTTP to our own server (0x01 stands for CR LF).
 bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
   const size_t LINE_SIZE = 8192;  // a whole HTTP request for "H"; on the heap: static RAM is nearly full
   static char *commandLine = (char *)malloc(LINE_SIZE);
@@ -66,6 +68,8 @@ bool uiTestPoll(uint16_t *x, uint16_t *y, bool isScreenReady) {
         delay(40);
       }
       g_pointer = uint32_t(a) << 16 | uint32_t(to);
+      // the decode list is scrolled by loopTask, not by LVGL
+      if (g_digiScreen == SCREEN_DIGI) digiScrollBy((to - b) / DIGI_ROW_H);
     }
     else if (commandLine[0] == 'H') {
       String request(commandLine + 2);

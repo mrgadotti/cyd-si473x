@@ -74,7 +74,7 @@ The file table is in README.md ("Source layout"). In short:
 - **Memory with Wi-Fi on:** static DRAM is nearly full (about 5 kB left in the static segment), so put new buffers on
   the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
   with the access point, far less while a request runs). Do not build large cJSON trees.
-- **DIGI and CW memory:** they do not fit beside Wi-Fi (heap estimate on the 3 kHz span: FT8 95 kB, FT4 58 kB, CW 42 kB,
+- **DIGI and CW memory:** they do not fit beside Wi-Fi (heap estimate on the 3 kHz span: FT8 98 kB, FT4 61 kB, CW 44 kB,
   against about 50 kB free with the access point). `releaseNetwork()` (src/digi.cpp) calls `netSleep(true)` after waiting for the
   clock, and BACK (src/ui_digi.cpp) calls `netSleep(false)`. A new way to leave those screens must do both `digiStop()`
   and `netSleep(false)`. While one is open, web changes are refused and the screen saver does not run.
@@ -90,9 +90,10 @@ The file table is in README.md ("Source layout"). In short:
   display task, never in a static initialiser. A new colour needs a value in every palette (YAESU and ICOM).
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
-  The exceptions are a draw event of the decode table (slot separators, right
-aligned numbers), and the decode table, the CW
-text and the keyboard: core 1 forwards the touch to an LVGL pointer device (include/lv_input.h).
+  The exceptions are the CW text and the keyboard (core 1 forwards the touch to an LVGL
+  pointer device) and a draw event of the decode table (slot separators, right aligned numbers). The decode list is not
+  scrolled by LVGL: core 1 keeps `g_digiEnd` (`digiViewEnd()`, include/digi_core.h) and the table holds the rows in view
+  (include/lv_input.h).
 - **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding
   widgets read `lv_mem_max` in the `perf` line. A new widget type must be enabled in lv_conf.h.
 - **Redraw:** set widgets with the `uiSet*` helpers, or compare first. An unconditional LVGL setter in an update

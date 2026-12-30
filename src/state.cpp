@@ -17,6 +17,7 @@ bool g_isThirdPageShown      = false;
 uint8_t g_digiScreen, g_digiMode;
 bool g_isEncoderScroll;
 int16_t g_digiScroll;
+uint32_t g_digiEnd;
 #ifdef BOARD_ORIGINAL
 std::atomic<int> g_sampledSwitch{-1};
 #endif

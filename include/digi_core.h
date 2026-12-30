@@ -39,6 +39,10 @@ void digiWaterfallRow(const uint8_t *magnitudes, int count, float &floor, uint8_
 // One waterfall row over the whole axis from count values that cover 0 to spanHz: blank above spanHz
 void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, float &floor, uint8_t (&out)[DIGI_WATER_COLS]);
 
+// The view of the decode list: the decode (counted from 1) in its bottom row, 0 while it follows the newest, moved by
+// rows (positive: back in time). count decodes so far, the last history of them kept, visible of them in view.
+uint32_t digiViewEnd(uint32_t end, uint32_t count, uint32_t history, uint32_t visible, int rows);
+
 // ---------------------------------------------------------------------------------------- demo signals
 
 const int DEMO_STATIONS = 3;

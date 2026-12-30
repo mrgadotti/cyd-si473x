@@ -1,5 +1,5 @@
 // DIGI (FT8/FT4) and CW screens of the display module: frequency on top, waterfall, then the decode table
-// (lv_table) or the CW text (lv_textarea). The waterfall is pushed straight to the panel: LVGL would turn an indexed
+// (lv_table, only the rows in view: loopTask owns the scrolling) or the CW text (lv_textarea). The waterfall is pushed straight to the panel: LVGL would turn an indexed
 // canvas into a 60 kB ARGB8888 copy before drawing it.
 
 #include <Arduino.h>
@@ -12,11 +12,13 @@ namespace {
 struct {
   lv_obj_t *frequency, *mode, *radioMode, *status, *demo, *led, *table, *text;
   uint32_t shownCount, shownGeneration, shownWater;
+  lv_obj_t *older;
   int16_t scroll;
-  int rowH;
+  uint32_t shownEnd;
+  int visibleRows;
 } w;
 
-const int TABLE_COLUMNS = 5, HEADER_H = 14;
+const int TABLE_COLUMNS = 5, HEADER_H = DIGI_LIST_Y - DIGI_HEAD_Y;
 const char *const HEADINGS[TABLE_COLUMNS] = {"UTC", "dB", "DT", "Freq", "Message"};
 // widths, landscape and portrait, in the 6 pixel cells of the mono font: a standard message fits in both
 const int16_t WIDTHS[2][TABLE_COLUMNS] = {{42, 24, 30, 30, 194}, {42, 24, 30, 30, 114}};
@@ -60,20 +62,20 @@ void styleCell(lv_event_t *e) {
 }
 
 void buildTable(lv_obj_t *p, bool v) {
-  UiRect zone = digiScrollZone(v);
+  UiRect zone = digiListZone(v);
   const lv_font_t &font = uiFontGlcd;  // mono: the columns line up
-  uiRect(p, 0, zone.y, zone.w, HEADER_H, UI_POP_TITLE);
-  // whole rows only, so that none is cut by the header
-  int rowH = lv_font_get_line_height(&font) + 2, height = (zone.h - HEADER_H) / rowH * rowH;
+  uiRect(p, 0, DIGI_HEAD_Y, zone.w, HEADER_H, UI_POP_TITLE);
+  w.visibleRows = digiListRows(v);
   w.table = lv_table_create(p);
-  lv_obj_set_pos(w.table, 0, zone.y + HEADER_H);
-  lv_obj_set_size(w.table, zone.w, height);
-  w.rowH = rowH;
+  lv_obj_set_pos(w.table, 0, zone.y);
+  lv_obj_set_size(w.table, zone.w, zone.h);
   styleScrolled(w.table, font);
-  lv_obj_set_style_pad_ver(w.table, 1, LV_PART_ITEMS);
+  lv_obj_remove_flag(w.table, LV_OBJ_FLAG_SCROLLABLE);
+  int pad = DIGI_ROW_H - lv_font_get_line_height(&font);
+  lv_obj_set_style_pad_top(w.table, pad / 2, LV_PART_ITEMS);
+  lv_obj_set_style_pad_bottom(w.table, pad - pad / 2, LV_PART_ITEMS);
   lv_obj_set_style_pad_left(w.table, PAD_LEFT, LV_PART_ITEMS);
   lv_obj_set_style_pad_right(w.table, PAD_RIGHT, LV_PART_ITEMS);
-  lv_obj_set_scroll_dir(w.table, LV_DIR_VER);
   lv_obj_set_style_border_width(w.table, 1, LV_PART_ITEMS);
   lv_obj_set_style_border_side(w.table, LV_BORDER_SIDE_TOP, LV_PART_ITEMS);
   lv_obj_set_style_border_color(w.table, uiColor(UI_DIVIDER), LV_PART_ITEMS);
@@ -84,14 +86,16 @@ void buildTable(lv_obj_t *p, bool v) {
   int x = 0;
   for (int c = 0; c < TABLE_COLUMNS; c++) {
     lv_table_set_column_width(w.table, c, WIDTHS[v][c]);
-    uiLabel(p, font, UI_ORANGE, x + PAD_LEFT, zone.y + 11, WIDTHS[v][c] - PAD_LEFT - PAD_RIGHT,
+    uiLabel(p, font, UI_ORANGE, x + PAD_LEFT, DIGI_HEAD_Y + 10, WIDTHS[v][c] - PAD_LEFT - PAD_RIGHT,
             isNumberColumn(c) ? UI_RIGHT : UI_LEFT, HEADINGS[c]);
     x += WIDTHS[v][c];
   }
+  // how many newer decodes are below the view
+  w.older = uiLabel(p, font, UI_WHITE, zone.w - 70, DIGI_HEAD_Y + 10, 66, UI_RIGHT);
 }
 
 void buildText(lv_obj_t *p, bool v) {
-  UiRect zone = digiScrollZone(v);
+  UiRect zone = cwTextZone(v);
   w.text = lv_textarea_create(p);
   lv_obj_set_pos(w.text, 0, zone.y);
   lv_obj_set_size(w.text, zone.w, zone.h);
@@ -100,22 +104,27 @@ void buildText(lv_obj_t *p, bool v) {
   lv_obj_set_style_opa(w.text, LV_OPA_TRANSP, LV_PART_CURSOR);
 }
 
-void fillTable() {
-  bool follow = isAtBottom(w.table);
-  int count = min<uint32_t>(g_digi.decodeCount, DIGI_ROWS);
-  lv_table_set_row_count(w.table, max(count, 1));
-  for (int i = 0; i < count; i++) {
-    const DigiRow &row = g_digi.rows[(g_digi.decodeCount - count + i) % DIGI_ROWS];
+// The rows in view, ending at the decode `end` (0: the newest), oldest on top
+void fillTable(uint32_t end) {
+  uint32_t total = g_digi.decodeCount;
+  uint32_t kept = min<uint32_t>(total, DIGI_ROWS), shown = min<uint32_t>(kept, w.visibleRows);
+  uint32_t last = end ? min(max(end, total - kept + shown), total) : total;  // the ring may have passed `end`
+  lv_table_set_row_count(w.table, max<uint32_t>(shown, 1));
+  for (int i = 0; i < int(shown); i++) {
+    const DigiRow &row = g_digi.rows[(last - shown + i) % DIGI_ROWS];
     lv_table_set_cell_value(w.table, i, 0, row.time);
     lv_table_set_cell_value_fmt(w.table, i, 1, "%d", row.decode.snr);
     int tenths = row.decode.dtTenths;
     lv_table_set_cell_value_fmt(w.table, i, 2, "%s%d.%d", tenths < 0 ? "-" : "", abs(tenths) / 10, abs(tenths) % 10);
     lv_table_set_cell_value_fmt(w.table, i, 3, "%u", row.decode.freq);
     lv_table_set_cell_value(w.table, i, 4, row.decode.text);
+    lv_table_set_cell_ctrl(w.table, i, 4, LV_TABLE_CELL_CTRL_TEXT_CROP);  // one line: rows keep their height
   }
-  if (!count)
+  if (!shown)
     for (int c = 0; c < TABLE_COLUMNS; c++) lv_table_set_cell_value(w.table, 0, c, "");
-  if (follow || !count) toBottom(w.table);
+  char older[12] = "";
+  if (last < total) snprintf(older, sizeof(older), "+%u new", unsigned(total - last));
+  uiSetText(w.older, older);
 }
 
 void fillText() {
@@ -150,20 +159,41 @@ const uint16_t PALETTE[16] = {0x0000, 0x0006, 0x000B, 0x0011, 0x0017, 0x001F, 0x
 
 }  // namespace
 
+// The few characters of the DIGI strip
+const char *shortStatus(uint8_t status) {
+  switch (status) {
+    case DIGI_SYNCING: return "SYNC";
+    case DIGI_NO_CLOCK: return "NO CLOCK";
+    case DIGI_WAITING: return "WAIT";
+    case DIGI_RECEIVING: return "RX";
+    case DIGI_DECODING: return "DECODE";
+    case DIGI_NO_MEMORY: return "NO MEM";
+    case DIGI_NO_AUDIO: return "NO AUDIO";
+  }
+  return "";
+}
+
 void digiScreenBuild(lv_obj_t *p, const UiState &s) {
   bool v = s.isVertical, isCw = s.screen == SCREEN_CW;
   w = {};
   w.shownGeneration = ~0u;
   w.scroll = s.digiScroll;
-  w.mode = uiBadge(p, 2, 4, 44, 18, UI_RED);
-  w.radioMode = uiBadge(p, 2, 26, 44, 18, UI_BADGE);
-  w.frequency = frequencyLabel(p, v ? 46 : 80, v ? 238 : 316, 41);
-  w.status = uiLabel(p, uiFontSmall, UI_ORANGE, 2, 57, v ? 180 : 200);
-  w.demo = uiBadge(p, (v ? 240 : 320) - 46, 46, 44, 14, UI_RED);
-  lv_label_set_text(w.demo, "DEMO");
-  uiSetShown(w.demo, s.isDigiDemo);
+  int width = v ? 240 : 320;
+  if (isCw) {
+    w.mode = uiBadge(p, 2, 4, 44, 18, UI_RED);
+    w.radioMode = uiBadge(p, 2, 26, 44, 18, UI_BADGE);
+    w.frequency = frequencyLabel(p, v ? 46 : 80, v ? 238 : 316, 41);
+    w.status = uiLabel(p, uiFontSmall, UI_ORANGE, 2, 57, v ? 180 : 200);
+    w.demo = uiBadge(p, width - 46, 46, 44, 14, UI_RED);
+    lv_label_set_text(w.demo, "DEMO");
+    uiSetShown(w.demo, s.isDigiDemo);
+  } else {  // one strip: the keys, with the frequency and the state between the mode key and the others
+    int x = v ? 42 : 58, space = v ? 76 : 92;
+    w.frequency = uiLabel(p, uiFontSmall, UI_WHITE, x, 12, space, UI_CENTER);
+    w.status = uiLabel(p, uiFontGlcd, UI_ORANGE, x, 24, space, UI_CENTER);
+  }
   // the axis of the waterfall, under it
-  int width = v ? 240 : 320, axisY = DIGI_WATER_Y + DIGI_WATER_ROWS + 9;
+  int axisY = (isCw ? CW_WATER_Y : DIGI_WATER_Y) + DIGI_WATER_ROWS + 9;
   uiLabel(p, uiFontGlcd, UI_ORANGE, 0, axisY, 30, UI_LEFT, "0");
   uiLabel(p, uiFontGlcd, UI_ORANGE, width / 3 - 20, axisY, 40, UI_CENTER, "1000");
   uiLabel(p, uiFontGlcd, UI_ORANGE, width * 2 / 3 - 20, axisY, 40, UI_CENTER, "2000");
@@ -181,29 +211,31 @@ void digiScreenUpdate(lv_obj_t *p, const UiState &s) {
   char frequency[16];
   formatFrequency(frequency, s.frequency, s.bandType, s.mode, s.tuneBfoHz);
   uiSetText(w.frequency, frequency);
-  uiSetText(w.mode, isCw ? "CW" : s.digiMode == DIGI_FT4 ? "FT4" : "FT8");
-  uiSetText(w.radioMode, s.modeName);
+  if (isCw) {
+    uiSetText(w.mode, "CW");
+    uiSetText(w.radioMode, s.modeName);
+  }
   char status[48];
   if (s.digiStatus == DIGI_LISTENING) snprintf(status, sizeof(status), "Tone %d Hz   %u WPM", CW_TONE_HZ, s.cwWpm);
-  else if (!isCw && s.utcClock[0] && s.digiStatus != DIGI_NO_MEMORY) snprintf(status, sizeof(status), "%s UTC  %s", s.utcClock, statusText(s));
-  else strlcpy(status, statusText(s), sizeof(status));
+  else if (isCw) strlcpy(status, statusText(s), sizeof(status));
+  else snprintf(status, sizeof(status), "%s %s", s.isDigiDemo ? "DEMO" : s.utcClock, shortStatus(s.digiStatus));
   uiSetText(w.status, status);
   if (w.led) uiSetBg(w.led, s.cwKey ? 0xFFE0 : UI_DIVIDER);
 
   digiLock();
   uint32_t count = isCw ? g_digi.textCount : g_digi.decodeCount;
-  if (count != w.shownCount || g_digi.generation != w.shownGeneration) {
+  if (count != w.shownCount || g_digi.generation != w.shownGeneration || (!isCw && s.digiEnd != w.shownEnd)) {
     w.shownCount = count;
+    w.shownEnd = s.digiEnd;
     w.shownGeneration = g_digi.generation;
     if (isCw) fillText();
-    else fillTable();
+    else fillTable(s.digiEnd);
   }
   digiUnlock();
 
-  if (s.digiScroll != w.scroll) {
-    lv_obj_t *obj = isCw ? w.text : w.table;
-    lv_obj_update_layout(obj);
-    lv_obj_scroll_by_bounded(obj, 0, (w.scroll - s.digiScroll) * (isCw ? lv_font_get_line_height(&uiFontKey) : w.rowH), LV_ANIM_OFF);
+  if (isCw && s.digiScroll != w.scroll) {
+    lv_obj_update_layout(w.text);
+    lv_obj_scroll_by_bounded(w.text, 0, (w.scroll - s.digiScroll) * lv_font_get_line_height(&uiFontKey), LV_ANIM_OFF);
     w.scroll = s.digiScroll;
   }
   pageKeys(p, s, s.layout);
@@ -229,7 +261,7 @@ void digiScreenPushWaterfall(const UiState &s, bool isRepainted) {
         int mark = CW_TONE_HZ * width / DIGI_SPAN_MAX_HZ;
         line[mark] = line[mark + 1] = 0xF800;
       }
-      displayPushRow(0, DIGI_WATER_Y + y, width, line);
+      displayPushRow(0, (s.screen == SCREEN_CW ? CW_WATER_Y : DIGI_WATER_Y) + y, width, line);
     }
   }
   digiUnlock();
