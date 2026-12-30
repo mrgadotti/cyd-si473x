@@ -7,6 +7,7 @@
 #include "ui_scan.h"
 #include "ui_memo.h"
 #include "ui_setup.h"
+#include "ui_digi.h"
 #include "storage.h"
 #include "radio_sleep.h"
 #include "hold.h"
@@ -106,7 +107,7 @@ void expireSquelchAdjust()  {
 void showMainPage() {
   //=======================================================================================
   // the lists and the keypad opened on the NEW screen close back to it; at boot it may be the RSSI screen
-  g_isSubScreenShown = g_isNewShown or g_isRssiShown or g_isFmRdsShown;
+  g_isSubScreenShown = g_isNewShown or g_isRssiShown or g_isFmRdsShown or g_digiScreen;
   g_isMainPageShown = !g_isSubScreenShown;
   g_lastBatteryUpdateMs = 0;
   refreshFrequency();
@@ -695,6 +696,8 @@ void handleThirdPageButtons() {
     g_isFmRdsShown = true;
     g_isSubScreenShown = true;
   }
+  if (n == BUTTON_PAGE3_DIGI) openDigiScreen(SCREEN_DIGI);
+  if (n == BUTTON_PAGE3_CW) openDigiScreen(SCREEN_CW);
   if (n == BUTTON_PAGE3_BACK) {
     g_isThirdPageShown = false;
     showMainPage();

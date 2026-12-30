@@ -8,7 +8,7 @@
 
 enum UiScreen { SCREEN_SPLASH, SCREEN_MAIN, SCREEN_SECOND, SCREEN_LIST, SCREEN_KEYPAD, SCREEN_MEMORY, SCREEN_SETUP, SCREEN_SCOPE,
                 SCREEN_INFO, SCREEN_SAVER, SCREEN_BFO, SCREEN_CALIBRATE, SCREEN_THIRD, SCREEN_RSSI, SCREEN_NEW, SCREEN_KEYBOARD,
-                SCREEN_FM };
+                SCREEN_FM, SCREEN_DIGI, SCREEN_CW };
 enum UiDialog { DIALOG_NONE, DIALOG_CLEAR, DIALOG_MEMORIES, DIALOG_FACTORY, DIALOG_REBOOTING, DIALOG_WIFI, DIALOG_ROTATE };
 enum UiAdjust { ADJUST_NONE, ADJUST_VOLUME, ADJUST_SQUELCH, ADJUST_ATTENUATOR, ADJUST_DIMMER };
 enum UiSeek { SEEK_NONE, SEEK_SHOWN_UP, SEEK_SHOWN_DOWN };
@@ -111,6 +111,11 @@ struct UiState {
   int16_t  bBfoHz;
   const char *bModeName;
   uint8_t  cbChannel;        // 0: no channel mode here; CB_BETWEEN: tuned between channels
+  // DIGI and CW screens; the decodes, the text and the waterfall are in g_digi (include/digi.h)
+  uint8_t  digiMode, digiStatus, cwWpm;
+  bool     cwKey, isDigiDemo, isEncoderScroll;
+  int16_t  digiScroll;       // encoder detents turned while it scrolls
+  char     utcClock[9];
 };
 
 // Scope columns, shared with the sweep. Hold the mux to move several of them or to copy them, never to draw.

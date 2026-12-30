@@ -7,6 +7,7 @@
 #include "input.h"
 #include "net.h"
 #include "netclock.h"
+#include "digi.h"
 #include "radio.h"
 #include "web_radio.h"
 #include "ui_buttons.h"
@@ -37,6 +38,8 @@ static uint8_t currentLayout(const UiState &s) {
     case SCREEN_RSSI: return LAYOUT_RSSI;
     case SCREEN_FM: return LAYOUT_RSSI;  // the same keys
     case SCREEN_NEW: return g_isNewSecondPage ? LAYOUT_NEW2 : LAYOUT_NEW;
+    case SCREEN_DIGI: return LAYOUT_DIGI;
+    case SCREEN_CW: return LAYOUT_CW;
     case SCREEN_KEYPAD: return LAYOUT_KEYPAD;
     case SCREEN_MEMORY: return LAYOUT_MEMORY;
     case SCREEN_SETUP: return LAYOUT_SETUP;
@@ -69,6 +72,7 @@ static uint8_t currentScreen() {
   if (g_isNewShown) return SCREEN_NEW;
   if (g_isRssiShown) return SCREEN_RSSI;
   if (g_isFmRdsShown) return SCREEN_FM;
+  if (g_digiScreen) return g_digiScreen;
   if (g_isThirdPageShown) return SCREEN_THIRD;
   return g_isSecondPageShown ? SCREEN_SECOND : SCREEN_MAIN;
 }
@@ -104,6 +108,8 @@ static void fillKeys(UiState &s) {
     set(s.onKeys, BUTTON_NEW_CHANNEL, isCbChannelMode());
     set(s.encoderKeys, BUTTON_MAIN_ATTENUATOR, g_isAttenuatorAdjustActive);
   }
+  if (s.layout == LAYOUT_DIGI) set(s.onKeys, BUTTON_DIGI_SCROLL, !g_isEncoderScroll);
+  if (s.layout == LAYOUT_CW) set(s.onKeys, BUTTON_DIGI_SCROLL, g_isEncoderScroll);
   s.pressedKey = g_pressedKey;
   s.selectedKey = -1;
   if (s.layout == LAYOUT_HAM_BANDS or s.layout == LAYOUT_BANDS) s.selectedKey = g_bandIndex;
@@ -332,6 +338,22 @@ static void fillScan(UiState &s) {
 }
 
 //=======================================================================================
+static void fillDigi(UiState &s) {
+  //=======================================================================================
+  s.digiMode = g_digiMode;
+  s.digiStatus = digiStatus();
+  s.cwWpm = digiCwWpm();
+  s.cwKey = digiCwKey();
+  s.isDigiDemo = g_si4735.isDemo;
+  s.isEncoderScroll = g_isEncoderScroll;
+  s.digiScroll = g_digiScroll;
+  if (clockIsSet()) {
+    time_t now = time(nullptr);
+    strftime(s.utcClock, sizeof(s.utcClock), "%H:%M:%S", gmtime(&now));
+  }
+}
+
+//=======================================================================================
 void publish() {
   //=======================================================================================
 #ifdef UI_TEST
@@ -370,6 +392,7 @@ void publish() {
   if (s.screen == SCREEN_MEMORY) fillMemoryRows(s);
   if (s.screen == SCREEN_SETUP) fillSetupRows(s);
   if (s.screen == SCREEN_SCOPE) fillScan(s);
+  if (s.screen == SCREEN_DIGI or s.screen == SCREEN_CW) fillDigi(s);
   s.rssiSpan = g_rssiSpan;
   s.isNeedleSlow = g_isNeedleSlow;
   s.isGraphHeld = g_isGraphHeld;
@@ -402,7 +425,7 @@ void publish() {
   }
   // setup pages and the preset bank change what a tap does without changing the layout
   static uint32_t lastScreen, screenSeq;
-  uint32_t screen = s.screen | s.layout << 4 | s.dialog << 12 | s.isVertical << 15 | s.setupPage << 16 | uint32_t(s.isPresetBank) << 20;
+  uint32_t screen = s.screen | s.layout << 5 | s.dialog << 13 | s.isVertical << 16 | s.setupPage << 17 | uint32_t(s.isPresetBank) << 22;
   if (!screenSeq or screen != lastScreen) {
     lastScreen = screen;
     screenSeq++;
@@ -447,6 +470,7 @@ void refreshFrequency() {
 //=======================================================================================
 void readBattery() {
   //=======================================================================================
+  if (g_digiScreen) return; // the audio sampler owns ADC1
 #ifdef BOARD_ORIGINAL
   if (WiFi.getMode() != WIFI_MODE_NULL) return; // ADC2 belongs to Wi-Fi: keep the last reading
 #endif
@@ -457,7 +481,7 @@ void readBattery() {
 //=======================================================================================
 void updateBatteryReadout() { //battery info
   //=======================================================================================
-  if (millis() - g_lastBatteryUpdateMs <= 10000) return;
+  if (g_digiScreen or millis() - g_lastBatteryUpdateMs <= 10000) return;
   readBattery();
   g_lastBatteryUpdateMs = millis();
   if (g_batteryPercent < 5) errorBeep();

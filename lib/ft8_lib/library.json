@@ -1,0 +1,7 @@
+{
+  "name": "ft8_lib",
+  "version": "0.0.0-9fec6ca",
+  "repository": {"type": "git", "url": "https://github.com/kgoba/ft8_lib.git"},
+  "license": "MIT",
+  "build": {"srcDir": ".", "includeDir": ".", "flags": "-I."}
+}

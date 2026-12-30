@@ -55,6 +55,8 @@ inline constexpr ButtonDef buttons[] = {
   {3,   LAYOUT_THIRD_PAGE,  "A=B",     80,  188,   80,  196},
   {5,   LAYOUT_THIRD_PAGE,  "FM RDS", 160,  188,  160,  196},
   {4,   LAYOUT_THIRD_PAGE,  "SLEEP",  160,  144,  160,  152},
+  {6,   LAYOUT_THIRD_PAGE,  "DIGI",     0,  232,    0,  108},
+  {7,   LAYOUT_THIRD_PAGE,  "CW",      80,  232,   80,  108},
   {11,  LAYOUT_THIRD_PAGE,  "BACK",   160,  276,  240,  196},
 
   {0,   LAYOUT_RSSI,         "SPAN",     0,  288,    0,  208},
@@ -79,6 +81,15 @@ inline constexpr ButtonDef buttons[] = {
   {3,   LAYOUT_NEW2,        "AGC",     60,  276,   80,  207},
   {15,  LAYOUT_NEW2,        "NEXT",   120,  276,  160,  207},
   {11,  LAYOUT_NEW2,        "BACK",   180,  276,  240,  207},
+
+  {0,   LAYOUT_DIGI,        "FT8/FT4",  0,  288,    0,  208},
+  {1,   LAYOUT_DIGI,        "TUNE",    60,  288,   80,  208},
+  {2,   LAYOUT_DIGI,        "CLR",    120,  288,  160,  208},
+  {3,   LAYOUT_DIGI,        "BACK",   180,  288,  240,  208},
+
+  {1,   LAYOUT_CW,          "SCROLL",   0,  288,   80,  208},
+  {2,   LAYOUT_CW,          "CLR",     80,  288,  160,  208},
+  {3,   LAYOUT_CW,          "BACK",   160,  288,  240,  208},
 
   {3,   LAYOUT_HAM_BANDS,   "NDB",      0,   80,   40,   80},
   {4,   LAYOUT_HAM_BANDS,   "630M",     0,  120,   40,  120},
@@ -200,6 +211,8 @@ inline UiRect buttonRect(const ButtonDef &button, bool vertical) {
   if (button.layout == LAYOUT_MAIN_PAGE || button.layout == LAYOUT_SECOND_PAGE || button.layout == LAYOUT_THIRD_PAGE) r.h = 44;
   if (button.layout == LAYOUT_RSSI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys, a buttonmatrix
   if (button.layout == LAYOUT_NEW || button.layout == LAYOUT_NEW2) { r.w = vertical ? 60 : 80; r.h = vertical ? 44 : 33; }
+  if (button.layout == LAYOUT_DIGI) { r.w = vertical ? 60 : 80; r.h = 32; }  // soft keys
+  if (button.layout == LAYOUT_CW) r.h = 32;
   if (button.layout == LAYOUT_KEYPAD && !vertical && !strcmp(button.caption, "ENT")) r.h = 80;
   return r;
 }
@@ -233,6 +246,10 @@ inline void calibrationTarget(int step, int &x, int &y) {
   x = step == 1 || step == 2 ? 320 - CALIBRATION_INSET : CALIBRATION_INSET;
   y = step >= 2 ? 240 - CALIBRATION_INSET : CALIBRATION_INSET;
 }
+
+// DIGI and CW screens: the waterfall, then what scrolls by touch (down to the soft keys)
+const int DIGI_WATER_Y = 61;
+inline UiRect digiScrollZone(bool vertical) { return {0, 111, int16_t(vertical ? 240 : 320), int16_t(vertical ? 175 : 95)}; }
 
 // Scope graph
 const int SCAN_TOP_Y = 93;

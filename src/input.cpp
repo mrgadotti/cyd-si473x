@@ -80,6 +80,10 @@ void handleEncoderRotation()  {
   int steps = g_encoderSteps.exchange(0); // detents arriving from now on wait for the next pass
   if (steps != 0)
   {
+    if (g_digiScreen and g_isEncoderScroll and !g_isBfoActive and !g_isVolumeAdjustActive) {
+      g_digiScroll += steps;
+      return;
+    }
     bool shouldTune = true;
     int direction = steps > 0 ? 1 : -1;
     if (boost * direction < 0) boost = 0;

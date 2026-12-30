@@ -15,6 +15,7 @@
 #define PIN_ENCODER_B        17
 #define PIN_ENCODER_SWITCH   33  // rests at mid supply (18k/18k divider): read it with isEncoderPressed()
 #define PIN_BATTERY_ADC      25  // ADC2: unreadable while Wi-Fi is on
+#define PIN_AUDIO_ADC        35  // receiver audio, ADC1: the DIGI and CW decoders
 #define PIN_BEEPER           32  // drives a buzzer through a transistor: on/off, not a tone
 #define PIN_BACKLIGHT        14  // through a PNP transistor, active LOW
 #define PIN_AUDIO_MUTE       27  // HIGH mutes
@@ -30,6 +31,7 @@
 #define PIN_ENCODER_B    19
 #define PIN_ENCODER_SWITCH   23
 #define PIN_BATTERY_ADC         35
+#define PIN_AUDIO_ADC           35  // the same pin (connector P3): receiver audio for DIGI and CW, or the battery
 #define PIN_BEEPER           26
 #define PIN_BACKLIGHT      21
 #endif
@@ -56,9 +58,17 @@
 #define LAYOUT_RSSI   17
 #define LAYOUT_NEW   18
 #define LAYOUT_NEW2  19 // the second key page of the NEW screen
+#define LAYOUT_DIGI  21
+#define LAYOUT_CW    22
+#ifdef BOARD_ORIGINAL
+#include <atomic>
+// The switch as the audio sampler of DIGI and CW reads it (it owns ADC1 then), -1 while that does not run
+extern std::atomic<int> g_sampledSwitch;
+#endif
 inline bool isEncoderPressed() {
 #ifdef BOARD_ORIGINAL
-  return analogRead(PIN_ENCODER_SWITCH) < 500; // the original sketch's threshold
+  int sampled = g_sampledSwitch;
+  return (sampled < 0 ? analogRead(PIN_ENCODER_SWITCH) : sampled) < 500; // the original sketch's threshold
 #else
   return digitalRead(PIN_ENCODER_SWITCH) == LOW;
 #endif
@@ -124,6 +134,13 @@ inline bool isSsbMode(int mode) { return mode == MODE_LSB || mode == MODE_USB ||
 #define BUTTON_PAGE3_SLEEP     4
 #define BUTTON_PAGE3_BACK     11
 #define BUTTON_PAGE3_FM       5  // the FM screen: greyed out off FM
+#define BUTTON_PAGE3_DIGI     6
+#define BUTTON_PAGE3_CW       7
+
+#define BUTTON_DIGI_MODE   0
+#define BUTTON_DIGI_SCROLL 1  // TUNE on DIGI, SCROLL on CW: what the encoder does
+#define BUTTON_DIGI_CLEAR  2
+#define BUTTON_DIGI_BACK   3
 
 #define BUTTON_RSSI_SPAN    0
 #define BUTTON_RSSI_SPEED   1

@@ -45,6 +45,14 @@ struct RdsPanel {
 void fmPanelBuild(lv_obj_t *parent, RdsPanel &panel, bool vertical);
 void fmPanelUpdate(RdsPanel &panel, const UiState &state);
 
+// The frequency in its large cells
+lv_obj_t *frequencyLabel(lv_obj_t *parent, int x, int rightX, int baseline);
+// Writes pixels straight to the panel: the waterfall
+void displayPushRow(int x, int y, int width, const uint16_t *pixels);
+// DIGI and CW screens (src/display_digi.cpp)
+void digiScreenBuild(lv_obj_t *parent, const UiState &state);
+void digiScreenUpdate(lv_obj_t *parent, const UiState &state);
+void digiScreenPushWaterfall(const UiState &state, bool isRepainted);  // after LVGL has drawn
 // NEW screen
 void newScreenBuild(lv_obj_t *parent, const UiState &state);
 void newScreenUpdate(lv_obj_t *parent, const UiState &state);

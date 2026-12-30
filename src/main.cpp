@@ -59,7 +59,7 @@
 //  | Encoder A       |  18  | microSD slot CLK     (common to GND)       |
 //  | Encoder B       |  19  | microSD slot MISO                          |
 //  | Encoder switch  |  23  | microSD slot MOSI    (switch to GND)       |
-//  | Battery sense   |  35  | connector P3, needs an external divider    |
+//  | Audio or battery|  35  | connector P3, see README.md, "DIGI and CW" |
 //  | Beeper          |  26  | onboard speaker amplifier                  |
 //  | Backlight       |  21  | onboard, active HIGH                       |
 //  |-----------------|------|--------------------------------------------|
@@ -78,6 +78,7 @@
 #include "ui_scan.h"
 #include "ui_memo.h"
 #include "ui_setup.h"
+#include "ui_digi.h"
 #include "net.h"
 #include "web_radio.h"
 
@@ -283,10 +284,10 @@ void loop() {
   // Pressed will be set true is there is a valid touch on the screen
 
   while (g_isLocked or ((g_isScreenTouched == false) and (g_encoderSteps == 0) and (!isEncoderPressed()))) {  // wait loop
-    webPoll(WEB_ALL); // before the touch read: it publishes what it changes
+    webPoll(g_digiScreen ? WEB_REFUSE : WEB_ALL); // before the touch read: it publishes what it changes
     if (g_isLocked) pollLockedPanel();
     else g_isScreenTouched = readTouch(&g_touchX, &g_touchY);
-    if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle)) runScreenSaver();
+    if (millis() - g_lastActivityMs > uint32_t(g_saverTimeoutMin * 60000) and (g_isScreenSaverEnabled or g_isBacklightOffOnIdle) and !g_digiScreen) runScreenSaver();
     updateSignalQuality();
     g_accelLevel = chipOption(CS_TUNE_ACCEL); // the encoder interrupt may not read flash tables
     if (g_isBatteryShown) updateBatteryReadout();
@@ -345,6 +346,8 @@ void loop() {
       if (g_isRssiShown or g_isFmRdsShown) handleRssiScreen();
 
       if (isNewOnTop) handleNewScreen();
+
+      if (g_digiScreen) handleDigiScreen();
 
       if (g_isVolumeAdjustActive) {
         g_isVolumeAdjustActive = false;

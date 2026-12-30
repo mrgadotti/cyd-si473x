@@ -14,12 +14,13 @@ and lists what breaks when ignored.
 - Serial monitor: `pio device monitor`, 115200 baud. Opening the serial port can reboot the board. Do not open it while
   another session uses the board. `tools/uitest.py` clears DTR before it opens the port, for the same reason.
 - `python3 tools/uitest.py selftest` checks the script without a board. The script needs pyserial.
-- The UI test on the board: `python3 tools/uitest.py --port PORT shot|touch|hold|enc|http|perf|stress|clock|selftest`
+- The UI test on the board: `python3 tools/uitest.py --port PORT shot|touch|hold|drag|enc|wait|http|perf|stress|clock|selftest`
   (commands are listed in README.md, "UI test"). `enc` is never accelerated. `http` asks the board's own web server over
   loopback, so it needs Wi-Fi on but no network. A screen dump takes about 14 s.
 - Host tests, no board needed:
   - `g++ -Wall -I include tools/test_tuning.cpp -o /tmp/tt && /tmp/tt` (include/tuning.h).
   - Web data (include/web_data.h): `g++ -Wall -I include -I ~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/json/cJSON tools/test_web_data.cpp src/web_data.cpp -l:libcjson.so.1 -o /tmp/tw && /tmp/tw`.
+  - FT8/FT4 and CW decoders (src/digi_core.cpp): tools/test_digi.cpp, the build command is in its header.
   - VFO and CB logic (include/vfo.h, include/cb.h): `g++ -Wall -I include tools/test_vfo_cb.cpp -o /tmp/tv && /tmp/tv`.
   - Unlock hold (include/hold.h): `g++ -Wall -I include tools/test_hold.cpp -o /tmp/th && /tmp/th`.
   - Save rest time (include/rest.h): `g++ -Wall -I include tools/test_rest.cpp -o /tmp/tr && /tmp/tr`.
@@ -37,6 +38,8 @@ The file table is in README.md ("Source layout"). In short:
   `ui_memo.cpp`, `ui_scan.cpp`, `web_radio.cpp`, `radio_sleep.cpp`.
 - display task (core 0): `display.cpp`, `display_new.cpp`, `display_rssi.cpp`, `display_task.cpp`, `ui_widgets.cpp`,
   `ui_fonts.cpp`. Colours: `include/ui_theme.h`. Key positions: `include/ui_layout.h`.
+- DIGI and CW: `digi.cpp` (task on core 0, audio and buffers), `digi_core.cpp` (DSP, host tested), `ui_digi.cpp`
+  (loopTask), `display_digi.cpp` (display task), `lib/ft8_lib`, `lib/esp32-fft`.
 - Wi-Fi (core 0): `net.cpp` (Wi-Fi state, mDNS, HTTP server), `web_data.cpp` (parsing and validation), `web/index.html`
   (embedded in flash).
 - Chip: `chip_settings.cpp`, `include/DemoSI4735.h` (demo mode), `include/patch_full.h` (SSB patch, not GPL, see below).
@@ -68,9 +71,16 @@ The file table is in README.md ("Source layout"). In short:
 
 - **Web requests:** never touch the radio, the EEPROM or a `g_` global that changes from src/net.cpp. A new loop that
   blocks loopTask for long calls `webPoll()`: `WEB_DEFER` and leave when `webHasChange()`, or `WEB_REFUSE`.
-- **Memory with Wi-Fi on:** static DRAM is nearly full (about 12 kB left in the static segment), so put new buffers on
+- **Memory with Wi-Fi on:** static DRAM is nearly full (about 5 kB left in the static segment), so put new buffers on
   the heap. `heap` of the `perf` line counts 40 kB of IRAM that `malloc` cannot use: read `heap8` (about 50 kB idle
   with the access point, far less while a request runs). Do not build large cJSON trees.
+- **DIGI and CW memory:** they do not fit beside Wi-Fi (heap estimate on the 3 kHz span: FT8 95 kB, FT4 58 kB, CW 42 kB,
+  against about 50 kB free with the access point). `releaseNetwork()` (src/digi.cpp) calls `netSleep(true)` after waiting for the
+  clock, and BACK (src/ui_digi.cpp) calls `netSleep(false)`. A new way to leave those screens must do both `digiStop()`
+  and `netSleep(false)`. While one is open, web changes are refused and the screen saver does not run.
+- **ADC1 while DIGI or CW is open:** the sampler owns it. No `analogRead()` of an ADC1 pin then: the CYD battery
+  (GPIO35, shared with the audio input) is skipped. On the original radio the encoder switch (GPIO33) is a second
+  channel of the sampler, and `isEncoderPressed()` reads `g_sampledSwitch` while it runs.
 - **Partitions:** `min_spiffs.csv`. NVS (the EEPROM emulation and the Wi-Fi settings) must keep offset 0x9000 and size
   0x5000.
 - **Display:** call LVGL and the TFT only from the display module (src/display.cpp, src/display_new.cpp,
@@ -80,7 +90,9 @@ The file table is in README.md ("Source layout"). In short:
   display task, never in a static initialiser. A new colour needs a value in every palette (YAESU and ICOM).
 - **LVGL draws only:** there is no LVGL input device and no event callback. Touch is hit tested on core 1 against
   include/ui_layout.h; a pressed or checked look comes from `UiState`.
-  The one exception is the keyboard screen: core 1 forwards the touch to an LVGL pointer device (include/lv_input.h).
+  The exceptions are a draw event of the decode table (slot separators, right
+aligned numbers), and the decode table, the CW
+text and the keyboard: core 1 forwards the touch to an LVGL pointer device (include/lv_input.h).
 - **LVGL memory:** widgets come from a static pool (`LV_MEM_SIZE`, include/lv_conf.h); running out reboots. After adding
   widgets read `lv_mem_max` in the `perf` line. A new widget type must be enabled in lv_conf.h.
 - **Redraw:** set widgets with the `uiSet*` helpers, or compare first. An unconditional LVGL setter in an update
@@ -119,7 +131,7 @@ The file table is in README.md ("Source layout"). In short:
 - **Pins:** only in include/config.h. Touch pins only in include/CydTouch.h. CYD traps:
   - GPIO5 is a strapping pin: the radio RESET line must not be held low at power-up.
   - The microSD slot cannot be used: its pins carry the radio RESET and the encoder.
-  - GPIO35 (battery sense) is input only and needs an external voltage divider.
+  - GPIO35 is input only: the battery sense (external divider) or the audio input of DIGI and CW, not both.
   - GPIO21 (backlight) is active high. `setup()` inverts the PWM (`ledcOutputInvert`), so duty 0 is the brightest.
   - Touch runs on its own SPI bus (VSPI). `TOUCH_CS` and `TFT_BL` stay undefined in platformio.ini on purpose.
   - The TFT runs on HSPI (`USE_HSPI_PORT`).

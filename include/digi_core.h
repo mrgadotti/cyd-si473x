@@ -1,0 +1,85 @@
+#pragma once
+
+// DSP of the DIGI and CW screens, without Arduino, so that tools/test_digi.cpp runs it on the host:
+// FT8/FT4 on kgoba/ft8_lib, a CW decoder and the generators of the demo signals.
+
+#include <stdint.h>
+extern "C" {
+#include <common/monitor.h>
+#include <ft8/message.h>
+}
+
+const int DIGI_SAMPLE_RATE = 6000;
+
+// Audio grid: no time or frequency oversampling, 8 bit, from 0 Hz to the span, which the audio filter sets
+const int DIGI_SPAN_MAX_HZ = 3000;  // the waterfall axis, and all that the sample rate holds
+const int DIGI_WATER_COLS = 240;    // of the axis
+const int DIGI_TIME_OSR = 1, DIGI_FREQ_OSR = 1;
+// Symbols captured in each slot before decoding. The signals end by then; the rest of the slot is for the decoder.
+const int FT8_CAPTURE_BLOCKS = 85;   // 13.6 s of 15
+const int FT4_CAPTURE_BLOCKS = 124;  // 5.95 s of 7.5
+const int DIGI_MAX_CANDIDATES = 80, DIGI_MIN_SCORE = 10, DIGI_LDPC_ITERATIONS = 25, DIGI_MAX_DECODES = 16;
+
+int digiBins(bool isFt4, int spanHz);  // 6.25 Hz each on FT8, 20.8 Hz on FT4
+monitor_config_t digiMonitorConfig(bool isFt4, int spanHz);
+
+struct DigiDecode {
+  int8_t   snr;       // dB in 2500 Hz, estimated from the grid
+  int16_t  dtTenths;  // time offset in the slot
+  uint16_t freq;      // Hz of the audio
+  char     text[FTX_MAX_MESSAGE_LENGTH];
+};
+
+// Decodes what the monitor holds; returns how many were written to out
+int digiDecode(const monitor_t &monitor, DigiDecode (&out)[DIGI_MAX_DECODES]);
+
+// Palette index 0..15 of one grid value; floor is the running noise level of the caller
+void digiWaterfallRow(const uint8_t *magnitudes, int count, float &floor, uint8_t *out);
+
+// One waterfall row over the whole axis from count values that cover 0 to spanHz: blank above spanHz
+void digiWaterfallColumns(const uint8_t *magnitudes, int count, int spanHz, float &floor, uint8_t (&out)[DIGI_WATER_COLS]);
+
+// ---------------------------------------------------------------------------------------- demo signals
+
+const int DEMO_STATIONS = 3;
+
+struct FtSynth {
+  uint8_t  tones[DEMO_STATIONS][FT4_NN];
+  float    phase[DEMO_STATIONS];
+  uint32_t noise = 0x2545F491;
+  bool     isFt4;
+  void newSlot(bool ft4, uint32_t slot);  // slots alternate between two sets of messages
+  float sample(uint32_t n);               // sample n of the slot
+};
+
+extern const char *const DEMO_MESSAGES[2][DEMO_STATIONS];
+extern const char DEMO_CW_TEXT[];
+
+struct CwSynth {
+  float    phase = 0;
+  uint32_t noise = 0x1234567;
+  uint32_t n = 0;
+  int      at = 0, element = 0, left = 0;  // character, dit or dah of it, samples left
+  bool     isKeyed = false;
+  float    level = 0;
+  float sample();
+};
+
+// ---------------------------------------------------------------------------------------- CW decoder
+
+// Tone detector (Goertzel) and the timing and code table of WB7FHC's Morse decoder.
+class CwDecoder {
+public:
+  static const int STEP = 30;  // samples between decisions: 5 ms
+  explicit CwDecoder(float toneHz = 700);
+  // Takes STEP samples; writes the characters that are complete now (0 to 3) and returns their number
+  int feed(const float *samples, char (&out)[4]);
+  bool isKeyDown() const { return isDown; }
+  int wpm() const { return int(1200 * 3 / averageDah + 0.5f); }
+
+private:
+  float coefficient, previous[STEP] = {}, peak = 0, floor = 0;
+  float averageDah = 240;  // ms; a dah is 3 dits
+  int code = 1, run = 0, agree = 0;  // code: 1 is the start bit, then 1 per dit and 0 per dah
+  bool isDown = false, isSpaceDue = false;
+};

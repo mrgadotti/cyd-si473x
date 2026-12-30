@@ -5,6 +5,7 @@
     uitest.py --port PORT stress 600          # random input for 600 s; "--seed N" repeats a run
     uitest.py --port PORT http GET /api/state "" http POST /api/command '{"cmd":"nudge","value":1}'
                                               # asks the board's own web server: Wi-Fi must be on
+    uitest.py --port PORT drag 160 200 140    # a finger dragged along x=160 from y=200 to y=140
     uitest.py selftest
 """
 import argparse
@@ -236,7 +237,7 @@ def main():
     parser.add_argument("--port", help="serial port of the board")
     parser.add_argument("--host", default="si473x.local", help="of http: the board's address, if renamed")
     parser.add_argument("--seed", type=int, help="of stress (default: from the clock)")
-    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | enc N | clock EPOCH | perf | http METHOD PATH BODY | stress SECONDS | selftest")
+    parser.add_argument("commands", nargs=argparse.REMAINDER, help="shot FILE | touch X Y | hold X Y | drag X Y1 Y2 | enc N | wait S | clock EPOCH | perf | http METHOD PATH BODY | stress SECONDS | selftest")
     args = parser.parse_args()
 
     words = iter(args.commands)
@@ -249,6 +250,10 @@ def main():
                 steps.append((cmd, "T %d %d" % (int(next(words)), int(next(words)))))
             elif cmd == "hold":
                 steps.append((cmd, "L %d %d" % (int(next(words)), int(next(words)))))
+            elif cmd == "drag":
+                steps.append((cmd, "G %d %d %d" % (int(next(words)), int(next(words)), int(next(words)))))
+            elif cmd == "wait":
+                steps.append((cmd, float(next(words))))
             elif cmd == "enc":
                 steps.append((cmd, "E %d" % int(next(words))))
             elif cmd == "clock":  # sets the board's time, seconds since 1970
@@ -290,6 +295,8 @@ def main():
                 port.timeout = 30
             elif cmd == "http":
                 print(http(port, value))
+            elif cmd == "wait":
+                time.sleep(value)
             elif cmd == "perf":
                 port.reset_input_buffer()
                 port.write(b"P\n")

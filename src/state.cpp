@@ -14,6 +14,12 @@ bool g_isSubScreenShown    = false;
 bool g_isSecondPageShown     = false;
 bool g_isLocked              = false;
 bool g_isThirdPageShown      = false;
+uint8_t g_digiScreen, g_digiMode;
+bool g_isEncoderScroll;
+int16_t g_digiScroll;
+#ifdef BOARD_ORIGINAL
+std::atomic<int> g_sampledSwitch{-1};
+#endif
 bool g_isRssiShown            = false;
 bool g_isFmRdsShown           = false;
 bool g_isNewShown             = false;

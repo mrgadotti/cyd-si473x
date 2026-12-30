@@ -39,6 +39,7 @@ on the third key page. The portrait view is the same screens turned: SETUP 3 DIS
 ## Features
 
 - AM and FM reception, LSB, USB and CW on the Si473x. Bands from LW to 10 m, CB and GEN. FM can start at 64 MHz (setup option).
+- FT8 and FT4 receive with a waterfall and a decode table, and a CW decoder (see [DIGI and CW](#digi-and-cw)).
 - Station presets (FM, MW, LW, SW) and a memory bank with names.
 - RDS station name, text and clock.
 - Tuning by encoder, touch keypad or seek. SSB tuning digits, BFO, bandwidth and step selection.
@@ -87,7 +88,7 @@ Source code only, no binaries. Step by step with VS Code: [docs/INSTALL.md](docs
 | Encoder A      | 18  | 18         | microSD slot CLK                                |
 | Encoder B      | 19  | 19         | microSD slot MISO                               |
 | Encoder switch | 23  | 23         | microSD slot MOSI                               |
-| Battery sense  | 35  | 35         | connector P3, needs an external voltage divider |
+| Battery sense or audio | 35 | 35 | connector P3: the battery through a divider, or the [audio input](#audio-input) |
 | Beeper         | 26  | 26         | onboard speaker amplifier                       |
 | Backlight      | 21  | 21         | onboard, active high                            |
 
@@ -112,6 +113,7 @@ sketch:
 | Encoder A / B     | 16 / 17 |                                                             |
 | Encoder switch    | 33   | to GND, on an 18k/18k divider: read as an analog value         |
 | Battery sense     | 25   | ADC2: not read while Wi-Fi is on, the last value stays         |
+| Audio input       | 35   | new wiring for DIGI and CW, see [Audio input](#audio-input); untested on this radio |
 | Buzzer            | 32   | switched on and off through a transistor                       |
 | Backlight         | 14   | through a PNP transistor, active low                           |
 | Audio mute        | 27   | high mutes, used by the SI4735 library around a chip power up  |
@@ -167,8 +169,8 @@ calibration (see [Touch calibration](#touch-calibration)).
 
 ## Key pages
 
-NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, A/B, A=B, SLEEP and
-FM RDS. BACK on the third page returns to the main page. FM RDS is greyed out and does nothing off FM.
+NEXT goes from the main page to the second page, and from there to the third, which holds NEW, RSSI, DIGI, CW, A/B, A=B,
+SLEEP and FM RDS. BACK on the third page returns to the main page. FM RDS is greyed out and does nothing off FM.
 
 **LOCK** on the second page locks the screen and the encoder with one tap. The key lights and shows ON, and the page
 stays. Touches elsewhere, turns and presses of the encoder then do nothing, while the radio goes on playing, the readouts
@@ -274,6 +276,64 @@ station sends a group about every 88 ms). Only confirmed data is shown, on every
 The FM RDS key is on the third page, under SLEEP. The screen closes to the main page when the band changes to another
 one, from the keys, the encoder, a memory or the web page. The PTY names are the RDS table
 (EN 50067); the US RBDS names differ for some codes.
+
+## DIGI and CW
+
+Both screens are on the third key page. They show the dial frequency, a waterfall of the receiver audio and what was
+decoded. Tune the radio first, in USB for FT8 and FT4 (for example 14.074 MHz) and in CW for Morse: the screens do not
+change the mode. The radio only receives.
+
+**DIGI** decodes FT8 or FT4 with [ft8_lib](https://github.com/kgoba/ft8_lib). The table lists UTC (of the slot),
+dB (SNR in 2500 Hz, estimated), DT (time offset, s), Freq (audio, Hz) and Message. Scroll it with a finger or with
+the encoder. A thin line separates the messages of one slot from those of the next. It keeps the last 40 decodes.
+
+| Key | Action |
+|-----|--------|
+| FT8/FT4 | Toggles between FT8 and FT4; the badge at the top left shows which one is on. It empties the table |
+| TUNE | Lit: the encoder tunes. Dark: it scrolls the table |
+| CLR | Empties the table |
+| BACK | Returns to the third key page and frees the decoder's memory |
+
+**The waterfall** has a fixed axis from 0 to 3000 Hz. It is painted, and FT8 and FT4 are decoded, only up to the audio
+bandwidth selected for the mode when the screen is opened: 2.2 kHz paints 0 to 2200 Hz and leaves the rest blank, 3 and
+4 kHz paint the whole axis, 0.5 kHz only the first 500 Hz. In SSB, the mode of these screens, the chip offers 0.5, 1.0,
+1.2, 2.2, 3.0 and 4.0 kHz (FILTER key of the main page); the screens do not change it.
+
+**What to expect.** To fit the RAM, the audio grid has one row per symbol and one bin per tone spacing (no
+oversampling). On the 31 recordings of ft8_lib's tests, with the 3 kHz span, the host test decodes 145 of 362 messages:
+strong and medium signals, not weak ones. A decode takes a moment at the end of each slot and the waterfall stops for
+that time. Callsigns sent as hashes show as `<...>`.
+
+**CW** follows a tone at 700 Hz (the CW offset of the radio): tune until the signal sits on the red mark of the
+waterfall. The dot blinks with the tone, the line shows the speed (5 to 60 WPM, adapts by itself) and the text scrolls
+by touch. The encoder tunes; with SCROLL lit it scrolls the text. CLR empties the text, BACK as above.
+
+**Wi-Fi and the web page are off while DIGI or CW is open**: the decoders need that RAM. BACK turns them on again (the
+page is back once the radio has rejoined the network). The setting does not change.
+
+FT8 and FT4 slots start on UTC quarter minutes, so live decoding needs the time, which comes from NTP over Wi-Fi (see
+[Web page](#web-page)). Turn Wi-Fi on in SETUP > WI-FI and save a network. If the time is not there yet when DIGI is
+opened, the radio waits up to 20 s for it before it turns Wi-Fi off. The time is kept until power off. Without it, DIGI
+shows the waterfall and "Clock not set": leave the screen, check Wi-Fi and open it again. CW needs no clock.
+
+### Audio input
+
+The decoders listen on **GPIO35** (connector P3, ADC1). Feed it the receiver audio, before the speaker amplifier,
+through this front end:
+
+    audio ──||── 1 uF ──┬── 1K ──┬── GPIO35
+                        │        │
+             100K to 3V3 and     10 nF to GND
+             100K to GND (bias)
+
+The pin must stay between 0 and 3.3 V. The level follows the chip volume: lower it if the waterfall is smeared,
+raise it if nothing shows. This front end has not been built and tested with a radio yet.
+
+On the original radio GPIO35 is otherwise unused, so the front end is all that is added. The encoder switch is on the
+same converter (ADC1): while DIGI or CW listens, it is sampled together with the audio.
+
+On the CYD the battery sense uses the same pin: wire one or the other. With the audio wired, keep SETUP > HARDWARE
+**Battery show** off (the default).
 
 ## Web page
 
@@ -468,6 +528,10 @@ antenna to FMI or to AMI.
 | `src/web_data.cpp`, `include/web_data.h` | parsing and validation of what the page sends, the backup files |
 | `src/web_radio.cpp`, `include/web_radio.h` | carries out web requests on the control task |
 | `web/index.html` | the web page, embedded in flash |
+| `src/digi.cpp`, `include/digi.h` | the decoder task: audio input, buffers, FT8/FT4 and CW |
+| `src/digi_core.cpp`, `include/digi_core.h` | their DSP, without Arduino (host test `tools/test_digi.cpp`) |
+| `src/ui_digi.cpp`, `src/display_digi.cpp` | DIGI and CW screens |
+| `lib/ft8_lib`, `lib/esp32-fft` | third party, unmodified |
 | `src/uitest.cpp`, `include/uitest.h` | serial test hook, `cyd-uitest` only |
 | `include/UiFreq.h`, `UiKey.h`, `UiLarge.h`, `UiSmall.h` | 4 bit (smoothed) bitmap fonts, see [Credits](#credits-and-licences) |
 
@@ -481,6 +545,7 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 | `display` | 0 | 1 | 8192 B | LVGL and the TFT: initialisation, rotation, drawing, screen dump (UI test) |
 | `net` | 0 | 1 | 4096 B | Wi-Fi and mDNS; only once Wi-Fi was turned on |
 | `httpd` | 0 | 1 | 8192 B | web server; only while Wi-Fi is on |
+| `digi` | 0 | 1 | 14 kB | audio input, FT8/FT4 and CW decoding; only while DIGI or CW is open |
 
 - `publish()` hands the newest `UiState` to the display through a one-slot mailbox, only when it changed. The newest one
   wins, and control never waits for a repaint. The display task redraws every 20 ms.
@@ -493,6 +558,9 @@ Include `state.h` rather than `config.h`. Shared globals carry a `g_` prefix. `s
 
 If no Si473x answers at boot, the splash shows "Si4735/32 not detected" and "DEMO MODE". The interface then runs on
 simulated data: a signal peak every 400 kHz on FM (every 40 kHz on AM), and the RDS station name "DEMO".
+DIGI and CW show a DEMO badge and listen to audio the board generates itself (test FT8 or FT4 messages with invented
+Q callsigns, and a Morse text) instead of GPIO35. It goes through the real decoders. Without a clock, UTC counts from
+when the screen was opened.
 
 ## Touch calibration
 
@@ -517,10 +585,12 @@ The script needs pyserial. Commands run in order:
 - `shot FILE`: saves the screen as PNG. A dump takes about 14 s at 115200 baud.
 - `clock EPOCH`: sets the board's clock, in seconds since 1970, for a board without a network.
 - `touch X Y`, `hold X Y` and `enc N` (negative N turns counter-clockwise): one touch, one long touch or N detents.
+- `drag X Y1 Y2`: a finger dragged along x=X from Y1 to Y2 (the decode table, the CW text). `wait S`: pauses.
 - `http METHOD PATH BODY`: asks the board's web server over loopback and prints the reply (Wi-Fi on, `""` for no
   body).
 - `perf`: prints a `PERF` line with the longest loop pass and render time since the last `perf`, the stack margins of
-  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`), and the EEPROM blocks written since boot (`eeprom_writes`: it must not grow while tuning).
+  both tasks, the heap, and the most of the LVGL pool ever used (`lv_mem_max`), the EEPROM blocks written since boot (`eeprom_writes`: it must not grow while tuning), the largest free block (`block8_max`)
+  and the decoder counters (`digi_slots`, `decode_ms`, `decode_max_ms`, `decodes`, `digi_stack_free`).
 - `stress SECONDS` (`--seed N` repeats a run): random touches (60%) and encoder turns, with pauses of 0.02 to 0.8 s.
   It fails on a reboot, a panic, or 30 s without a reply, and prints a `PERF` line at the end. It never presses NAME,
   STORE or ERASE on the memory screen, the RESET key of SETUP, a YES, or LOCK. Other settings do change. `hold` is too short
@@ -541,6 +611,12 @@ The licence does **not** cover:
 
 Third-party parts keep their own licences, listed below. The upstream sketch this port comes from states no licence.
 
+- [ft8_lib](https://github.com/kgoba/ft8_lib) (commit 9fec6ca) by Karlis Goba, MIT: `lib/ft8_lib/LICENSE`. It includes
+  KISS FFT by Mark Borgerding, BSD-3-Clause: `lib/ft8_lib/LICENSE-kissfft`.
+- [esp32-fft](https://github.com/fakufaku/esp32-fft) (commit 4cbea56) by Robin Scheibler, MIT (notice in
+  `lib/esp32-fft/fft.c`): the CW waterfall.
+- The CW timing and code table follow [WB7FHC's Morse Code Decoder](https://github.com/kareiva/wb7fhc-cw-decoder) v1.1,
+  (c) 2014 Budd Churchward, MIT (notice in `src/digi_core.cpp`).
 - [PU2CLR SI4735 Library for Arduino](https://github.com/pu2clr/SI4735), by Ricardo Caratti. The sketch is based on it.
 - [SI4735-Radio-ESP32 touchscreen firmware](https://github.com/pe0mgb/SI4735-Radio-ESP32-Touchscreen-Arduino), by Gert Baak (PE0MGB).
 - Redesign by Binns (V4.0), V4.05 Dark by the QEX Team. Squelch by Lyle Hancock, RDS services by IU4ALH (sketch

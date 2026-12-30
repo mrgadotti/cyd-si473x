@@ -176,8 +176,8 @@ static void rebootToErase(uint8_t dialog) {
 }
 
 //=======================================================================================
-// Hands a touch to LVGL until the finger leaves
-static void forwardTouch(uint16_t x, uint16_t y) {
+// Hands a touch to LVGL until the finger leaves: a drag scrolls, a tap types
+void forwardTouch(uint16_t x, uint16_t y) {
   //=======================================================================================
   uint32_t startMs = millis(), lastMs = startMs;
   do {
